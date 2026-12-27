@@ -1,0 +1,10 @@
+{
+  "name": "zelos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Competitive gaming tournament platform with 40 games, automatic brackets, ZELOS Points, and Gemini Helium AI match verification.",
+  "scripts": {
+    "test": "node src/tests/smokeTest.js"
+  }
+}
