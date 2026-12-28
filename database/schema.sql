@@ -1,60 +1,301 @@
--- database/schema.sql — PostgreSQL Schema for ZELOS Tournament Platform
+-- ZELOS Competitive Gaming Platform Schema (PostgreSQL)
 
-CREATE TABLE IF NOT EXISTS games (
-  id SERIAL PRIMARY KEY,
-  slug VARCHAR(80) UNIQUE NOT NULL,
-  name VARCHAR(120) NOT NULL,
-  category VARCHAR(80) NOT NULL,
-  required_player_id_label VARCHAR(120) NOT NULL,
-  default_match_format VARCHAR(100) NOT NULL,
-  verification_instructions TEXT NOT NULL,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+BEGIN;
 
-CREATE TABLE IF NOT EXISTS tournaments (
-  id SERIAL PRIMARY KEY,
-  title VARCHAR(160) NOT NULL,
-  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
-  host_handle VARCHAR(100) NOT NULL,
-  max_participants INTEGER NOT NULL CHECK (max_participants BETWEEN 2 AND 256),
-  entry_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00 CHECK (entry_fee >= 0),
-  max_free_slots INTEGER NOT NULL DEFAULT 0 CHECK (max_free_slots >= 0),
-  claimed_free_slots INTEGER NOT NULL DEFAULT 0 CHECK (claimed_free_slots >= 0),
-  access_code VARCHAR(12),
-  status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
-CREATE TABLE IF NOT EXISTS entries (
-  id SERIAL PRIMARY KEY,
-  tournament_id INTEGER NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
-  player_handle VARCHAR(100) NOT NULL,
-  game_player_id VARCHAR(140) NOT NULL,
-  used_free_slot BOOLEAN NOT NULL DEFAULT FALSE,
-  zelos_points INTEGER NOT NULL DEFAULT 0,
-  win_streak INTEGER NOT NULL DEFAULT 0,
+-- Enums
+DO $$ BEGIN
+  CREATE TYPE user_role AS ENUM ('player', 'host', 'admin');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE token_purpose AS ENUM ('verify_email', 'reset_password');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE game_status AS ENUM ('active', 'disabled', 'pending_approval');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE match_format AS ENUM ('1v1', 'Team/Squad', 'Battle Royale Placement', 'High Score/Time');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE event_type AS ENUM ('league', 'tournament');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE event_visibility AS ENUM ('public', 'private');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE event_status AS ENUM ('draft', 'open', 'live', 'completed', 'cancelled');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE registration_status AS ENUM ('registered', 'eliminated', 'withdrawn');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE match_status AS ENUM ('scheduled', 'awaiting_verification', 'disputed', 'completed', 'draw');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE ai_verdict_status AS ENUM ('approved', 'needs_review', 'rejected', 'disputed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE penalty_level AS ENUM ('warning', 'temp_ban_3h', 'suspension');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE ledger_account_type AS ENUM ('user_wallet', 'platform_revenue', 'prize_escrow', 'bonus_pool');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE tx_status AS ENUM ('pending', 'confirmed', 'refunded', 'failed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE withdrawal_status AS ENUM ('pending', 'approved', 'flagged', 'paid', 'rejected');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Users & Roles
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username VARCHAR(32) NOT NULL UNIQUE,
+  display_name VARCHAR(64) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  role user_role NOT NULL DEFAULT 'player',
+  avatar_url TEXT,
+  unique_player_id VARCHAR(24) NOT NULL UNIQUE,
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  free_host_slots_used INTEGER NOT NULL DEFAULT 0 CHECK (free_host_slots_used >= 0 AND free_host_slots_used <= 4),
+  penalty_level INTEGER NOT NULL DEFAULT 0 CHECK (penalty_level >= 0),
+  suspended_until TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (tournament_id, player_handle)
-);
-
-CREATE TABLE IF NOT EXISTS matches (
-  id SERIAL PRIMARY KEY,
-  tournament_id INTEGER NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
-  round_number INTEGER NOT NULL CHECK (round_number >= 1),
-  player_a_handle VARCHAR(100) NOT NULL,
-  player_b_handle VARCHAR(100),
-  reported_winner_handle VARCHAR(100),
-  score_summary VARCHAR(200),
-  screenshot_url TEXT,
-  ai_model VARCHAR(64) DEFAULT 'gemini-helium',
-  ai_decision VARCHAR(32),
-  ai_confidence NUMERIC(4, 3),
-  ai_notes TEXT,
-  final_decision VARCHAR(32) NOT NULL DEFAULT 'PENDING',
-  final_winner_handle VARCHAR(100),
-  override_by VARCHAR(100),
-  override_reason TEXT,
-  overridden_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  purpose token_purpose NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Supported Games Catalog
+CREATE TABLE IF NOT EXISTS games (
+  id SERIAL PRIMARY KEY,
+  slug VARCHAR(80) NOT NULL UNIQUE,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  category VARCHAR(80) NOT NULL,
+  icon_asset VARCHAR(255) NOT NULL,
+  required_player_id_label VARCHAR(120) NOT NULL,
+  default_match_format match_format NOT NULL,
+  verification_instructions TEXT NOT NULL,
+  status game_status NOT NULL DEFAULT 'active',
+  submitted_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Linked Game IDs & Player Rankings
+CREATE TABLE IF NOT EXISTS player_game_ids (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  in_game_id VARCHAR(120) NOT NULL,
+  verified BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, game_id)
+);
+
+CREATE TABLE IF NOT EXISTS player_stats (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+  wins INTEGER NOT NULL DEFAULT 0 CHECK (wins >= 0),
+  losses INTEGER NOT NULL DEFAULT 0 CHECK (losses >= 0),
+  draws INTEGER NOT NULL DEFAULT 0 CHECK (draws >= 0),
+  points INTEGER NOT NULL DEFAULT 0,
+  elo_rating INTEGER NOT NULL DEFAULT 1200,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_player_stats_user_game
+  ON player_stats (user_id, COALESCE(game_id, 0));
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type VARCHAR(64) NOT NULL,
+  title VARCHAR(160) NOT NULL,
+  message TEXT NOT NULL,
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Tournaments & Leagues
+CREATE TABLE IF NOT EXISTS events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  host_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
+  title VARCHAR(140) NOT NULL,
+  event_type event_type NOT NULL,
+  visibility event_visibility NOT NULL DEFAULT 'public',
+  access_code VARCHAR(32) NOT NULL UNIQUE,
+  access_code_expires_at TIMESTAMPTZ NOT NULL,
+  image_url TEXT NOT NULL,
+  image_hash VARCHAR(128) NOT NULL,
+  max_players INTEGER NOT NULL CHECK (max_players >= 2 AND max_players <= 256),
+  entry_fee NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (entry_fee >= 0),
+  guaranteed_prize_pool NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (guaranteed_prize_pool >= 0),
+  escrow_funded BOOLEAN NOT NULL DEFAULT FALSE,
+  registration_deadline TIMESTAMPTZ NOT NULL,
+  starts_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ NOT NULL,
+  status event_status NOT NULL DEFAULT 'open',
+  replay_saving_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  replay_price NUMERIC(12, 2) NOT NULL DEFAULT 1000 CHECK (replay_price >= 0),
+  is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+  tier_rank INTEGER NOT NULL DEFAULT 1 CHECK (tier_rank >= 1),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_tournament_bracket_size CHECK (
+    event_type = 'league' OR max_players IN (4, 8, 16, 32, 64, 128)
+  ),
+  CONSTRAINT chk_event_dates CHECK (
+    registration_deadline <= starts_at AND starts_at < ends_at
+  )
+);
+
+CREATE TABLE IF NOT EXISTS event_registrations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status registration_status NOT NULL DEFAULT 'registered',
+  final_position INTEGER CHECK (final_position IS NULL OR final_position >= 1),
+  registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (event_id, user_id)
+);
+
+-- Fixtures, Matches, Submissions & Audit Trail
+CREATE TABLE IF NOT EXISTS matches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  round_number INTEGER NOT NULL CHECK (round_number >= 1),
+  match_order INTEGER NOT NULL CHECK (match_order >= 1),
+  player_a_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  player_b_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  score_a INTEGER,
+  score_b INTEGER,
+  winner_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  status match_status NOT NULL DEFAULT 'scheduled',
+  spectate_url TEXT,
+  submission_deadline TIMESTAMPTZ,
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS match_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  match_id UUID NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  submitted_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  claimed_score_a INTEGER NOT NULL CHECK (claimed_score_a >= 0),
+  claimed_score_b INTEGER NOT NULL CHECK (claimed_score_b >= 0),
+  screenshot_url TEXT NOT NULL,
+  screenshot_hash VARCHAR(128) NOT NULL,
+  ai_status ai_verdict_status NOT NULL DEFAULT 'needs_review',
+  ai_confidence NUMERIC(4, 3) NOT NULL DEFAULT 0 CHECK (ai_confidence >= 0 AND ai_confidence <= 1),
+  ai_raw_json JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS match_audit_log (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  match_id UUID NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  action VARCHAR(80) NOT NULL,
+  previous_state JSONB,
+  new_state JSONB,
+  reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS penalties (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  match_id UUID REFERENCES matches(id) ON DELETE SET NULL,
+  level penalty_level NOT NULL,
+  reason TEXT NOT NULL,
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Platform Configuration & Ledgers
+CREATE TABLE IF NOT EXISTS platform_config (
+  key VARCHAR(80) PRIMARY KEY,
+  value_json JSONB NOT NULL,
+  updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS ledger_accounts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID REFERENCES users(id) ON DELETE RESTRICT,
+  event_id UUID REFERENCES events(id) ON DELETE RESTRICT,
+  account_type ledger_account_type NOT NULL,
+  currency VARCHAR(16) NOT NULL DEFAULT 'BASE',
+  balance NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS ledger_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  debit_account_id UUID REFERENCES ledger_accounts(id) ON DELETE RESTRICT,
+  credit_account_id UUID REFERENCES ledger_accounts(id) ON DELETE RESTRICT,
+  amount NUMERIC(14, 2) NOT NULL CHECK (amount > 0),
+  gateway_fee NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (gateway_fee >= 0),
+  reference_type VARCHAR(64) NOT NULL,
+  reference_id UUID,
+  gateway_tx_id VARCHAR(160),
+  status tx_status NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS points_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id UUID REFERENCES events(id) ON DELETE SET NULL,
+  delta INTEGER NOT NULL,
+  reason VARCHAR(160) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS withdrawals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  amount NUMERIC(14, 2) NOT NULL CHECK (amount > 0),
+  destination_meta JSONB NOT NULL,
+  ai_precheck_status VARCHAR(32) NOT NULL DEFAULT 'pending',
+  ai_precheck_notes TEXT,
+  status withdrawal_status NOT NULL DEFAULT 'pending',
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_visibility_status ON events (visibility, status);
+CREATE INDEX IF NOT EXISTS idx_events_access_code ON events (access_code);
+CREATE INDEX IF NOT EXISTS idx_matches_event_round ON matches (event_id, round_number);
+CREATE INDEX IF NOT EXISTS idx_points_tx_user ON points_transactions (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_withdrawals_status ON withdrawals (status, created_at DESC);
+
+COMMIT;
