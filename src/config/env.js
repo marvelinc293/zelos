@@ -1,0 +1,39 @@
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const toInt = (val, fallback) => {
+  const parsed = Number.parseInt(val, 10);
+  return Number.isNaN(parsed) ? fallback : parsed;
+};
+
+const toNum = (val, fallback) => {
+  const parsed = Number(val);
+  return Number.isNaN(parsed) ? fallback : parsed;
+};
+
+export const env = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  port: toInt(process.env.PORT, 3000),
+  appUrl: process.env.APP_URL || 'http://localhost:3000',
+  databaseUrl: process.env.DATABASE_URL || '',
+  jwtSecret: process.env.JWT_SECRET || 'dev-secret-change-in-production',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  bcryptRounds: toInt(process.env.BCRYPT_ROUNDS, 12),
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiHeliumModel: process.env.GEMINI_HELIUM_MODEL || 'gemini-helium',
+  paymentGatewayProvider: process.env.PAYMENT_GATEWAY_PROVIDER || 'disabled',
+  paymentGatewayPublicKey: process.env.PAYMENT_GATEWAY_PUBLIC_KEY || '',
+  paymentGatewaySecretKey: process.env.PAYMENT_GATEWAY_SECRET_KEY || '',
+  paymentGatewayWebhookSecret: process.env.PAYMENT_GATEWAY_WEBHOOK_SECRET || '',
+  paymentGatewayFeePercent: toNum(process.env.PAYMENT_GATEWAY_FEE_PERCENT, 1.5),
+  paymentGatewayFixedFee: toNum(process.env.PAYMENT_GATEWAY_FIXED_FEE, 0),
+  smtpHost: process.env.SMTP_HOST || '',
+  smtpPort: toInt(process.env.SMTP_PORT, 587),
+  smtpSecure: process.env.SMTP_SECURE === 'true',
+  smtpUser: process.env.SMTP_USER || '',
+  smtpPass: process.env.SMTP_PASS || '',
+  smtpFrom: process.env.SMTP_FROM || 'noreply@zelos.gg',
+  uploadDir: process.env.UPLOAD_DIR || 'uploads',
+  maxUploadBytes: toInt(process.env.MAX_UPLOAD_BYTES, 5 * 1024 * 1024),
+};
