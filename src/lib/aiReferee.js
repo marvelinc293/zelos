@@ -1,230 +1,211 @@
-// src/lib/aiReferee.js — Gemini Helium AI Referee Service for ZELOS
+import crypto from 'crypto';
+import { env } from '../config/env.js';
 
-const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-export const DEFAULT_REFEREE_MODEL = 'gemini-helium';
+export const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+export const ALLOWED_AI_STATUSES = new Set(['approved', 'needs_review', 'rejected', 'disputed']);
 
-const REFEREE_RESPONSE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    decision: {
-      type: 'STRING',
-      enum: ['APPROVED', 'NEEDS_REVIEW', 'REJECTED'],
-    },
-    confidence: {
-      type: 'NUMBER',
-    },
-    winner_handle: {
-      type: 'STRING',
-    },
-    detected_players: {
-      type: 'ARRAY',
-      items: { type: 'STRING' },
-    },
-    score_summary: {
-      type: 'STRING',
-    },
-    evidence_valid: {
-      type: 'BOOLEAN',
-    },
-    issues: {
-      type: 'ARRAY',
-      items: { type: 'STRING' },
-    },
-    reasoning: {
-      type: 'STRING',
-    },
-  },
-  required: [
-    'decision',
-    'confidence',
-    'winner_handle',
-    'detected_players',
-    'score_summary',
-    'evidence_valid',
-    'issues',
-    'reasoning',
-  ],
-};
+export function computeFileHash(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
 
-/**
- * Verifies a match result screenshot using Gemini Helium and structured JSON output.
- */
-export async function verifyMatchScreenshot({
-  apiKey,
-  base64Image,
-  mimeType = 'image/png',
-  matchContext,
+export function runDeterministicChecks({
+  fileBuffer,
+  mimeType,
+  maxBytes = env.maxUploadBytes,
+  fileHash,
+  seenHashes = new Set(),
+  deadline,
+  claimedScoreA,
+  claimedScoreB,
+  now = new Date(),
 }) {
-  if (!apiKey) {
-    throw new Error('Missing Gemini API key for AI Referee.');
-  }
-  if (!base64Image) {
-    throw new Error('Missing match screenshot image data.');
-  }
-  if (!matchContext?.gameName) {
-    throw new Error('Missing matchContext.gameName for verification.');
+  const failures = [];
+
+  if (!fileBuffer || !Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
+    failures.push('Missing or empty screenshot file.');
+  } else if (fileBuffer.length > maxBytes) {
+    failures.push(`Screenshot exceeds maximum allowed size of ${maxBytes} bytes.`);
   }
 
-  const minConfidence =
-    typeof matchContext.minConfidence === 'number' ? matchContext.minConfidence : 0.75;
+  if (!mimeType || !ALLOWED_IMAGE_MIMES.has(mimeType.toLowerCase())) {
+    failures.push('Unsupported screenshot format. Allowed types: PNG, JPEG, WEBP.');
+  }
 
-  const prompt = [
-    'You are the ZELOS AI Referee verifying competitive gaming match evidence.',
-    `Game: ${matchContext.gameName}`,
-    matchContext.matchFormat ? `Format: ${matchContext.matchFormat}` : null,
-    matchContext.expectedPlayers?.length
-      ? `Expected Players: ${matchContext.expectedPlayers.join(', ')}`
-      : null,
-    matchContext.verificationInstructions
-      ? `Game Verification Rules: ${matchContext.verificationInstructions}`
-      : null,
-    'Inspect the screenshot carefully:',
-    '1. Confirm whether the image shows a valid post-match scoreboard, placement, or result screen for this game.',
-    '2. Flag cropped, blurry, in-progress/unfinished, edited, or mismatched game screens in `issues` and set `evidence_valid` to false if invalid.',
-    '3. Extract visible player handles/IDs, final score or placement summary, and the apparent winner.',
-    '4. Rate your confidence between 0 and 1. If anything is ambiguous or `evidence_valid` is false, set `decision` to "NEEDS_REVIEW" or "REJECTED" rather than guessing.',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  if (fileHash && seenHashes.has(fileHash)) {
+    failures.push('Duplicate screenshot detected.');
+  }
 
-  const endpoint = `${GEMINI_API_BASE}/${DEFAULT_REFEREE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  if (deadline) {
+    const deadlineMs = new Date(deadline).getTime();
+    if (!Number.isNaN(deadlineMs) && now.getTime() > deadlineMs) {
+      failures.push('Submission deadline has passed.');
+    }
+  }
 
-  const payload = {
-    contents: [
-      {
-        parts: [
-          { text: prompt },
-          {
-            inlineData: {
-              mimeType,
-              data: base64Image,
-            },
-          },
-        ],
-      },
-    ],
-    generationConfig: {
-      responseMimeType: 'application/json',
-      responseSchema: REFEREE_RESPONSE_SCHEMA,
-      temperature: 0.1,
-    },
+  if (
+    !Number.isInteger(claimedScoreA) ||
+    !Number.isInteger(claimedScoreB) ||
+    claimedScoreA < 0 ||
+    claimedScoreB < 0
+  ) {
+    failures.push('Claimed scores must be non-negative integers.');
+  }
+
+  return {
+    passed: failures.length === 0,
+    failures,
   };
+}
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini Helium API error (${response.status}): ${errorText}`);
+export function parseGeminiRefereeResponse(rawText) {
+  if (!rawText || typeof rawText !== 'string') {
+    throw new Error('Empty AI referee response.');
   }
 
-  const data = await response.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-  if (!rawText) {
-    return buildFallbackReview('Empty response received from AI Referee.');
+  const trimmed = rawText.trim();
+  const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error('AI referee response did not contain a valid JSON object.');
   }
 
   let parsed;
   try {
-    parsed = JSON.parse(rawText);
+    parsed = JSON.parse(jsonMatch[0]);
   } catch {
-    return buildFallbackReview('AI Referee returned non-JSON output; queued for manual review.');
+    throw new Error('Failed to parse AI referee JSON.');
   }
 
-  const confidence = clampConfidence(parsed.confidence);
-  const evidenceValid = Boolean(parsed.evidence_valid);
-  const issues = Array.isArray(parsed.issues) ? parsed.issues.map(String) : [];
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('AI referee payload must be an object.');
+  }
 
-  let decision = ['APPROVED', 'NEEDS_REVIEW', 'REJECTED'].includes(parsed.decision)
-    ? parsed.decision
-    : 'NEEDS_REVIEW';
+  if (!ALLOWED_AI_STATUSES.has(parsed.status)) {
+    throw new Error(`Invalid AI verdict status: ${String(parsed.status)}`);
+  }
 
-  if (decision === 'APPROVED' && (!evidenceValid || confidence < minConfidence)) {
-    decision = 'NEEDS_REVIEW';
-    if (!evidenceValid) {
-      issues.push('Evidence failed validation checks.');
-    }
-    if (confidence < minConfidence) {
-      issues.push(`Confidence (${confidence.toFixed(2)}) below threshold (${minConfidence.toFixed(2)}).`);
-    }
+  const confidence = Number(parsed.confidence);
+  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+    throw new Error('AI confidence must be a number between 0.0 and 1.0.');
+  }
+
+  const extScore = parsed.extracted_score;
+  if (!extScore || typeof extScore !== 'object') {
+    throw new Error('Missing extracted_score object in AI response.');
+  }
+
+  const validScoreVal = (v) => v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0);
+  if (!validScoreVal(extScore.player_a) || !validScoreVal(extScore.player_b)) {
+    throw new Error('Invalid extracted_score values.');
+  }
+
+  const checks = parsed.checks;
+  if (
+    !checks ||
+    typeof checks.game_ui_consistent !== 'boolean' ||
+    typeof checks.score_matches !== 'boolean' ||
+    typeof checks.possible_manipulation !== 'boolean'
+  ) {
+    throw new Error('Invalid or incomplete checks object in AI response.');
+  }
+
+  if (typeof parsed.reason !== 'string' || parsed.reason.trim().length === 0) {
+    throw new Error('AI response requires a non-empty reason string.');
+  }
+
+  // Never allow AI to claim approved if manipulation is flagged or UI/score failed
+  let finalStatus = parsed.status;
+  if (finalStatus === 'approved' && (checks.possible_manipulation || !checks.game_ui_consistent || !checks.score_matches)) {
+    finalStatus = checks.possible_manipulation ? 'disputed' : 'needs_review';
   }
 
   return {
-    model: DEFAULT_REFEREE_MODEL,
-    decision,
-    confidence,
-    winnerHandle: parsed.winner_handle ? String(parsed.winner_handle) : null,
-    detectedPlayers: Array.isArray(parsed.detected_players)
-      ? parsed.detected_players.map(String)
-      : [],
-    scoreSummary: parsed.score_summary ? String(parsed.score_summary) : '',
-    evidenceValid,
-    issues,
-    reasoning: parsed.reasoning ? String(parsed.reasoning) : '',
-    requiresHumanReview: decision !== 'APPROVED',
-    evaluatedAt: new Date().toISOString(),
+    status: finalStatus,
+    confidence: Math.round(confidence * 1000) / 1000,
+    extracted_score: {
+      player_a: extScore.player_a,
+      player_b: extScore.player_b,
+    },
+    checks: {
+      game_ui_consistent: checks.game_ui_consistent,
+      score_matches: checks.score_matches,
+      possible_manipulation: checks.possible_manipulation,
+    },
+    reason: parsed.reason.trim().slice(0, 300),
   };
 }
 
-/**
- * Builds a structured human-in-the-loop override record for database logging.
- */
-export function createHumanOverrideLog({
-  matchId,
-  aiResult,
-  overrideDecision,
-  overrideWinnerHandle,
-  reviewerId,
-  reason,
+export async function verifyMatchScreenshotWithHelium({
+  gameName,
+  matchFormat,
+  verificationInstructions,
+  playerAClaim,
+  playerBClaim,
+  imageBuffer,
+  mimeType,
 }) {
-  if (!matchId) {
-    throw new Error('matchId is required to log a human override.');
-  }
-  if (!reviewerId) {
-    throw new Error('reviewerId is required to log a human override.');
-  }
-  if (!reason || !String(reason).trim()) {
-    throw new Error('A reason is required for human-in-the-loop overrides.');
+  if (!env.geminiApiKey) {
+    return {
+      status: 'needs_review',
+      confidence: 0,
+      extracted_score: { player_a: null, player_b: null },
+      checks: {
+        game_ui_consistent: false,
+        score_matches: false,
+        possible_manipulation: false,
+      },
+      reason: 'GEMINI_API_KEY not configured; queued for review.',
+    };
   }
 
-  return {
-    matchId,
-    aiModel: aiResult?.model || DEFAULT_REFEREE_MODEL,
-    aiDecision: aiResult?.decision || 'NEEDS_REVIEW',
-    aiConfidence: typeof aiResult?.confidence === 'number' ? aiResult.confidence : 0,
-    aiWinnerHandle: aiResult?.winnerHandle || null,
-    finalDecision: overrideDecision,
-    finalWinnerHandle: overrideWinnerHandle || null,
-    overriddenBy: reviewerId,
-    overrideReason: String(reason).trim(),
-    overriddenAt: new Date().toISOString(),
-  };
-}
+  const prompt = [
+    'You are ZELOS AI Referee. Analyze the match screenshot strictly and return ONLY valid JSON.',
+    'Do not invent evidence, do not claim certainty when unsure, and never approve if uncertain or manipulated.',
+    `Game: ${gameName}`,
+    `Match Format: ${matchFormat}`,
+    `Verification Instructions: ${verificationInstructions}`,
+    `Player A Claimed Score: ${playerAClaim ?? 'not_submitted'}`,
+    `Player B Claimed Score: ${playerBClaim ?? 'not_submitted'}`,
+    'Return JSON matching exact schema:',
+    '{"status":"approved|needs_review|rejected|disputed","confidence":0.0,"extracted_score":{"player_a":0,"player_b":0},"checks":{"game_ui_consistent":false,"score_matches":false,"possible_manipulation":false},"reason":"short explanation"}',
+  ].join('\n');
 
-function clampConfidence(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return 0;
-  if (num < 0) return 0;
-  if (num > 1) return 1;
-  return num;
-}
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    env.geminiHeliumModel
+  )}:generateContent?key=${encodeURIComponent(env.geminiApiKey)}`;
 
-function buildFallbackReview(reason) {
-  return {
-    model: DEFAULT_REFEREE_MODEL,
-    decision: 'NEEDS_REVIEW',
-    confidence: 0,
-    winnerHandle: null,
-    detectedPlayers: [],
-    scoreSummary: '',
-    evidenceValid: false,
-    issues: [reason],
-    reasoning: reason,
-    requiresHumanReview: true,
-    evaluatedAt: new Date().toISOString(),
-  };
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType,
+                data: imageBuffer.toString('base64'),
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Gemini Helium request failed (${response.status}): ${errText.slice(0, 200)}`);
+  }
+
+  const data = await response.json();
+  const candidateText =
+    data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+
+  return parseGeminiRefereeResponse(candidateText);
 }
