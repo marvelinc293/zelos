@@ -1,0 +1,17 @@
+{
+  "name": "ZELOS Competitive Gaming",
+  "short_name": "ZELOS",
+  "description": "Competitive gaming tournament and league platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090c12",
+  "theme_color": "#d4af37",
+  "icons": [
+    {
+      "src": "/assets/zelos-z-coin.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
