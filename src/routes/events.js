@@ -1,0 +1,398 @@
+import express from 'express';
+import { query, withTransaction } from '../config/db.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
+import {
+  canClaimFreeHostSlot,
+  generateAccessCode,
+  isAccessCodeValid,
+  validatePlayerCapacity,
+} from '../lib/rules.js';
+import { computeLeagueStandings, generateKnockoutBracket, generateLeagueFixtures } from '../lib/bracket.js';
+
+const router = express.Router();
+
+// Public discovery: never returns private events unless matched by valid non-expired access code
+router.get('/', async (req, res) => {
+  try {
+    const { q, game_id, status } = req.query || {};
+    const clauses = ["e.visibility = 'public'"];
+    const params = [];
+
+    if (game_id) {
+      const gid = Number.parseInt(game_id, 10);
+      if (Number.isInteger(gid)) {
+        params.push(gid);
+        clauses.push(`e.game_id = $${params.length}`);
+      }
+    }
+
+    if (status && ['open', 'live', 'completed'].includes(String(status))) {
+      params.push(String(status));
+      clauses.push(`e.status = $${params.length}`);
+    }
+
+    if (q && String(q).trim()) {
+      params.push(`%${String(q).trim()}%`);
+      clauses.push(`(e.title ILIKE $${params.length} OR g.name ILIKE $${params.length})`);
+    }
+
+    const rows = await query(
+      `SELECT e.id, e.title, e.event_type, e.visibility, e.image_url, e.max_players,
+              e.entry_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
+              e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank,
+              g.id AS game_id, g.name AS game_name, g.category AS game_category,
+              u.username AS host_username,
+              (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_id = e.id AND er.status = 'registered') AS registered_count
+       FROM events e
+       JOIN games g ON g.id = e.game_id
+       JOIN users u ON u.id = e.host_id
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY e.is_featured DESC, e.tier_rank DESC, e.starts_at ASC`,
+      params
+    );
+
+    return res.json({ events: rows.rows });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load events.', detail: err.message });
+  }
+});
+
+router.post('/lookup-code', async (req, res) => {
+  try {
+    const { access_code } = req.body || {};
+    if (!access_code || !String(access_code).trim()) {
+      return res.status(400).json({ error: 'Access code is required.' });
+    }
+
+    const found = await query(
+      `SELECT e.*, g.name AS game_name, u.username AS host_username
+       FROM events e
+       JOIN games g ON g.id = e.game_id
+       JOIN users u ON u.id = e.host_id
+       WHERE UPPER(e.access_code) = UPPER($1)`,
+      [String(access_code).trim()]
+    );
+    const ev = found.rows[0];
+
+    if (
+      !ev ||
+      !isAccessCodeValid({
+        code: access_code,
+        expectedCode: ev.access_code,
+        expiresAt: ev.access_code_expires_at,
+        eventStatus: ev.status,
+      })
+    ) {
+      return res.status(404).json({ error: 'Invalid or expired event access code.' });
+    }
+
+    return res.json({ event: ev });
+  } catch (err) {
+    return res.status(500).json({ error: 'Access code lookup failed.', detail: err.message });
+  }
+});
+
+router.post(
+  '/',
+  requireAuth,
+  requireRole('host', 'admin'),
+  (req, res, next) => {
+    singleImageUpload(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: err.message });
+      }
+      return next();
+    });
+  },
+  attachUploadHash,
+  async (req, res) => {
+    try {
+      const {
+        title,
+        game_id,
+        event_type,
+        visibility,
+        max_players,
+        entry_fee,
+        guaranteed_prize_pool,
+        registration_deadline,
+        starts_at,
+        ends_at,
+        replay_saving_enabled,
+        replay_price,
+        tier_rank,
+      } = req.body || {};
+
+      const cleanTitle = String(title || '').trim();
+      const gameIdNum = Number.parseInt(game_id, 10);
+      const maxPlayersNum = Number.parseInt(max_players, 10);
+      const tierNum = Number.parseInt(tier_rank || '1', 10);
+      const normalizedType = event_type === 'league' ? 'league' : 'tournament';
+
+      if (!cleanTitle || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at) {
+        return res.status(400).json({ error: 'Missing required event fields.' });
+      }
+
+      const capCheck = validatePlayerCapacity(normalizedType, maxPlayersNum);
+      if (!capCheck.valid) {
+        return res.status(400).json({ error: capCheck.error });
+      }
+
+      // Highest-tier events must remain public
+      const normalizedVisibility =
+        tierNum >= 5 || visibility !== 'private' ? 'public' : 'private';
+
+      const created = await withTransaction(async (client) => {
+        const hostRow = await client.query(
+          'SELECT id, free_host_slots_used, role FROM users WHERE id = $1 FOR UPDATE',
+          [req.user.id]
+        );
+        const host = hostRow.rows[0];
+
+        if (host.role !== 'admin' && maxPlayersNum <= 16) {
+          if (!canClaimFreeHostSlot(host.free_host_slots_used)) {
+            throw new Error('FREE_SLOTS_EXHAUSTED');
+          }
+          await client.query(
+            'UPDATE users SET free_host_slots_used = free_host_slots_used + 1 WHERE id = $1',
+            [host.id]
+          );
+        }
+
+        const replayCfgRes = await client.query(
+          "SELECT value_json FROM platform_config WHERE key = 'replay_policy'"
+        );
+        const defaultReplayPrice = Number(replayCfgRes.rows[0]?.value_json?.default_price ?? 1000);
+        const finalReplayPrice =
+          replay_price !== undefined && replay_price !== '' ? Number(replay_price) : defaultReplayPrice;
+
+        const code = generateAccessCode(8);
+        const imageDataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+
+        const inserted = await client.query(
+          `INSERT INTO events (
+             host_id, game_id, title, event_type, visibility, access_code,
+             access_code_expires_at, image_url, image_hash, max_players,
+             entry_fee, guaranteed_prize_pool, escrow_funded,
+             registration_deadline, starts_at, ends_at, status,
+             replay_saving_enabled, replay_price, tier_rank
+           ) VALUES (
+             $1, $2, $3, $4, $5, $6,
+             $7::timestamptz, $8, $9, $10,
+             $11, $12, FALSE,
+             $13::timestamptz, $14::timestamptz, $15::timestamptz, 'open',
+             $16, $17, $18
+           ) RETURNING *`,
+          [
+            host.id,
+            gameIdNum,
+            cleanTitle,
+            normalizedType,
+            normalizedVisibility,
+            code,
+            ends_at,
+            imageDataUrl,
+            req.fileHash,
+            maxPlayersNum,
+            Number(entry_fee || 0),
+            Number(guaranteed_prize_pool || 0),
+            registration_deadline,
+            starts_at,
+            ends_at,
+            Boolean(replay_saving_enabled === true || replay_saving_enabled === 'true'),
+            finalReplayPrice,
+            tierNum,
+          ]
+        );
+
+        return inserted.rows[0];
+      });
+
+      return res.status(201).json({ event: created });
+    } catch (err) {
+      if (err.message === 'FREE_SLOTS_EXHAUSTED') {
+        return res.status(402).json({
+          error: 'All 4 free small-tournament hosting slots have been used. Purchase a hosting package to continue.',
+        });
+      }
+      return res.status(400).json({ error: 'Could not create event.', detail: err.message });
+    }
+  }
+);
+
+router.get('/:id', async (req, res) => {
+  try {
+    const evRes = await query(
+      `SELECT e.id, e.host_id, e.game_id, e.title, e.event_type, e.visibility,
+              e.image_url, e.max_players, e.entry_fee, e.guaranteed_prize_pool,
+              e.escrow_funded, e.registration_deadline, e.starts_at, e.ends_at,
+              e.status, e.replay_saving_enabled, e.replay_price, e.is_featured, e.tier_rank,
+              g.name AS game_name, g.default_match_format, g.required_player_id_label,
+              u.username AS host_username
+       FROM events e
+       JOIN games g ON g.id = e.game_id
+       JOIN users u ON u.id = e.host_id
+       WHERE e.id = $1`,
+      [req.params.id]
+    );
+    const ev = evRes.rows[0];
+    if (!ev) {
+      return res.status(404).json({ error: 'Event not found.' });
+    }
+
+    const codeParam = req.query.access_code ? String(req.query.access_code) : '';
+    if (ev.visibility === 'private') {
+      const fullRes = await query('SELECT access_code, access_code_expires_at FROM events WHERE id = $1', [ev.id]);
+      const full = fullRes.rows[0];
+      const allowedByHost = req.headers.authorization ? true : false;
+      const validCode = isAccessCodeValid({
+        code: codeParam,
+        expectedCode: full.access_code,
+        expiresAt: full.access_code_expires_at,
+        eventStatus: ev.status,
+      });
+      if (!validCode && !allowedByHost) {
+        return res.status(403).json({
+          error: 'This event is private. Provide a valid, non-expired access code.',
+        });
+      }
+    }
+
+    const matchesRes = await query(
+      `SELECT id, round_number, match_order, player_a_id, player_b_id,
+              score_a, score_b, winner_id, status, spectate_url, submission_deadline
+       FROM matches WHERE event_id = $1 ORDER BY round_number ASC, match_order ASC`,
+      [ev.id]
+    );
+
+    return res.json({ event: ev, matches: matchesRes.rows });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to load event.', detail: err.message });
+  }
+});
+
+router.post('/:id/register', requireAuth, async (req, res) => {
+  try {
+    const reg = await withTransaction(async (client) => {
+      const evRes = await client.query('SELECT * FROM events WHERE id = $1 FOR UPDATE', [req.params.id]);
+      const ev = evRes.rows[0];
+      if (!ev) throw new Error('NOT_FOUND');
+      if (ev.status !== 'open') throw new Error('NOT_OPEN');
+      if (new Date(ev.registration_deadline).getTime() < Date.now()) throw new Error('REG_CLOSED');
+
+      const countRes = await client.query(
+        "SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_id = $1 AND status = 'registered'",
+        [ev.id]
+      );
+      if (countRes.rows[0].cnt >= ev.max_players) throw new Error('FULL');
+
+      const inserted = await client.query(
+        `INSERT INTO event_registrations (event_id, user_id, status)
+         VALUES ($1, $2, 'registered')
+         ON CONFLICT (event_id, user_id) DO NOTHING
+         RETURNING *`,
+        [ev.id, req.user.id]
+      );
+      if (inserted.rows.length === 0) throw new Error('ALREADY_REGISTERED');
+      return inserted.rows[0];
+    });
+
+    return res.status(201).json({ registration: reg });
+  } catch (err) {
+    const map = {
+      NOT_FOUND: [404, 'Event not found.'],
+      NOT_OPEN: [400, 'Event is not open for registration.'],
+      REG_CLOSED: [400, 'Registration deadline has passed.'],
+      FULL: [400, 'Event has reached maximum player capacity.'],
+      ALREADY_REGISTERED: [409, 'You are already registered for this event.'],
+    };
+    const [code, msg] = map[err.message] || [400, err.message];
+    return res.status(code).json({ error: msg });
+  }
+});
+
+router.post('/:id/start', requireAuth, async (req, res) => {
+  try {
+    const result = await withTransaction(async (client) => {
+      const evRes = await client.query('SELECT * FROM events WHERE id = $1 FOR UPDATE', [req.params.id]);
+      const ev = evRes.rows[0];
+      if (!ev) throw new Error('NOT_FOUND');
+      if (ev.host_id !== req.user.id && req.user.role !== 'admin') throw new Error('FORBIDDEN');
+
+      if (Number(ev.guaranteed_prize_pool) > 0 && !ev.escrow_funded) {
+        throw new Error('ESCROW_REQUIRED');
+      }
+
+      const regs = await client.query(
+        "SELECT user_id FROM event_registrations WHERE event_id = $1 AND status = 'registered' ORDER BY registered_at ASC",
+        [ev.id]
+      );
+      const playerIds = regs.rows.map((r) => r.user_id);
+      if (playerIds.length < 2) throw new Error('MIN_PLAYERS');
+
+      const fixtures =
+        ev.event_type === 'league'
+          ? generateLeagueFixtures(playerIds)
+          : generateKnockoutBracket(playerIds).fixtures;
+
+      for (const fx of fixtures) {
+        await client.query(
+          `INSERT INTO matches (
+             event_id, round_number, match_order, player_a_id, player_b_id,
+             winner_id, status, submission_deadline
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            ev.id,
+            fx.round_number,
+            fx.match_order,
+            fx.player_a_id,
+            fx.player_b_id,
+            fx.winner_id || null,
+            fx.status,
+            fx.submission_deadline,
+          ]
+        );
+      }
+
+      const updated = await client.query(
+        "UPDATE events SET status = 'live', updated_at = NOW() WHERE id = $1 RETURNING *",
+        [ev.id]
+      );
+      return { event: updated.rows[0], fixtures_created: fixtures.length };
+    });
+
+    return res.json(result);
+  } catch (err) {
+    const map = {
+      NOT_FOUND: [404, 'Event not found.'],
+      FORBIDDEN: [403, 'Only the host or an admin can start this event.'],
+      ESCROW_REQUIRED: [400, 'Guaranteed prize pool must be funded in escrow before starting.'],
+      MIN_PLAYERS: [400, 'At least 2 registered players are required to start.'],
+    };
+    const [code, msg] = map[err.message] || [400, err.message];
+    return res.status(code).json({ error: msg });
+  }
+});
+
+router.get('/:id/standings', async (req, res) => {
+  try {
+    const regs = await query(
+      "SELECT user_id FROM event_registrations WHERE event_id = $1 AND status = 'registered'",
+      [req.params.id]
+    );
+    const completedMatches = await query(
+      "SELECT * FROM matches WHERE event_id = $1 AND status IN ('completed', 'draw')",
+      [req.params.id]
+    );
+    const standings = computeLeagueStandings(
+      regs.rows.map((r) => r.user_id),
+      completedMatches.rows
+    );
+    return res.json({ standings });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to compute standings.', detail: err.message });
+  }
+});
+
+export default router;
