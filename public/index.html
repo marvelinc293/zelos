@@ -16,29 +16,22 @@
       --gold: #d4af5f;
       --gold-bright: #ecd08b;
       --gold-soft: rgba(212, 175, 95, 0.12);
-      --blue: #3b82f6;
       --text-primary: #f3f5f9;
       --text-secondary: #98a2b3;
       --text-muted: #667085;
       --live: #ef4444;
-      --success: #22c55e;
       --radius-sm: 8px;
       --radius-md: 12px;
       --radius-lg: 16px;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
       min-height: 100%;
       background-color: var(--bg-base);
       color: var(--text-primary);
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      -webkit-font-smoothing: antialiased;
     }
 
     body {
@@ -72,39 +65,13 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      text-decoration: none;
-      color: var(--text-primary);
-      flex-shrink: 0;
       cursor: pointer;
     }
 
-    .brand-meta {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.05;
-    }
+    .brand-name { font-size: 17px; font-weight: 800; letter-spacing: 2.4px; }
+    .brand-sub { font-size: 9px; font-weight: 600; letter-spacing: 1.4px; color: var(--text-secondary); text-transform: uppercase; }
 
-    .brand-name {
-      font-size: 17px;
-      font-weight: 800;
-      letter-spacing: 2.4px;
-    }
-
-    .brand-sub {
-      font-size: 9px;
-      font-weight: 600;
-      letter-spacing: 1.4px;
-      color: var(--text-secondary);
-      text-transform: uppercase;
-      margin-top: 2px;
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
+    .nav-links { display: flex; align-items: center; gap: 6px; }
     .nav-link {
       padding: 8px 14px;
       border-radius: var(--radius-sm);
@@ -114,25 +81,10 @@
       background: transparent;
       border: none;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
     }
+    .nav-link.active { color: var(--gold-bright); background: var(--gold-soft); }
 
-    .nav-link:hover {
-      color: var(--text-primary);
-      background: rgba(255, 255, 255, 0.04);
-    }
-
-    .nav-link.active {
-      color: var(--gold-bright);
-      background: var(--gold-soft);
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
     .zp-pill {
       display: flex;
       align-items: center;
@@ -144,25 +96,7 @@
       font-size: 12px;
       font-weight: 700;
       color: var(--gold-bright);
-      white-space: nowrap;
       cursor: pointer;
-    }
-
-    .icon-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text-secondary);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-
-    .icon-btn:hover {
-      color: var(--text-primary);
-      border-color: rgba(255, 255, 255, 0.2);
     }
 
     .profile-chip {
@@ -174,18 +108,10 @@
       color: var(--gold-bright);
       font-size: 12px;
       font-weight: 800;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
       cursor: pointer;
-      white-space: nowrap;
     }
 
-    .container {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 32px 24px 104px;
-    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 32px 24px 96px; }
 
     .toast {
       margin-bottom: 20px;
@@ -193,187 +119,31 @@
       border-radius: var(--radius-sm);
       background: var(--bg-navy);
       border: 1px solid var(--border-strong);
-      color: var(--text-primary);
       font-size: 13px;
       display: none;
-    }
-
-    .toast.error {
-      border-color: rgba(239, 68, 68, 0.6);
-      background: rgba(127, 29, 29, 0.25);
-      color: #fecaca;
     }
 
     .hero {
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 32px;
+      gap: 24px;
       margin-bottom: 28px;
       padding-bottom: 24px;
       border-bottom: 1px solid var(--border);
     }
 
-    .hero-copy {
-      max-width: 620px;
-    }
+    .hero h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; margin-bottom: 10px; }
+    .hero p { color: var(--text-secondary); font-size: 15px; max-width: 600px; }
 
-    .eyebrow {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1.6px;
-      text-transform: uppercase;
-      color: var(--gold);
-      margin-bottom: 10px;
-    }
-
-    .hero h1 {
-      font-size: clamp(28px, 4vw, 42px);
-      font-weight: 800;
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-      margin-bottom: 12px;
-    }
-
-    .hero p {
-      font-size: 15px;
-      line-height: 1.55;
-      color: var(--text-secondary);
-    }
-
-    .hero-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(110px, 1fr));
-      gap: 12px;
-    }
-
-    .stat-tile {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
-    }
-
-    .stat-tile .label {
-      font-size: 11px;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.7px;
-      margin-bottom: 6px;
-    }
-
-    .stat-tile .value {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--text-primary);
-    }
-
-    .stat-tile .value.gold {
-      color: var(--gold-bright);
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
-    .search-wrap {
-      flex: 1;
-      min-width: 240px;
-      max-width: 420px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 0 14px;
-      height: 42px;
-    }
-
-    .search-wrap input,
-    .field-input,
-    .field-select {
+    .toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .field-input, .field-select {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       color: var(--text-primary);
       font-size: 13px;
       padding: 9px 12px;
-      outline: none;
-    }
-
-    .search-wrap input {
-      width: 100%;
-      background: transparent;
-      border: none;
-      padding: 0;
-    }
-
-    .field-input:focus,
-    .field-select:focus,
-    .search-wrap:focus-within {
-      border-color: var(--border-strong);
-    }
-
-    .filter-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-    }
-
-    .filter-chip {
-      height: 36px;
-      padding: 0 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text-secondary);
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .filter-chip.active {
-      background: var(--gold-soft);
-      border-color: var(--gold);
-      color: var(--gold-bright);
-    }
-
-    .code-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 24px;
-      padding: 14px 16px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      align-items: center;
-    }
-
-    .section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-    }
-
-    .section-head h2 {
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .result-count {
-      font-size: 13px;
-      color: var(--text-muted);
     }
 
     .grid {
@@ -390,117 +160,18 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: transform 0.18s ease, border-color 0.18s ease;
     }
 
-    .card:hover {
-      transform: translateY(-2px);
-      border-color: var(--border-strong);
-      background: var(--bg-card-hover);
-    }
-
-    .card-banner {
-      height: 112px;
-      width: 100%;
-      object-fit: cover;
-      display: block;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg-navy);
-    }
-
-    .card-top {
-      padding: 18px 20px;
-      border-bottom: 1px solid var(--border);
-      background: linear-gradient(140deg, #1b2232 0%, #121721 75%);
-    }
-
-    .card-badges {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-
-    .game-label {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: var(--gold-bright);
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-secondary);
-      border: 1px solid var(--border);
-    }
-
-    .status-badge.live {
-      color: #fca5a5;
-      background: rgba(239, 68, 68, 0.14);
-      border-color: rgba(239, 68, 68, 0.35);
-    }
-
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--live);
-    }
-
-    .card-title {
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 1.25;
-      margin-bottom: 8px;
-    }
-
-    .card-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-
+    .card-top { padding: 18px 20px; border-bottom: 1px solid var(--border); }
+    .card-title { font-size: 18px; font-weight: 700; margin: 8px 0; }
+    .card-meta { font-size: 13px; color: var(--text-secondary); }
     .card-body {
       padding: 16px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
       margin-top: auto;
       background: rgba(7, 9, 13, 0.45);
-    }
-
-    .metrics {
-      display: flex;
-      gap: 20px;
-    }
-
-    .metric label {
-      display: block;
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.7px;
-      color: var(--text-muted);
-      margin-bottom: 3px;
-    }
-
-    .metric .val {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--gold-bright);
     }
 
     .btn-gold {
@@ -512,25 +183,7 @@
       color: #090c12;
       font-size: 12px;
       font-weight: 800;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
       cursor: pointer;
-    }
-
-    .btn-secondary {
-      height: 36px;
-      padding: 0 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--border-strong);
     }
 
     .panel {
@@ -541,335 +194,127 @@
       margin-bottom: 24px;
     }
 
-    .panel h3 {
-      font-size: 16px;
-      margin-bottom: 6px;
-    }
-
-    .panel p.sub {
-      font-size: 13px;
-      color: var(--text-secondary);
-      margin-bottom: 16px;
-    }
-
     .form-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 12px;
+      margin-top: 12px;
       margin-bottom: 14px;
     }
 
-    .upload-preview {
-      margin-top: 10px;
-      max-height: 150px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      display: none;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(5, 7, 11, 0.78);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 60;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-box {
-      width: 100%;
-      max-width: 440px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-lg);
-      padding: 22px;
-    }
-
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-    }
-
-    .mobile-nav {
-      display: none;
-    }
-
-    @media (max-width: 1024px) {
-      .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .hero {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-      .hero-stats {
-        width: 100%;
-      }
-    }
-
-    @media (max-width: 768px) {
-      .nav-links {
-        display: none;
-      }
-      .nav-inner {
-        padding: 0 16px;
-      }
-      .container {
-        padding: 20px 16px 96px;
-      }
-      .hero-stats {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-      }
-      .grid {
-        grid-template-columns: 1fr;
-        gap: 14px;
-      }
-      .mobile-nav {
-        display: flex;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 64px;
-        background: rgba(9, 12, 18, 0.96);
-        backdrop-filter: blur(14px);
-        border-top: 1px solid var(--border);
-        justify-content: space-around;
-        align-items: center;
-        z-index: 50;
-      }
-      .m-item {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        font-size: 10px;
-        font-weight: 600;
-        color: var(--text-muted);
-        background: transparent;
-        border: none;
-        cursor: pointer;
-      }
-      .m-item.active {
-        color: var(--gold-bright);
-      }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero { flex-direction: column; align-items: flex-start; }
+      .nav-links { display: none; }
     }
   </style>
 </head>
 <body>
   <header class="navbar">
     <div class="nav-inner">
-      <div class="brand" id="brandHome">
-        <!-- Inline raised Z coin emblem (no external file needed) -->
-        <svg width="34" height="34" viewBox="0 0 64 64" role="img" aria-label="ZELOS Coin">
-          <defs>
-            <radialGradient id="zelosCoinGrad" cx="35%" cy="30%" r="70%">
-              <stop offset="0%" stop-color="#f7df8b" />
-              <stop offset="55%" stop-color="#d4af37" />
-              <stop offset="100%" stop-color="#8b6b14" />
-            </radialGradient>
-          </defs>
-          <circle cx="32" cy="34" r="27" fill="#111827" />
-          <circle cx="32" cy="32" r="27" fill="url(#zelosCoinGrad)" stroke="#f3d26b" stroke-width="2.5" />
-          <path d="M20 21 H44 V26.5 L28.5 40.5 H44.5 V45.5 H20 V40 L35.5 26 H20 Z" fill="#171e2e" />
-        </svg>
-        <div class="brand-meta">
-          <span class="brand-name">ZELOS</span>
-          <span class="brand-sub">Competitive Gaming</span>
+      <div class="brand">
+        <img src="/coin.webp" alt="ZELOS Coin" width="34" height="34" style="border-radius:50%;object-fit:cover;" />
+        <div>
+          <div class="brand-name">ZELOS</div>
+          <div class="brand-sub">Competitive Gaming</div>
         </div>
       </div>
 
       <nav class="nav-links" aria-label="Primary Navigation">
-        <button type="button" class="nav-link active" data-section="eventsSection">Tournaments</button>
-        <button type="button" class="nav-link" data-section="createEventPanel">Host Event</button>
-        <button type="button" class="nav-link" data-section="matchSubmitPanel">Submit Result</button>
-        <button type="button" class="nav-link" id="pointsNavBtn">ZELOS Points</button>
+        <button type="button" class="nav-link active" data-target="eventsGrid">Events</button>
+        <button type="button" class="nav-link" data-target="createEventPanel">Host Event</button>
+        <button type="button" class="nav-link" data-target="matchSubmitPanel">Submit Result</button>
       </nav>
 
       <div class="nav-actions">
-        <button type="button" class="zp-pill" id="zpBalanceBtn" title="ZELOS Points Balance">
-          <svg width="16" height="16" viewBox="0 0 64 64" aria-hidden="true">
-            <circle cx="32" cy="32" r="28" fill="#d4af37" />
-            <path d="M21 22 H43 V27 L29 39 H43.5 V44 H21 V39 L35 27 H21 Z" fill="#090c12" />
-          </svg>
-          <span id="zpBalanceText">0 ZP</span>
+        <button type="button" class="zp-pill" id="zpBtn">
+          <img src="/coin.webp" alt="ZP" width="16" height="16" style="border-radius:50%;object-fit:cover;" />
+          <span id="zpText">0 ZP</span>
         </button>
-
-        <button type="button" class="icon-btn" id="refreshBtn" aria-label="Refresh Events" title="Refresh">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-            <polyline points="21 3 21 9 15 9"></polyline>
-          </svg>
-        </button>
-
-        <button type="button" class="profile-chip" id="authActionBtn">Sign In</button>
+        <button type="button" class="profile-chip" id="authBtn">Sign In</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <div id="toastBanner" class="toast" role="status"></div>
+    <div id="toast" class="toast" role="status"></div>
 
     <section class="hero">
-      <div class="hero-copy">
-        <div class="eyebrow">Tournament Discovery</div>
+      <div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:1.6px;color:var(--gold);text-transform:uppercase;margin-bottom:8px;">Tournament Discovery</div>
         <h1>Find Your Arena. Win More.</h1>
-        <p>Browse verified competitive brackets across 40 titles with automatic standings, AI-assisted match verification, and ZELOS Points rewards.</p>
-      </div>
-      <div class="hero-stats">
-        <div class="stat-tile">
-          <div class="label">Active Events</div>
-          <div class="value" id="statEvents">0</div>
-        </div>
-        <div class="stat-tile">
-          <div class="label">Prize Pools</div>
-          <div class="value gold" id="statPrize">0</div>
-        </div>
-        <div class="stat-tile">
-          <div class="label">Catalog Games</div>
-          <div class="value" id="statGames">40</div>
-        </div>
+        <p>Browse competitive brackets across 40 titles with automatic standings, AI-assisted match verification, and ZELOS Points rewards.</p>
       </div>
     </section>
 
-    <div id="eventsSection">
-      <section class="toolbar">
-        <div class="search-wrap">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input id="searchInput" type="text" placeholder="Search tournaments, leagues, or games..." />
-        </div>
+    <form class="toolbar" id="filterForm">
+      <input id="searchInput" class="field-input" type="search" placeholder="Search events or games" />
+      <select id="gameSelect" class="field-select">
+        <option value="">All Games</option>
+      </select>
+      <button type="submit" class="btn-gold">Search</button>
+    </form>
 
-        <div class="filter-row" id="categoryFilterRow">
-          <button type="button" class="filter-chip active" data-cat="all">All Titles</button>
-          <button type="button" class="filter-chip" data-cat="Football & Sports">Sports</button>
-          <button type="button" class="filter-chip" data-cat="Battle Royale & Shooters">Shooters</button>
-          <button type="button" class="filter-chip" data-cat="MOBA & Strategy">MOBA</button>
-          <button type="button" class="filter-chip" data-cat="Racing & Arcade Action">Racing</button>
-        </div>
-      </section>
+    <form class="toolbar" id="codeForm">
+      <input id="codeInput" class="field-input" type="text" placeholder="Private event access code" required />
+      <button type="submit" class="btn-gold">Unlock Private Event</button>
+    </form>
 
-      <form class="code-bar" id="accessCodeForm">
-        <input id="accessCodeInput" class="field-input" type="text" placeholder="Enter private event access code" required />
-        <button type="submit" class="btn-secondary">Unlock Private Event</button>
-      </form>
+    <section class="grid" id="eventsGrid"></section>
 
-      <div class="section-head">
-        <h2>Live &amp; Upcoming Events</h2>
-        <span class="result-count" id="resultCount">0 events</span>
-      </div>
-
-      <section class="grid" id="eventsGrid"></section>
-    </div>
-
-    <!-- Single-image upload form for publishing an event -->
     <section class="panel" id="createEventPanel">
-      <h3>Create Tournament or League (Single Image Required)</h3>
-      <p class="sub">Upload one image (PNG, JPEG, or WEBP). Tournaments use sizes 4, 8, 16, 32, 64, or 128; leagues allow 2 to 256 players.</p>
+      <h3>Create Event (Single Image)</h3>
       <form id="createEventForm" enctype="multipart/form-data">
         <div class="form-grid">
           <input name="title" class="field-input" type="text" placeholder="Event title" required />
-          <select name="game_id" id="eventGameSelect" class="field-select" required></select>
+          <select name="game_id" id="createGameSelect" class="field-select" required></select>
           <select name="event_type" class="field-select">
             <option value="tournament">Tournament</option>
             <option value="league">League</option>
           </select>
           <input name="max_players" class="field-input" type="number" min="2" max="256" value="8" required />
-          <input name="entry_fee" class="field-input" type="number" min="0" step="0.01" value="0" placeholder="Entry fee" />
-          <input name="guaranteed_prize_pool" class="field-input" type="number" min="0" step="0.01" value="0" placeholder="Prize pool" />
-        </div>
-        <div class="form-grid">
           <input name="registration_deadline" class="field-input" type="datetime-local" required />
           <input name="starts_at" class="field-input" type="datetime-local" required />
           <input name="ends_at" class="field-input" type="datetime-local" required />
-          <input name="image" id="eventImageInput" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required />
+          <input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required />
         </div>
-        <img id="eventImagePreview" class="upload-preview" alt="Selected event artwork preview" />
-        <div style="margin-top: 14px;">
-          <button type="submit" class="btn-gold">Publish Event</button>
-        </div>
+        <button type="submit" class="btn-gold">Publish Event</button>
       </form>
     </section>
 
-    <!-- Image upload form for match result verification -->
     <section class="panel" id="matchSubmitPanel">
       <h3>Submit Match Score &amp; Screenshot</h3>
-      <p class="sub">Upload a single match result screenshot for deterministic checks and Gemini Helium verification.</p>
       <form id="matchSubmitForm" enctype="multipart/form-data">
         <div class="form-grid">
-          <input name="match_id" class="field-input" type="text" placeholder="Match UUID" required />
-          <input name="claimed_score_a" class="field-input" type="number" min="0" placeholder="Player A score" required />
-          <input name="claimed_score_b" class="field-input" type="number" min="0" placeholder="Player B score" required />
-          <input name="image" id="matchImageInput" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required />
+          <input name="match_id" class="field-input" type="text" placeholder="Match ID" required />
+          <input name="claimed_score_a" class="field-input" type="number" min="0" placeholder="Score A" required />
+          <input name="claimed_score_b" class="field-input" type="number" min="0" placeholder="Score B" required />
+          <input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required />
         </div>
-        <img id="matchImagePreview" class="upload-preview" alt="Match screenshot preview" />
-        <div style="margin-top: 14px;">
-          <button type="submit" class="btn-gold">Submit Match Evidence</button>
-        </div>
+        <button type="submit" class="btn-gold">Submit Match</button>
+      </form>
+    </section>
+
+    <section class="panel" id="authPanel">
+      <h3>Sign In or Register</h3>
+      <form id="loginForm" class="form-grid">
+        <input name="identifier" class="field-input" type="text" placeholder="Username or email" required />
+        <input name="password" class="field-input" type="password" placeholder="Password" required />
+        <button type="submit" class="btn-gold">Sign In</button>
+      </form>
+      <form id="registerForm" class="form-grid">
+        <input name="username" class="field-input" type="text" placeholder="Username" required />
+        <input name="display_name" class="field-input" type="text" placeholder="Display name" required />
+        <input name="email" class="field-input" type="email" placeholder="Email" required />
+        <input name="password" class="field-input" type="password" placeholder="Password (8+ chars)" required />
+        <select name="role" class="field-select">
+          <option value="player">Player</option>
+          <option value="host">Host</option>
+        </select>
+        <button type="submit" class="btn-gold">Register</button>
       </form>
     </section>
   </main>
-
-  <!-- Auth Modal -->
-  <div class="modal-backdrop" id="authModal" aria-hidden="true">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h3 id="authModalTitle">Sign In to ZELOS</h3>
-        <button type="button" class="btn-secondary" id="closeAuthModal">Close</button>
-      </div>
-
-      <form id="loginForm">
-        <div class="form-grid" style="grid-template-columns: 1fr;">
-          <input name="identifier" class="field-input" type="text" placeholder="Username or email" required />
-          <input name="password" class="field-input" type="password" placeholder="Password" required />
-          <button type="submit" class="btn-gold">Sign In</button>
-        </div>
-      </form>
-
-      <hr style="border: 0; border-top: 1px solid var(--border); margin: 16px 0;" />
-
-      <form id="registerForm">
-        <div class="form-grid" style="grid-template-columns: 1fr;">
-          <input name="username" class="field-input" type="text" placeholder="Choose username" required />
-          <input name="display_name" class="field-input" type="text" placeholder="Display name" required />
-          <input name="email" class="field-input" type="email" placeholder="Email address" required />
-          <input name="password" class="field-input" type="password" placeholder="Password (min 8 chars)" required />
-          <select name="role" class="field-select">
-            <option value="player">Player Account</option>
-            <option value="host">Tournament Host Account</option>
-          </select>
-          <button type="submit" class="btn-secondary">Create Account</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <nav class="mobile-nav" aria-label="Mobile Navigation">
-    <button type="button" class="m-item active" data-section="eventsSection">
-      <span>Events</span>
-    </button>
-    <button type="button" class="m-item" data-section="createEventPanel">
-      <span>Host</span>
-    </button>
-    <button type="button" class="m-item" data-section="matchSubmitPanel">
-      <span>Verify</span>
-    </button>
-    <button type="button" class="m-item" id="mobileAuthBtn">
-      <span>Account</span>
-    </button>
-  </nav>
 
   <script>
     const state = {
@@ -877,315 +322,192 @@
       user: null,
       events: [],
       games: [],
-      activeCategory: 'all',
     };
 
-    const toastBanner = document.getElementById('toastBanner');
-    const eventsGrid = document.getElementById('eventsGrid');
-    const searchInput = document.getElementById('searchInput');
-    const authModal = document.getElementById('authModal');
-
-    function showToast(message, isError = false) {
-      toastBanner.textContent = message;
-      toastBanner.className = isError ? 'toast error' : 'toast';
-      toastBanner.style.display = 'block';
+    const toast = document.getElementById('toast');
+    function notify(msg, isErr = false) {
+      toast.style.display = 'block';
+      toast.style.borderColor = isErr ? '#ef4444' : 'rgba(212, 175, 95, 0.5)';
+      toast.textContent = msg;
     }
 
-    async function apiRequest(url, options = {}) {
+    async function api(url, options = {}) {
       const headers = { ...(options.headers || {}) };
-      if (state.token) {
-        headers.Authorization = `Bearer ${state.token}`;
-      }
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
       if (!(options.body instanceof FormData) && !headers['Content-Type']) {
         headers['Content-Type'] = 'application/json';
       }
       const res = await fetch(url, { ...options, headers });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || `Request failed (${res.status})`);
-      }
+      if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
       return data;
     }
 
-    function bindImagePreview(inputEl, imgEl) {
-      inputEl.addEventListener('change', () => {
-        const file = inputEl.files && inputEl.files[0];
-        if (!file) {
-          imgEl.style.display = 'none';
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-          imgEl.src = String(reader.result || '');
-          imgEl.style.display = 'block';
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
     function renderEvents() {
-      const q = searchInput.value.trim().toLowerCase();
-      const filtered = state.events.filter((ev) => {
-        const matchesCat =
-          state.activeCategory === 'all' ||
-          (ev.game_category && ev.game_category === state.activeCategory);
-        const matchesQuery =
-          !q ||
-          (ev.title && ev.title.toLowerCase().includes(q)) ||
-          (ev.game_name && ev.game_name.toLowerCase().includes(q));
-        return matchesCat && matchesQuery;
-      });
-
-      document.getElementById('resultCount').textContent =
-        `${filtered.length} ${filtered.length === 1 ? 'event' : 'events'}`;
-
-      if (!filtered.length) {
-        eventsGrid.innerHTML =
-          '<div class="card" style="grid-column: 1 / -1; padding: 28px; text-align: center;">No events match the current filter.</div>';
+      const grid = document.getElementById('eventsGrid');
+      if (!state.events.length) {
+        grid.innerHTML = '<div class="panel" style="grid-column:1/-1;">No events found.</div>';
         return;
       }
+      grid.innerHTML = state.events.map((ev) => `
+        <article class="card">
+          ${ev.image_url ? `<img src="${ev.image_url}" alt="${ev.title}" style="height:120px;width:100%;object-fit:cover;" />` : ''}
+          <div class="card-top">
+            <div style="font-size:11px;font-weight:700;color:var(--gold-bright);">${ev.game_name || ''}</div>
+            <h3 class="card-title">${ev.title}</h3>
+            <div class="card-meta">${String(ev.event_type || '').toUpperCase()} | Cap: ${ev.max_players}</div>
+          </div>
+          <div class="card-body">
+            <div class="card-meta">Fee: ${ev.entry_fee} | Pool: ${ev.guaranteed_prize_pool}</div>
+            <button type="button" class="btn-gold reg-btn" data-id="${ev.id}">Register</button>
+          </div>
+        </article>
+      `).join('');
 
-      eventsGrid.innerHTML = filtered
-        .map((ev) => {
-          const isLive = ev.status === 'live';
-          return `
-            <article class="card">
-              ${
-                ev.image_url
-                  ? `<img class="card-banner" src="${ev.image_url}" alt="${ev.title} artwork" />`
-                  : ''
-              }
-              <div class="card-top">
-                <div class="card-badges">
-                  <span class="game-label">${ev.game_name || 'Game'}</span>
-                  <span class="status-badge ${isLive ? 'live' : ''}">
-                    ${isLive ? '<span class="status-dot"></span>' : ''}${ev.status || 'open'}
-                  </span>
-                </div>
-                <h3 class="card-title">${ev.title}</h3>
-                <div class="card-meta">
-                  <span>${String(ev.event_type || 'event').toUpperCase()} | Max ${ev.max_players}</span>
-                  <span>Host: ${ev.host_username || 'zelos'}</span>
-                </div>
-              </div>
-              <div class="card-body">
-                <div class="metrics">
-                  <div class="metric">
-                    <label>Entry Fee</label>
-                    <div class="val">${ev.entry_fee}</div>
-                  </div>
-                  <div class="metric">
-                    <label>Prize Pool</label>
-                    <div class="val">${ev.guaranteed_prize_pool}</div>
-                  </div>
-                </div>
-                <button type="button" class="btn-gold register-btn" data-event-id="${ev.id}">Register</button>
-              </div>
-            </article>
-          `;
-        })
-        .join('');
-
-      eventsGrid.querySelectorAll('.register-btn').forEach((btn) => {
+      grid.querySelectorAll('.reg-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           try {
-            await apiRequest(`/api/events/${btn.dataset.eventId}/register`, { method: 'POST' });
-            showToast('Registered for event.');
-            await loadDashboard();
+            await api(`/api/events/${btn.dataset.id}/register`, { method: 'POST' });
+            notify('Registered for event.');
           } catch (err) {
-            showToast(err.message, true);
+            notify(err.message, true);
           }
         });
       });
     }
 
-    async function loadDashboard() {
+    async function init() {
       try {
-        const [evRes, gamesRes] = await Promise.all([
-          apiRequest('/api/events'),
-          apiRequest('/api/games'),
-        ]);
+        const [evRes, gRes] = await Promise.all([api('/api/events'), api('/api/games')]);
         state.events = evRes.events || [];
-        state.games = gamesRes.games || [];
+        state.games = gRes.games || [];
 
-        const totalPrize = state.events.reduce(
-          (sum, e) => sum + Number(e.guaranteed_prize_pool || 0),
-          0
-        );
-        document.getElementById('statEvents').textContent = String(state.events.length);
-        document.getElementById('statPrize').textContent = totalPrize.toLocaleString();
-        document.getElementById('statGames').textContent = String(state.games.length || 40);
-
-        const gameSelect = document.getElementById('eventGameSelect');
-        gameSelect.innerHTML = state.games
-          .map((g) => `<option value="${g.id}">${g.name} (${g.default_match_format})</option>`)
-          .join('');
+        const opts = state.games.map((g) => `<option value="${g.id}">${g.name}</option>`).join('');
+        document.getElementById('gameSelect').innerHTML = '<option value="">All Games</option>' + opts;
+        document.getElementById('createGameSelect').innerHTML = opts;
 
         if (state.token) {
-          const meRes = await apiRequest('/api/auth/me');
-          state.user = meRes.user;
-          document.getElementById('authActionBtn').textContent = state.user.username;
-
-          const ptsRes = await apiRequest('/api/points/history');
-          document.getElementById('zpBalanceText').textContent = `${ptsRes.balance || 0} ZP`;
-        } else {
-          state.user = null;
-          document.getElementById('authActionBtn').textContent = 'Sign In';
-          document.getElementById('zpBalanceText').textContent = '0 ZP';
+          const me = await api('/api/auth/me');
+          state.user = me.user;
+          document.getElementById('authBtn').textContent = state.user.username;
+          const pts = await api('/api/points/history');
+          document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
         }
-
         renderEvents();
       } catch (err) {
-        showToast(err.message, true);
+        notify(err.message, true);
       }
     }
 
-    document.querySelectorAll('.filter-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        document.querySelectorAll('.filter-chip').forEach((c) => c.classList.remove('active'));
-        chip.classList.add('active');
-        state.activeCategory = chip.dataset.cat;
-        renderEvents();
-      });
-    });
-
-    searchInput.addEventListener('input', renderEvents);
-
-    document.getElementById('accessCodeForm').addEventListener('submit', async (e) => {
+    document.getElementById('filterForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const code = document.getElementById('accessCodeInput').value.trim();
-        const res = await apiRequest('/api/events/lookup-code', {
+        const q = encodeURIComponent(document.getElementById('searchInput').value || '');
+        const gid = encodeURIComponent(document.getElementById('gameSelect').value || '');
+        const res = await api(`/api/events?q=${q}&game_id=${gid}`);
+        state.events = res.events || [];
+        renderEvents();
+      } catch (err) {
+        notify(err.message, true);
+      }
+    });
+
+    document.getElementById('codeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const code = document.getElementById('codeInput').value.trim();
+        const res = await api('/api/events/lookup-code', {
           method: 'POST',
           body: JSON.stringify({ access_code: code }),
         });
-        showToast(`Private event unlocked: ${res.event.title}`);
+        notify(`Unlocked: ${res.event.title}`);
       } catch (err) {
-        showToast(err.message, true);
+        notify(err.message, true);
       }
     });
 
     document.getElementById('createEventForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const formData = new FormData(e.target);
-        const res = await apiRequest('/api/events', {
-          method: 'POST',
-          body: formData,
-        });
-        showToast(`Event published: ${res.event.title}`);
+        const fd = new FormData(e.target);
+        const res = await api('/api/events', { method: 'POST', body: fd });
+        notify(`Created event: ${res.event.title}`);
         e.target.reset();
-        document.getElementById('eventImagePreview').style.display = 'none';
-        await loadDashboard();
+        await init();
       } catch (err) {
-        showToast(err.message, true);
+        notify(err.message, true);
       }
     });
 
     document.getElementById('matchSubmitForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const formData = new FormData(e.target);
-        const matchId = String(formData.get('match_id') || '').trim();
-        formData.delete('match_id');
-        const res = await apiRequest(`/api/matches/${encodeURIComponent(matchId)}/submit`, {
+        const fd = new FormData(e.target);
+        const matchId = String(fd.get('match_id') || '').trim();
+        fd.delete('match_id');
+        const res = await api(`/api/matches/${encodeURIComponent(matchId)}/submit`, {
           method: 'POST',
-          body: formData,
+          body: fd,
         });
-        showToast(`Submission recorded. AI Referee verdict: ${res.ai_verdict.status}`);
+        notify(`Submitted. AI verdict: ${res.ai_verdict.status}`);
         e.target.reset();
-        document.getElementById('matchImagePreview').style.display = 'none';
       } catch (err) {
-        showToast(err.message, true);
+        notify(err.message, true);
       }
     });
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const payload = Object.fromEntries(new FormData(e.target));
-        const res = await apiRequest('/api/auth/login', {
+        const res = await api('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
         });
         state.token = res.token;
         localStorage.setItem('zelos_token', res.token);
-        authModal.classList.remove('open');
-        showToast(`Signed in as ${res.user.username}`);
-        await loadDashboard();
+        notify(`Signed in as ${res.user.username}`);
+        await init();
       } catch (err) {
-        showToast(err.message, true);
+        notify(err.message, true);
       }
     });
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const payload = Object.fromEntries(new FormData(e.target));
-        const res = await apiRequest('/api/auth/register', {
+        const res = await api('/api/auth/register', {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
         });
         state.token = res.token;
         localStorage.setItem('zelos_token', res.token);
-        authModal.classList.remove('open');
-        showToast(`Account created for ${res.user.username}`);
-        await loadDashboard();
+        notify(`Registered as ${res.user.username}`);
+        await init();
       } catch (err) {
-        showToast(err.message, true);
+        notify(err.message, true);
       }
     });
 
-    function openAuthOrSignOut() {
+    document.getElementById('authBtn').addEventListener('click', () => {
       if (state.user) {
         state.token = '';
         state.user = null;
         localStorage.removeItem('zelos_token');
-        showToast('Signed out.');
-        loadDashboard();
+        document.getElementById('authBtn').textContent = 'Sign In';
+        notify('Signed out.');
         return;
       }
-      authModal.classList.add('open');
-    }
-
-    document.getElementById('authActionBtn').addEventListener('click', openAuthOrSignOut);
-    document.getElementById('mobileAuthBtn').addEventListener('click', openAuthOrSignOut);
-    document.getElementById('closeAuthModal').addEventListener('click', () => {
-      authModal.classList.remove('open');
+      document.getElementById('authPanel').scrollIntoView({ behavior: 'smooth' });
     });
 
-    document.getElementById('refreshBtn').addEventListener('click', () => {
-      loadDashboard().then(() => showToast('Events refreshed.'));
-    });
-
-    document.getElementById('pointsNavBtn').addEventListener('click', async () => {
-      try {
-        const pts = await apiRequest('/api/points/history');
-        showToast(`ZELOS Points balance: ${pts.balance} ZP (${pts.transactions.length} entries)`);
-      } catch (err) {
-        showToast(err.message, true);
-      }
-    });
-
-    document.querySelectorAll('[data-section]').forEach((btn) => {
+    document.querySelectorAll('[data-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const target = document.getElementById(btn.dataset.section);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        const el = document.getElementById(btn.dataset.target);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
       });
     });
 
-    bindImagePreview(
-      document.getElementById('eventImageInput'),
-      document.getElementById('eventImagePreview')
-    );
-    bindImagePreview(
-      document.getElementById('matchImageInput'),
-      document.getElementById('matchImagePreview')
-    );
-
-    loadDashboard();
+    init();
   </script>
 </body>
 </html>
