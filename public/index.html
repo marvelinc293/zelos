@@ -1524,18 +1524,14 @@
         renderLeaderboard(result);
       } catch(err) { notify(err.message, true); }
     });
-    document.getElementById('loadMessagesForm').addEventListener('submit', async (e) => {
-      e.preventDefault(); activeMessageUsername = document.getElementById('messageUsername').value.trim();
-      await refreshMessages(); document.getElementById('sendMessageForm').style.display = 'flex';
-      await loadConversationList();
-      if (window.zelosChatRefresh) clearInterval(window.zelosChatRefresh);
-      window.zelosChatRefresh = setInterval(refreshMessages, 6000);
+    document.getElementById('loadMessagesForm').addEventListener('submit',async e=>{
+      e.preventDefault();openChatWith(document.getElementById('messageUsername').value.trim());
     });
     async function loadConversationList() {
       try {
         const result = await api('/api/social/messages');
         document.getElementById('conversationList').innerHTML = (result.conversations || []).map(c =>
-          '<button type="button" class="conversation-item" data-initial="' + (c.username||'U').charAt(0).toUpperCase() + '" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong>' + c.username + '</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
+          '<button type="button" class="conversation-item" data-initial="' + (c.username||'U').charAt(0).toUpperCase() + '" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong><span class="username-link" data-profile-username="'+safeText(c.username)+'">' + safeText(c.username) + '</span></strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
         ).join('') || '<p class="auth-note">No conversations yet. Search a username to start.</p>';
         document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click', async () => { activeMessageUsername=btn.dataset.username; await refreshMessages(); document.getElementById('sendMessageForm').style.display='flex'; document.querySelector('.chat-shell').classList.add('chat-active'); }));
       } catch(err) { notify(err.message,true); }
@@ -1544,18 +1540,31 @@
       if (!activeMessageUsername) return;
       try {
         const result = await api('/api/social/messages/' + encodeURIComponent(activeMessageUsername));
-        document.querySelector('#chatPeer .peer-name').textContent = result.peer.display_name + ' · @' + result.peer.username;
+        const presence=await api('/api/social/presence/'+encodeURIComponent(activeMessageUsername)).catch(()=>({online:false,typing:false}));
+        document.querySelector('#chatPeer .peer-name').innerHTML='<button type="button" class="username-link" data-profile-username="'+safeText(result.peer.username)+'">'+safeText(result.peer.display_name)+' · @'+safeText(result.peer.username)+'</button><span class="peer-status">'+(presence.typing?'typing…':presence.online?'online':'offline')+'</span>';
         document.querySelector('.chat-shell').classList.add('chat-active');
-        document.getElementById('messageThread').innerHTML = result.messages.map(m =>
-          '<div class="chat-bubble ' + (m.sender_id === state.user?.id ? 'mine' : 'theirs') + '">' +
-          String(m.body).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) +
-          '<small>' + new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + '</small></div>'
-        ).join('') || '<p class="auth-note">Say hello to start this conversation.</p>';
-        document.getElementById('messageThread').scrollTop = document.getElementById('messageThread').scrollHeight;
+        document.getElementById('messageThread').innerHTML = result.messages.map(m=>{
+          const mine=m.sender_id===state.user?.id;
+          const receipt=mine?(!m.delivered_at?'✓':m.read_at?'✓✓':'✓✓'):'';
+          const receiptClass=mine&&m.read_at?'message-receipt read':'message-receipt';
+          return '<div class="chat-bubble '+(mine?'mine':'theirs')+'">'+
+            String(m.body).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))+
+            '<small>'+new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+
+            (mine?'<span class="'+receiptClass+'" title="'+(m.read_at?'Read':m.delivered_at?'Delivered':'Sent')+'">'+receipt+'</span>':'')+
+            '</small></div>';
+        }).join('') || '<p class="auth-note">Say hello to start this conversation.</p>';
+        document.getElementById('messageThread').scrollTop=document.getElementById('messageThread').scrollHeight;
       } catch(err) { notify(err.message,true); }
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
     document.getElementById('chatBackButton').addEventListener('click',()=>document.querySelector('.chat-shell').classList.remove('chat-active'));
+    let typingStopTimer=null;
+    document.getElementById('messageBody').addEventListener('input',()=>{
+      if(!activeMessageUsername)return;
+      api('/api/social/typing/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({typing:true})}).catch(()=>{});
+      clearTimeout(typingStopTimer);
+      typingStopTimer=setTimeout(()=>api('/api/social/typing/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({typing:false})}).catch(()=>{}),1800);
+    });
     document.getElementById('sendMessageForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try { await api('/api/social/messages/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({body:document.getElementById('messageBody').value})});
