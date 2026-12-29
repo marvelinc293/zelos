@@ -253,6 +253,18 @@
     .auth-shell[hidden], #registerView[hidden], #resendVerificationForm[hidden] { display:none !important; }
     @media(max-width:600px) { .auth-shell { margin:20px 0 28px; padding:22px 12px; border-radius:16px; } #loginView,#registerView { padding:16px 18px 22px; } .auth-card h2 {font-size:19px;} }
 
+
+    body.signed-out .nav-links, body.signed-out #zpBtn { display:none !important; }
+    body.signed-out .container > .hero,
+    body.signed-out #filterForm, body.signed-out #codeForm,
+    body.signed-out #eventsGrid, body.signed-out #createEventPanel,
+    body.signed-out #matchSubmitPanel, body.signed-out #publicProfilePanel,
+    body.signed-out #leaderboardsPanel, body.signed-out #messagesPanel,
+    body.signed-out #streamsPanel, body.signed-out #profileSetupPanel { display:none !important; }
+    body.signed-out .container { max-width:100%; min-height:calc(100vh - 68px); display:flex; align-items:center; justify-content:center; padding:22px 16px 48px; }
+    body.signed-out #authPanel { width:min(100%,560px); margin:0 auto; }
+    body.signed-out .navbar { background:rgba(9,12,18,.96); }
+
   </style>
 </head>
 <body>
@@ -455,6 +467,8 @@
       games: [],
     };
 
+    if (!state.token) document.body.classList.add('signed-out');
+
     const toast = document.getElementById('toast');
     function notify(msg, isErr = false) {
       toast.style.display = 'block';
@@ -580,6 +594,7 @@
         if (state.token) {
           const me = await api('/api/auth/me');
           state.user = me.user;
+          document.body.classList.remove('signed-out');
           document.getElementById('profileSetupPanel').style.display = state.user.onboarding_completed ? 'none' : 'block';
           document.getElementById('authPanel').style.display = 'none';
           document.getElementById('authBtn').textContent = state.user.username;
@@ -730,6 +745,7 @@
         state.user = null;
         localStorage.removeItem('zelos_token');
         document.getElementById('authBtn').textContent = 'Sign In';
+        document.body.classList.add('signed-out');
         document.getElementById('authPanel').style.display = 'block';
         document.getElementById('profileSetupPanel').style.display = 'none';
         notify('Signed out.');
