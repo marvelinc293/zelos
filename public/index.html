@@ -1438,6 +1438,54 @@
       } catch(err) { notify(err.message, true); }
     });
 
+    function openChatWith(username){
+      activeMessageUsername=String(username||'').trim();
+      if(!activeMessageUsername)return;
+      document.getElementById('messageUsername').value=activeMessageUsername;
+      navigateMenuPage('messagesPanel');
+      document.getElementById('sendMessageForm').style.display='flex';
+      refreshMessages();loadConversationList();
+      if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
+      window.zelosChatRefresh=setInterval(refreshMessages,3500);
+    }
+    async function shareProfile(username){
+      const url=location.origin+'/profile/'+encodeURIComponent(username);
+      try{if(navigator.share)await navigator.share({title:'ZELOS player profile',url});
+        else{await navigator.clipboard.writeText(url);notify('Profile link copied.');}}
+      catch(err){if(err.name!=='AbortError')notify('Could not share this profile.',true);}
+    }
+    async function openMyProfile(){
+      try{
+        const r=await api('/api/profiles/me/dashboard'),p=r.profile||{};
+        document.getElementById('myProfileSummary').innerHTML=
+          '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;"><img src="'+safeText(p.avatar_url||'/default-avatar.svg')+'" alt="" width="72" height="72" style="border-radius:50%;object-fit:cover;"><div><strong>'+safeText(p.display_name||p.username)+'</strong><div>@'+safeText(p.username)+'</div></div></div>'+
+          '<div class="stats-grid"><article class="stat-card"><strong>'+safeText(r.zelos_points||0)+'</strong><span>ZELOS Points</span></article><article class="stat-card"><strong>₦'+Number(r.wallet_balance||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><span>Wallet balance</span></article><article class="stat-card"><strong>₦'+Number(r.game_income||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><span>Confirmed game income</span></article></div>'+
+          '<h3>Overall performance</h3><ul><li>'+safeText((r.rankings||[]).reduce((n,s)=>n+Number(s.wins||0),0))+' wins</li><li>'+safeText((r.rankings||[]).reduce((n,s)=>n+Number(s.losses||0),0))+' losses</li><li>'+safeText((r.rankings||[]).reduce((n,s)=>n+Number(s.draws||0),0))+' draws</li></ul>'+
+          '<h3>Individual game performance</h3><ul>'+(r.rankings||[]).map(s=>'<li>'+safeText(s.game_name||'Game')+': '+safeText(s.wins)+' wins, '+safeText(s.losses)+' losses, '+safeText(s.draws)+' draws, '+safeText(s.points)+' points, '+safeText(s.elo_rating)+' rating</li>').join('')+'</ul>';
+        const form=document.getElementById('editMyProfileForm');
+        form.elements.display_name.value=p.display_name||'';
+        form.elements.avatar_url.value=p.avatar_url||'';
+        form.hidden=true;
+      }catch(err){notify(err.message,true);}
+    }
+    document.getElementById('shareMyProfile').addEventListener('click',()=>shareProfile(state.user?.username||''));
+    document.getElementById('editMyProfileForm').addEventListener('submit',async e=>{
+      e.preventDefault();const form=e.currentTarget;
+      const payload=Object.fromEntries(new FormData(form));
+      Object.keys(payload).forEach(k=>{if(!payload[k])delete payload[k];});
+      try{const r=await api('/api/profiles/me',{method:'PATCH',body:JSON.stringify(payload)});
+        state.user={...state.user,...r.user};notify('Profile updated.');
+        await openMyProfile();document.getElementById('authBtn').innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username);
+      }catch(err){notify(err.message,true);}
+    });
+    document.addEventListener('click',e=>{
+      const link=e.target.closest('[data-profile-username]');
+      if(link){e.preventDefault();e.stopPropagation();const username=link.dataset.profileUsername;
+        document.getElementById('viewProfileUsername').value=username;
+        document.getElementById('viewProfileForm').requestSubmit();
+        navigateMenuPage('publicProfilePanel');
+      }
+    });
     let activeMessageUsername = '';
     function fillFavoriteGames() {
       const options = state.games.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
