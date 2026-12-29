@@ -181,15 +181,20 @@ router.post('/forgot-password', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email) return res.status(400).json({ error: 'Email is required.' });
     const found = await query('SELECT id FROM users WHERE email = $1', [email]);
+    let rawResetToken = null;
     if (found.rows[0]) {
-      const raw = crypto.randomBytes(32).toString('hex');
+      rawResetToken = crypto.randomBytes(32).toString('hex');
       await query(
         `INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at)
          VALUES ($1, $2, 'reset_password', NOW() + INTERVAL '1 hour')`,
-        [found.rows[0].id, hashToken(raw)]
+        [found.rows[0].id, hashToken(rawResetToken)]
       );
     }
-    return res.json({ ok: true, message: 'If an account exists for that email, reset instructions have been issued.' });
+    return res.json({
+      ok: true,
+      message: 'If an account exists for that email, reset instructions have been issued.',
+      reset_token: env.nodeEnv === 'development' ? rawResetToken : undefined
+    });
   } catch {
     return res.status(500).json({ error: 'Password reset request failed.' });
   }
