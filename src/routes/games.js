@@ -63,24 +63,31 @@ async function getPlayStoreArtwork(slug) {
 }
 
 router.get('/art/:slug', async (req, res) => {
+  const esc = value => String(value || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const sendFallback = async () => {
+    try {
+      const found = await query("SELECT name FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
+      if (!found.rows[0]) return res.status(404).type('text/plain').send('Game artwork not found');
+      const title = esc(found.rows[0].name);
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#292044"/><stop offset="1" stop-color="#101722"/></linearGradient></defs><rect width="720" height="420" fill="url(#g)"/><path d="M0 315L720 170V420H0Z" fill="#1c2940" opacity=".8"/><text x="38" y="190" font-size="34" font-family="Arial,sans-serif" font-weight="800" fill="#fff">' + title + '</text><text x="40" y="225" font-size="14" font-family="Arial,sans-serif" fill="#c4b5fd">ZELOS GAME ARENA</text></svg>';
+      res.set('Cache-Control', 'public, max-age=3600').type('image/svg+xml').send(svg);
+    } catch { res.status(500).type('text/plain').send('Artwork unavailable'); }
+  };
   try {
-    const found = await query('SELECT name, category, slug FROM games WHERE slug=$1 AND status=\'active\'',[req.params.slug]);
+    const found = await query("SELECT slug FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
     const game = found.rows[0];
     if (!game) return res.status(404).type('text/plain').send('Game artwork not found');
     const artwork = await getPlayStoreArtwork(game.slug);
-    const isLogo = req.query.type === 'logo';
-    const storeImage = isLogo ? artwork?.icon : artwork?.cover;
-    if (storeImage && /^https:\/\/play-lh\.googleusercontent\.com\//.test(storeImage)) {
-      res.set('Cache-Control', 'public, max-age=86400').redirect(302, storeImage);
-      return;
-    }
-    const esc = value => String(value || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
-    const title = esc(game.name);
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420"><rect width="720" height="420" fill="#101722"/><path d="M0 300L720 170V420H0Z" fill="#1c2940"/><text x="40" y="190" font-size="34" font-weight="800" fill="#fff">' + title + '</text><text x="42" y="225" font-size="14" fill="#aab6c8">OFFICIAL GAME ARTWORK NOT AVAILABLE ON GOOGLE PLAY</text></svg>';
-    res.set('Cache-Control', 'public, max-age=3600').type('image/svg+xml').send(svg);
-  } catch (err) {
-    res.status(500).type('text/plain').send('Artwork unavailable');
-  }
+    const storeImage = req.query.type === 'logo' ? artwork?.icon : (artwork?.cover || artwork?.icon);
+    if (!storeImage || !/^https:\/\/play-lh\.googleusercontent\.com\//.test(storeImage)) return sendFallback();
+    const upstream = await fetch(storeImage, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' }, signal: AbortSignal.timeout(12000) });
+    if (!upstream.ok) return sendFallback();
+    const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+    if (!contentType.startsWith('image/')) return sendFallback();
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    if (!bytes.length) return sendFallback();
+    res.set({ 'Content-Type': contentType, 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800', 'X-Content-Type-Options': 'nosniff' }).status(200).send(bytes);
+  } catch { return sendFallback(); }
 });
 
 router.get('/', async (req, res) => {
