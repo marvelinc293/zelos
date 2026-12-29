@@ -406,6 +406,10 @@
     .game-host-button{width:100%;padding:9px 10px;border:0;border-radius:8px;background:var(--zelos-accent-gradient,linear-gradient(120deg,#a78bfa,#22c55e));color:#10131b;font-weight:850;font-size:11px;cursor:pointer}
     .nav-right{position:relative}
     .profile-menu{position:absolute;right:16px;top:58px;z-index:80;min-width:190px;padding:8px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px #0006;display:grid;gap:4px}
+    .profile-menu[hidden],.menu-panel[hidden]{display:none!important}
+    .profile-menu{pointer-events:auto}
+    .menu-panel{max-height:min(72vh,560px);overflow-y:auto;overscroll-behavior:contain}
+    @media(max-width:650px){.profile-menu{right:0;left:auto;top:52px;max-width:calc(100vw - 24px)}}
     .profile-menu button{padding:10px 12px;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
     .profile-menu button:hover{background:var(--bg-soft)}
     .username-link{border:0;background:transparent;color:inherit;font:inherit;font-weight:750;text-decoration:underline;text-decoration-color:#a78bfa;cursor:pointer;padding:0}
@@ -882,14 +886,8 @@
       const submitButton = event.submitter || event.target.querySelector('button[type="submit"]');
       if (submitButton) setButtonLoading(submitButton, true);
     }, true);
-    document.addEventListener('click', (event) => {
-      const button = event.target.closest('button');
-      if (button && !button.disabled && !(button.type === 'submit' && button.form)) {
-        setButtonLoading(button, true);
-        clearTimeout(loadingReleaseTimer);
-        loadingReleaseTimer = setTimeout(releaseBusyButtons, 850);
-      }
-    }, true);
+    // Do not disable every button during the capture phase: doing so can swallow
+    // mobile taps before the button's own handler runs. Forms manage their own loading state.
     const loadingStyle = document.createElement('style');
     loadingStyle.textContent = `
       .loading-dots { display:inline-flex; align-items:center; gap:4px; margin-left:8px; vertical-align:middle; }
@@ -1066,36 +1064,38 @@
     }));
 
     async function init() {
-      try {
-        const [evRes, gRes] = await Promise.all([api('/api/events'), api('/api/games')]);
-        state.events = evRes.events || [];
-        state.games = gRes.games || [];
-
-        const opts = state.games.map((g) => `<option value="${g.id}">${g.name}</option>`).join('');
-        document.getElementById('gameSelect').innerHTML = '<option value="">All Games</option>' + opts;
-        document.getElementById('createGameSelect').innerHTML = opts;
-        renderSelectedGamePreview();
-        fillFavoriteGames();
-        if (state.token) {
-          const me = await api('/api/auth/me');
-          state.user = me.user;
-          if (window.location.pathname === '/signin' || window.location.pathname === '/register') history.replaceState({}, document.title, '/');
+      const [eventsResult,gamesResult]=await Promise.allSettled([api('/api/events'),api('/api/games')]);
+      if(eventsResult.status==='fulfilled') state.events=eventsResult.value.events||[];
+      else {state.events=[];console.error('Tournament feed failed:',eventsResult.reason);document.getElementById('featuredCarousel').innerHTML='<div class="carousel-empty">Tournament feed could not load. Please retry.</div>';document.getElementById('eventsGrid').innerHTML='<div class="panel" style="grid-column:1/-1">Tournament feed could not load. Please retry.</div>';}
+      if(gamesResult.status==='fulfilled') state.games=gamesResult.value.games||[];
+      else {state.games=[];console.error('Game catalogue failed:',gamesResult.reason);document.getElementById('gameShowcaseGrid').innerHTML='<div class="carousel-empty">Game catalogue could not load. Please retry.</div>';}
+      const opts=state.games.map(g=>'<option value="'+g.id+'">'+safeText(g.name)+'</option>').join('');
+      document.getElementById('gameSelect').innerHTML='<option value="">All Games</option>'+opts;
+      document.getElementById('createGameSelect').innerHTML=opts;
+      renderSelectedGamePreview();fillFavoriteGames();
+      renderEvents();renderHomeCarousels();renderGameShowcase();
+      if(state.token){
+        try{
+          const me=await api('/api/auth/me');state.user=me.user;
+          if(window.location.pathname==='/signin'||window.location.pathname==='/register')history.replaceState({},document.title,'/');
           document.body.classList.remove('auth-page','signed-out');
-          document.getElementById('profileSetupPanel').style.display = state.user.onboarding_completed ? 'none' : 'block';
-          document.getElementById('authPanel').hidden = true;
+          document.getElementById('profileSetupPanel').style.display=state.user.onboarding_completed?'none':'block';
+          document.getElementById('authPanel').hidden=true;
           const authButton=document.getElementById('authBtn');
           authButton.innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username||'My profile');
           document.getElementById('profileMenu').hidden=true;
           if(!window.zelosPresenceHeartbeat){const beat=()=>api('/api/social/presence',{method:'POST'}).catch(()=>{});beat();window.zelosPresenceHeartbeat=setInterval(beat,15000);}
-          const pts = await api('/api/points/history');
-          document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
+          try{const pts=await api('/api/points/history');document.getElementById('zpText').textContent=(pts.balance||0)+' ZP';}catch(err){console.warn('Points balance unavailable:',err.message);}
           await refreshNotifications();
           if(window.zelosNotificationRefresh)clearInterval(window.zelosNotificationRefresh);
           window.zelosNotificationRefresh=setInterval(refreshNotifications,15000);
+        }catch(err){
+          console.error('Session initialization failed:',err);
+          state.user=null;state.token='';localStorage.removeItem('zelos_token');
+          document.body.classList.add('signed-out');document.getElementById('profileMenu').hidden=true;
+          document.getElementById('authBtn').textContent='Sign In';
+          notify('Your session expired. Please sign in again.',true);
         }
-        renderEvents();renderHomeCarousels();renderGameShowcase();
-      } catch (err) {
-        notify(err.message, true);
       }
     }
 
@@ -1350,6 +1350,14 @@
       const panel = document.getElementById('menuPanel');
       panel.hidden = !panel.hidden;
       document.getElementById('menuToggle').setAttribute('aria-expanded', String(!panel.hidden));
+    });
+    document.addEventListener('click',event=>{
+      const menu=document.getElementById('menuPanel'),toggle=document.getElementById('menuToggle');
+      if(!menu.hidden&&!menu.contains(event.target)&&!toggle.contains(event.target)){
+        menu.hidden=true;toggle.setAttribute('aria-expanded','false');
+      }
+      const profile=document.getElementById('profileMenu'),auth=document.getElementById('authBtn');
+      if(profile&&!profile.hidden&&!profile.contains(event.target)&&!auth.contains(event.target))profile.hidden=true;
     });
     function navigateMenuPage(target) {
       const homeIds=['tournamentCategories','eventsGrid','eventDetailsPanel'];
