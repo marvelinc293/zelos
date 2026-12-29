@@ -226,4 +226,80 @@ router.patch('/streams/:id/stop', requireAuth, async (req, res) => {
   }
 });
 
+
+router.post('/challenges', requireAuth, async (req,res) => {
+  try {
+    const targetUsername=String(req.body?.username||'').trim().toLowerCase();
+    const gameId=Number.parseInt(req.body?.game_id,10);
+    const proposedAt=new Date(req.body?.proposed_at);
+    const streamRequested=Boolean(req.body?.stream_requested);
+    if(!targetUsername||!Number.isInteger(gameId)||!Number.isFinite(proposedAt.getTime())||proposedAt.getTime()<=Date.now())
+      return res.status(400).json({error:'Choose a player, game, and future date and time.'});
+    const peer=await query('SELECT id,username,display_name FROM users WHERE lower(username)=lower($1)',[targetUsername]);
+    if(!peer.rows[0])return res.status(404).json({error:'Player not found.'});
+    if(peer.rows[0].id===req.user.id)return res.status(400).json({error:'You cannot challenge yourself.'});
+    const game=await query("SELECT id,name FROM games WHERE id=$1 AND status='active'",[gameId]);
+    if(!game.rows[0])return res.status(400).json({error:'Choose an active ZELOS game.'});
+    const challenger=await query('SELECT username,display_name FROM users WHERE id=$1',[req.user.id]);
+    const challenge=await withTransaction(async client=>{
+      const saved=await client.query(`INSERT INTO user_challenges
+        (challenger_id,challenged_id,game_id,proposed_at,stream_requested)
+        VALUES($1,$2,$3,$4,$5) RETURNING *`,
+        [req.user.id,peer.rows[0].id,gameId,proposedAt.toISOString(),streamRequested]);
+      const row=saved.rows[0];
+      const title='You have been challenged';
+      const body=(challenger.rows[0]?.display_name||challenger.rows[0]?.username||'A ZELOS user')+
+        ' challenged you to '+game.rows[0].name+' on '+proposedAt.toLocaleString()+'.';
+      await client.query(`INSERT INTO notifications(user_id,type,title,message,body,data)
+        VALUES($1,'user_challenge',$2,$3,$3,$4::jsonb)`,
+        [peer.rows[0].id,title,body,JSON.stringify({challenge_id:row.id,username:challenger.rows[0]?.username,game_name:game.rows[0].name,proposed_at:row.proposed_at,stream_requested:streamRequested})]);
+      return row;
+    });
+    void deliverPush(peer.rows[0].id,{title:'You have been challenged',body:'@'+(challenger.rows[0]?.username||'user')+' challenged you to '+game.rows[0].name+'.',url:'/?notifications',tag:'challenge-'+challenge.id}).catch(()=>null);
+    return res.status(201).json({challenge});
+  }catch(err){return res.status(500).json({error:'Could not send challenge.'});}
+});
+
+router.get('/challenges', requireAuth, async (req,res)=>{
+  try{
+    const rows=await query(`SELECT c.id,c.status,c.proposed_at,c.stream_requested,c.created_at,
+      g.id AS game_id,g.name AS game_name,
+      a.username AS challenger_username,a.display_name AS challenger_name,
+      b.username AS challenged_username,b.display_name AS challenged_name
+      FROM user_challenges c JOIN games g ON g.id=c.game_id
+      JOIN users a ON a.id=c.challenger_id JOIN users b ON b.id=c.challenged_id
+      WHERE c.challenger_id=$1 OR c.challenged_id=$1
+      ORDER BY c.proposed_at DESC LIMIT 100`,[req.user.id]);
+    return res.json({challenges:rows.rows});
+  }catch{return res.status(500).json({error:'Could not load challenges.'});}
+});
+
+router.patch('/challenges/:id/respond', requireAuth, async (req,res)=>{
+  try{
+    const decision=String(req.body?.decision||'');
+    if(!['accepted','declined'].includes(decision))return res.status(400).json({error:'Choose accept or decline.'});
+    const result=await withTransaction(async client=>{
+      const found=await client.query('SELECT * FROM user_challenges WHERE id=$1 FOR UPDATE',[req.params.id]);
+      const challenge=found.rows[0];
+      if(!challenge)return {error:'NOT_FOUND'};
+      if(challenge.challenged_id!==req.user.id)return {error:'FORBIDDEN'};
+      if(challenge.status!=='pending')return {error:'ALREADY_RESPONDED'};
+      if(decision==='accepted'&&new Date(challenge.proposed_at).getTime()<=Date.now())return {error:'TIME_PASSED'};
+      const updated=await client.query(`UPDATE user_challenges SET status=$1,responded_at=NOW(),updated_at=NOW()
+        WHERE id=$2 RETURNING *`,[decision,challenge.id]);
+      const recipient=challenge.challenger_id;
+      const noticeTitle=decision==='accepted'?'Your challenge was accepted':'Your challenge was declined';
+      const body=decision==='accepted'?'Your challenge has been accepted and is scheduled for '+new Date(challenge.proposed_at).toLocaleString()+'.':'Your challenge invitation was declined.';
+      await client.query(`INSERT INTO notifications(user_id,type,title,message,body,data)
+        VALUES($1,'challenge_response',$2,$3,$3,$4::jsonb)`,
+        [recipient,noticeTitle,body,JSON.stringify({challenge_id:challenge.id,status:decision})]);
+      return {challenge:updated.rows[0],recipient,noticeTitle,body};
+    });
+    const errors={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only the challenged user can respond.'],ALREADY_RESPONDED:[409,'This challenge has already been answered.'],TIME_PASSED:[409,'The proposed challenge time has passed.']};
+    if(result.error){const [status,message]=errors[result.error];return res.status(status).json({error:message});}
+    void deliverPush(result.recipient,{title:result.noticeTitle,body:result.body,url:'/?notifications',tag:'challenge-response-'+req.params.id}).catch(()=>null);
+    return res.json({challenge:result.challenge});
+  }catch{return res.status(500).json({error:'Could not respond to challenge.'});}
+});
+
 export default router;
