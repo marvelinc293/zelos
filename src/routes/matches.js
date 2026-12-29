@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 import { computeFileHash, runDeterministicChecks, verifyMatchScreenshotWithHelium } from '../lib/aiReferee.js';
 import { computeNextPenalty, resolveMatchByDeadline } from '../lib/matchService.js';
+import { deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 
@@ -141,6 +142,19 @@ router.post(
         return subIns.rows[0];
       });
 
+      const opponentId = match.player_a_id === req.user.id ? match.player_b_id : match.player_a_id;
+      if (opponentId) {
+        const title = aiVerdict.status === 'disputed' ? 'Match result needs review' : 'New match result submitted';
+        const body = aiVerdict.status === 'disputed'
+          ? 'A result was submitted for your match and has been flagged for review.'
+          : 'Your opponent submitted a match result. Open the match to review it.';
+        await query(
+          `INSERT INTO notifications (user_id,type,title,message,body,data)
+           VALUES ($1,'match_result',$2,$3,$3,$4::jsonb)`,
+          [opponentId,title,body,JSON.stringify({match_id:match.id,event_id:match.event_id})]
+        );
+        await deliverPush(opponentId,{title,body,url:'/?match='+match.id,tag:'match-'+match.id}).catch(()=>null);
+      }
       return res.status(201).json({ submission: saved, ai_verdict: aiVerdict });
     } catch (err) {
       return res.status(500).json({ error: 'Match result submission failed.', detail: err.message });
