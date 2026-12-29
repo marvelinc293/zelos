@@ -70,6 +70,9 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role user_role NOT NULL DEFAULT 'user',
   avatar_url TEXT,
+  gender VARCHAR(32),
+  onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  profile_bio TEXT,
   unique_player_id VARCHAR(24) NOT NULL UNIQUE,
   email_verified BOOLEAN NOT NULL DEFAULT FALSE,
   free_host_slots_used INTEGER NOT NULL DEFAULT 0 CHECK (free_host_slots_used >= 0 AND free_host_slots_used <= 4),
@@ -89,6 +92,16 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS direct_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 4000),
+  read_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (sender_id <> recipient_id)
+);
+
 -- Supported Games Catalog
 CREATE TABLE IF NOT EXISTS games (
   id SERIAL PRIMARY KEY,
@@ -103,6 +116,13 @@ CREATE TABLE IF NOT EXISTS games (
   submitted_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_favorite_games (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, game_id)
 );
 
 -- Linked Game IDs & Player Rankings
@@ -181,6 +201,7 @@ CREATE TABLE IF NOT EXISTS event_registrations (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   status registration_status NOT NULL DEFAULT 'registered',
   final_position INTEGER CHECK (final_position IS NULL OR final_position >= 1),
+  placement_points_awarded INTEGER NOT NULL DEFAULT 0,
   registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (event_id, user_id)
 );
@@ -291,6 +312,13 @@ CREATE TABLE IF NOT EXISTS withdrawals (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_direct_messages_pair_created ON direct_messages (sender_id, recipient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_direct_messages_recipient_unread ON direct_messages (recipient_id, read_at, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_event_streams_match_unique ON event_streams (match_id) WHERE match_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_event_streams_event_live ON event_streams (event_id, is_live);
+CREATE INDEX IF NOT EXISTS idx_player_stats_game_points ON player_stats (game_id, points DESC, elo_rating DESC);
+CREATE INDEX IF NOT EXISTS idx_player_stats_overall ON player_stats (points DESC, elo_rating DESC);
 
 CREATE INDEX IF NOT EXISTS idx_events_visibility_status ON events (visibility, status);
 CREATE INDEX IF NOT EXISTS idx_events_access_code ON events (access_code);
