@@ -63,7 +63,7 @@ router.get('/art/:slug', async (req, res) => {
     if (!game) return res.status(404).type('text/plain').send('Game artwork not found');
     const artwork = await getOnlineGameArtwork(game.name);
     const imageUrl = req.query.type === 'logo' ? artwork?.icon : artwork?.cover;
-    if (!imageUrl || !/^https:\/\/upload\.wikimedia\.org\//i.test(imageUrl)) return sendFallback();
+    if (!imageUrl || !/^https:\/\/(?:upload\.wikimedia\.org|play-lh\.googleusercontent\.com)\//i.test(imageUrl)) return sendFallback();
     const upstream = await fetch(imageUrl, {
       headers: { 'User-Agent': 'ZELOS/1.0 (game artwork proxy; contact: support@zelos.name.ng)', 'Accept': 'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8' },
       signal: AbortSignal.timeout(12000)
