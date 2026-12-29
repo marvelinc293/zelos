@@ -254,16 +254,15 @@
     @media(max-width:600px) { .auth-shell { margin:20px 0 28px; padding:22px 12px; border-radius:16px; } #loginView,#registerView { padding:16px 18px 22px; } .auth-card h2 {font-size:19px;} }
 
 
-    body.signed-out .nav-links, body.signed-out #zpBtn { display:none !important; }
-    body.signed-out .container > .hero,
-    body.signed-out #filterForm, body.signed-out #codeForm,
-    body.signed-out #eventsGrid, body.signed-out #createEventPanel,
-    body.signed-out #matchSubmitPanel, body.signed-out #publicProfilePanel,
-    body.signed-out #leaderboardsPanel, body.signed-out #messagesPanel,
-    body.signed-out #streamsPanel, body.signed-out #profileSetupPanel { display:none !important; }
-    body.signed-out .container { max-width:100%; min-height:calc(100vh - 68px); display:flex; align-items:center; justify-content:center; padding:22px 16px 48px; }
-    body.signed-out #authPanel { width:min(100%,560px); margin:0 auto; }
+    #authPanel[hidden] { display:none !important; }
+    body.signed-out .requires-auth { display:none !important; }
+    body.signed-out .container { padding-top:32px; }
     body.signed-out .navbar { background:rgba(9,12,18,.96); }
+    .round-deadline-list { display:grid; gap:10px; margin:14px 0; }
+    .round-deadline-row { display:grid; grid-template-columns:minmax(100px,.5fr) minmax(180px,1fr) auto; gap:10px; align-items:center; }
+    .round-deadline-row .field-input { width:100%; }
+    .auth-note { color:#766b82; font-size:12px; line-height:1.5; }
+    @media(max-width:600px) { .round-deadline-row { grid-template-columns:1fr; } }
 
   </style>
 </head>
@@ -320,7 +319,7 @@
 
     <section class="grid" id="eventsGrid"></section>
 
-    <section class="panel" id="createEventPanel">
+    <section class="panel requires-auth" id="createEventPanel">
       <h3>Create Event (Single Image)</h3>
       <form id="createEventForm" enctype="multipart/form-data">
         <div class="form-grid">
@@ -331,16 +330,25 @@
             <option value="league">League</option>
           </select>
           <input name="max_players" class="field-input" type="number" min="2" max="256" value="8" required />
-          <input name="registration_deadline" class="field-input" type="datetime-local" required />
-          <input name="starts_at" class="field-input" type="datetime-local" required />
-          <input name="ends_at" class="field-input" type="datetime-local" required />
-          <input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required />
+          <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
+          <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
+          <label class="auth-field"><span>Tournament end date and time</span><input name="ends_at" class="field-input" type="datetime-local" required /></label>
+          <label class="auth-field" style="grid-column:1/-1;"><span>Game rules and requirements</span><textarea name="rules_text" class="field-input" rows="5" maxlength="12000" placeholder="Explain the rules, match format, conduct, scoring, and game-specific requirements." required></textarea></label>
+          <div style="grid-column:1/-1;">
+            <strong>Match-submission deadlines by round</strong>
+            <p class="auth-note">Set a date and time for each round, for example Round 1 — 12:00 AM.</p>
+            <div id="roundDeadlineList" class="round-deadline-list">
+              <div class="round-deadline-row" data-round-deadline="1"><strong>Round 1</strong><input class="field-input" type="datetime-local" aria-label="Round 1 submission deadline" required /><button type="button" class="btn-gold remove-round" disabled>Remove</button></div>
+            </div>
+            <button type="button" class="btn-gold" id="addRoundDeadline">Add round deadline</button>
+          </div>
+          <label class="auth-field"><span>Tournament background image (one photo)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
         </div>
         <button type="submit" class="btn-gold">Publish Event</button>
       </form>
     </section>
 
-    <section class="panel" id="matchSubmitPanel">
+    <section class="panel requires-auth" id="matchSubmitPanel">
       <h3>Submit Match Score &amp; Screenshot</h3>
       <form id="matchSubmitForm" enctype="multipart/form-data">
         <div class="form-grid">
@@ -353,7 +361,7 @@
       </form>
     </section>
 
-    <section class="auth-shell" id="authPanel">
+    <section class="auth-shell" id="authPanel" hidden>
       <div class="auth-brand">
         <img src="/coin.webp" alt="ZELOS" width="48" height="48" />
         <span>ZELOS</span>
@@ -372,16 +380,21 @@
             <label class="auth-field"><span>Password</span><input name="password" class="field-input" type="password" autocomplete="current-password" placeholder="Password" required /></label>
             <button type="submit" class="auth-submit">Sign In</button>
           </form>
-          <button type="button" class="auth-text-button" id="showForgotForm">Forgot your password?</button>
+          <button type="button" class="auth-text-button" id="showForgotForm" hidden>Forgot your password?</button>
           <button type="button" class="auth-text-button" id="showResendForm">Resend verification email</button>
           <p class="auth-switch">Don't have an account? <button type="button" id="inlineRegisterLink">Sign Up</button></p>
         </div>
         <div id="registerView" hidden>
           <h2>Create Your ZELOS Account</h2>
-          <p class="auth-subtitle">Start with your Gmail address. You will set up your player profile after signing in.</p>
-          <form id="registerForm" class="auth-form">
-            <label class="auth-field"><span>Gmail or email address</span><input name="email" class="field-input" type="email" autocomplete="email" placeholder="you@gmail.com" required /></label>
+          <p class="auth-subtitle">Enter your account details below. A profile photo is optional.</p>
+          <form id="registerForm" class="auth-form" enctype="multipart/form-data">
+            <label class="auth-field"><span>Full name</span><input name="display_name" class="field-input" type="text" maxlength="64" autocomplete="name" placeholder="Your full name" required /></label>
+            <label class="auth-field"><span>Unique username</span><input name="username" class="field-input" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="Choose a username" required /></label>
+            <label class="auth-field"><span>Email address</span><input name="email" class="field-input" type="email" autocomplete="email" placeholder="you@gmail.com" required /></label>
             <label class="auth-field"><span>Create password</span><input name="password" class="field-input" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required /></label>
+            <label class="auth-field"><span>Gender</span><select name="gender" class="field-input" required><option value="">Select gender</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option></select></label>
+            <label class="auth-field"><span>Favourite games</span><select id="registerFavoriteGames" name="favorite_game_ids" class="field-input" multiple size="5" required></select><span class="auth-note">Select one or more games.</span></label>
+            <label class="auth-field"><span>Profile image (optional)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" /></label>
             <button type="submit" class="auth-submit">Create Account</button>
           </form>
           <p class="auth-switch">Already have an account? <button type="button" id="inlineLoginLink">Sign In</button></p>
@@ -401,13 +414,13 @@
       </div>
     </section>
 
-    <section class="panel" id="profileSetupPanel" style="display:none;">
+    <section class="panel requires-auth" id="profileSetupPanel" style="display:none;">
       <h3>Complete Your ZELOS Profile</h3>
       <p>Choose your public identity and favourite games. Your four welcome Z points are added once this step is complete.</p>
       <form id="profileSetupForm" class="form-grid">
         <input name="display_name" class="field-input" placeholder="Full name" required maxlength="64" />
         <input name="username" class="field-input" placeholder="Unique username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" />
-        <input name="avatar_url" class="field-input" type="url" placeholder="Profile image HTTPS URL" required />
+        <label class="auth-field"><span>Profile image (optional)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" /></label>
         <select name="gender" class="field-select" required>
           <option value="">Select gender</option><option value="female">Female</option><option value="male">Male</option>
           <option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
@@ -436,7 +449,7 @@
       <div id="leaderboardResults" class="card-meta">Select a game or view overall rankings.</div>
     </section>
 
-    <section class="panel" id="messagesPanel">
+    <section class="panel requires-auth" id="messagesPanel">
       <h3>Private Messages</h3>
       <form id="loadMessagesForm" class="toolbar">
         <input id="messageUsername" class="field-input" placeholder="User's unique username" required />
@@ -449,7 +462,7 @@
       </form>
     </section>
 
-    <section class="panel" id="streamsPanel">
+    <section class="panel requires-auth" id="streamsPanel">
       <h3>Live Match Streaming</h3>
       <p>Hosts can publish a live broadcast link from YouTube, Twitch, Kick, or another HTTPS streaming provider.</p>
       <form id="publishStreamForm" class="form-grid">
@@ -572,7 +585,7 @@
           </div>
           <div class="card-body">
             <div class="card-meta">Fee: ${ev.entry_fee} | Pool: ${ev.guaranteed_prize_pool}</div>
-            <button type="button" class="btn-gold reg-btn" data-id="${ev.id}">Register</button>
+            <button type="button" class="btn-gold reg-btn" data-id="${ev.id}" >Join Tournament</button>
           </div>
         </article>
       `).join('');
@@ -580,6 +593,7 @@
       grid.querySelectorAll('.reg-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           try {
+            if (!state.user) { openAuth('login'); notify('Sign in to join this tournament.'); return; }
             await api(`/api/events/${btn.dataset.id}/register`, { method: 'POST' });
             notify('Registered for event.');
           } catch (err) {
@@ -605,7 +619,7 @@
           state.user = me.user;
           document.body.classList.remove('signed-out');
           document.getElementById('profileSetupPanel').style.display = state.user.onboarding_completed ? 'none' : 'block';
-          document.getElementById('authPanel').style.display = 'none';
+          document.getElementById('authPanel').hidden = true;
           document.getElementById('authBtn').textContent = state.user.username;
           const pts = await api('/api/points/history');
           document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
@@ -647,6 +661,8 @@
       e.preventDefault();
       try {
         const fd = new FormData(e.target);
+        const deadlines = Array.from(document.querySelectorAll('[data-round-deadline]')).map((row) => ({ round_number: Number(row.dataset.roundDeadline), deadline_at: row.querySelector('input').value }));
+        fd.set('round_submission_deadlines', JSON.stringify(deadlines));
         const res = await api('/api/events', { method: 'POST', body: fd });
         notify(`Created event: ${res.event.title}`);
         e.target.reset();
@@ -680,6 +696,7 @@
       document.getElementById('registerView').hidden = login;
       document.getElementById('resendVerificationForm').hidden = true;
       document.getElementById('forgotPasswordForm').hidden = true;
+      document.getElementById('showForgotForm').hidden = true;
       document.getElementById('resetPasswordForm').hidden = true;
       document.getElementById('showLoginTab').classList.toggle('active', login);
       document.getElementById('showRegisterTab').classList.toggle('active', !login);
@@ -738,6 +755,7 @@
         await init();
       } catch (err) {
         notify(err.message, true);
+        if (err.message.toLowerCase().includes('invalid credentials')) document.getElementById('showForgotForm').hidden = false;
         if (err.message.toLowerCase().includes('verify')) {
           const resendForm = document.getElementById('resendVerificationForm');
           resendForm.hidden = false;
@@ -749,14 +767,15 @@
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const res = await api('/api/auth/register', {
-          method: 'POST',
-          body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
-        });
+        const fd = new FormData(e.target);
+        fd.set('favorite_game_ids', JSON.stringify(Array.from(document.getElementById('registerFavoriteGames').selectedOptions).map(o => Number(o.value))));
+        const email = String(fd.get('email') || '');
+        const res = await api('/api/auth/register', { method: 'POST', body: fd });
         notify(res.message || 'Verification email sent. Check your inbox and spam folder.');
         showAuthView('login');
         const loginEmail = document.querySelector('#loginForm [name="identifier"]');
-        if (loginEmail) loginEmail.value = new FormData(e.target).get('email') || '';
+        if (loginEmail) loginEmail.value = email;
+        e.target.reset();
       } catch (err) {
         notify(err.message, true);
       }
@@ -782,6 +801,11 @@
     if (verificationStatus === 'error') notify('Email verification could not be completed. Please try again.', true);
     if (verificationStatus) window.history.replaceState({}, document.title, window.location.pathname);
 
+    function openAuth(view = 'login') {
+      showAuthView(view);
+      document.getElementById('authPanel').hidden = false;
+      document.getElementById('authPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     document.getElementById('authBtn').addEventListener('click', () => {
       if (state.user) {
         state.token = '';
@@ -789,21 +813,43 @@
         localStorage.removeItem('zelos_token');
         document.getElementById('authBtn').textContent = 'Sign In';
         document.body.classList.add('signed-out');
-        document.getElementById('authPanel').style.display = 'block';
+        document.getElementById('authPanel').hidden = true;
         document.getElementById('profileSetupPanel').style.display = 'none';
         notify('Signed out.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      document.getElementById('authPanel').scrollIntoView({ behavior: 'smooth' });
+      openAuth('login');
     });
 
     document.querySelectorAll('[data-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!state.user && ['createEventPanel','matchSubmitPanel'].includes(btn.dataset.target)) {
+          openAuth('login');
+          notify('Sign in to access tournament hosting and match tools.');
+          return;
+        }
         const el = document.getElementById(btn.dataset.target);
         if (el) el.scrollIntoView({ behavior: 'smooth' });
       });
     });
-
+    document.getElementById('addRoundDeadline').addEventListener('click', () => {
+      const list = document.getElementById('roundDeadlineList');
+      const round = list.querySelectorAll('[data-round-deadline]').length + 1;
+      const row = document.createElement('div');
+      row.className = 'round-deadline-row';
+      row.dataset.roundDeadline = String(round);
+      row.innerHTML = '<strong>Round ' + round + '</strong><input class="field-input" type="datetime-local" aria-label="Round ' + round + ' submission deadline" required /><button type="button" class="btn-gold remove-round">Remove</button>';
+      list.appendChild(row);
+      row.querySelector('.remove-round').addEventListener('click', () => {
+        row.remove();
+        Array.from(list.querySelectorAll('[data-round-deadline]')).forEach((item, index) => {
+          item.dataset.roundDeadline = String(index + 1);
+          item.querySelector('strong').textContent = 'Round ' + (index + 1);
+          item.querySelector('input').setAttribute('aria-label', 'Round ' + (index + 1) + ' submission deadline');
+        });
+      });
+    });
 
 
     document.getElementById('viewProfileForm').addEventListener('submit', async (e) => {
@@ -827,6 +873,8 @@
     function fillFavoriteGames() {
       const options = state.games.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
       document.getElementById('favoriteGamesSelect').innerHTML = options;
+      const registerGames = document.getElementById('registerFavoriteGames');
+      if (registerGames) registerGames.innerHTML = options;
       document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
     }
     function renderLeaderboard(data) {
@@ -841,10 +889,8 @@
       e.preventDefault();
       try {
         const fd = new FormData(e.target);
-        const favorite_game_ids = Array.from(document.getElementById('favoriteGamesSelect').selectedOptions).map(o => Number(o.value));
-        const payload = Object.fromEntries(fd);
-        payload.favorite_game_ids = favorite_game_ids;
-        const result = await api('/api/profiles/me/complete', { method:'POST', body:JSON.stringify(payload) });
+        fd.set('favorite_game_ids', JSON.stringify(Array.from(document.getElementById('favoriteGamesSelect').selectedOptions).map(o => Number(o.value))));
+        const result = await api('/api/profiles/me/complete', { method:'POST', body:fd });
         notify(result.message || 'Profile completed.');
         document.getElementById('profileSetupPanel').style.display = 'none';
         await init();
