@@ -58,7 +58,7 @@ router.patch('/users/:id', async (req, res) => {
   const sets = [];
   const params = [];
 
-  if (role && ['player', 'host', 'admin'].includes(role)) {
+  if (role && ['user', 'admin'].includes(role)) {
     params.push(role);
     sets.push(`role = $${params.length}`);
   }
