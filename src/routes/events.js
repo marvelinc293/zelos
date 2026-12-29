@@ -224,6 +224,85 @@ router.post(
   }
 );
 
+router.post('/:id/placements', requireAuth, async (req, res) => {
+  try {
+    const placements = req.body?.placements;
+    if (!Array.isArray(placements) || placements.length < 1 || placements.length > 256) {
+      return res.status(400).json({ error: 'Provide a placements array.' });
+    }
+    const normalized = placements.map(p => ({
+      user_id: String(p.user_id || ''),
+      position: Number.parseInt(p.position, 10),
+    }));
+    if (normalized.some(p => !p.user_id || !Number.isInteger(p.position) || p.position < 1) ||
+        new Set(normalized.map(p => p.user_id)).size !== normalized.length ||
+        new Set(normalized.map(p => p.position)).size !== normalized.length) {
+      return res.status(400).json({ error: 'Each participant and finishing position must be unique and valid.' });
+    }
+    const result = await withTransaction(async (client) => {
+      const eventRes = await client.query(
+        'SELECT id, host_id, game_id, status, ends_at FROM events WHERE id = $1 FOR UPDATE',
+        [req.params.id]
+      );
+      const event = eventRes.rows[0];
+      if (!event) throw new Error('NOT_FOUND');
+      if (event.host_id !== req.user.id && req.user.role !== 'admin') throw new Error('FORBIDDEN');
+      if (new Date(event.ends_at).getTime() > Date.now()) throw new Error('EVENT_NOT_ENDED');
+      const already = await client.query(
+        'SELECT 1 FROM event_registrations WHERE event_id = $1 AND placement_points_awarded > 0 LIMIT 1',
+        [event.id]
+      );
+      if (already.rows.length) throw new Error('ALREADY_AWARDED');
+      for (const item of normalized) {
+        const reg = await client.query(
+          `UPDATE event_registrations SET final_position = $1
+           WHERE event_id = $2 AND user_id = $3 AND status = 'registered'
+           RETURNING user_id`,
+          [item.position, event.id, item.user_id]
+        );
+        if (!reg.rows[0]) throw new Error('INVALID_PARTICIPANT');
+        const award = item.position === 1 ? 3 : item.position === 2 ? 2 : item.position === 3 ? 3 : 1;
+        await client.query(
+          `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
+           VALUES ($1, $2, 0, 0, 0, 0, 1200) ON CONFLICT DO NOTHING`,
+          [item.user_id, event.game_id]
+        );
+        await client.query(
+          `UPDATE player_stats SET points = points + $1,
+             wins = wins + CASE WHEN $2 = 1 THEN 1 ELSE 0 END,
+             losses = losses + CASE WHEN $2 > 1 THEN 1 ELSE 0 END,
+             updated_at = NOW()
+           WHERE user_id = $3 AND game_id = $4`,
+          [award, item.position, item.user_id, event.game_id]
+        );
+        await client.query(
+          `UPDATE event_registrations SET placement_points_awarded = $1
+           WHERE event_id = $2 AND user_id = $3`,
+          [award, event.id, item.user_id]
+        );
+        await client.query(
+          `INSERT INTO points_transactions (user_id, event_id, delta, reason)
+           VALUES ($1, $2, $3, $4)`,
+          [item.user_id, event.id, award, `Tournament placement reward: position ${item.position}`]
+        );
+      }
+      await client.query("UPDATE events SET status = 'completed', updated_at = NOW() WHERE id = $1", [event.id]);
+      return normalized.length;
+    });
+    return res.json({ ok: true, participants_awarded: result, scoring: { first: 3, second: 2, third: 3, fourth_and_below: 1 } });
+  } catch (err) {
+    const map = {
+      NOT_FOUND: [404, 'Event not found.'],
+      FORBIDDEN: [403, 'Only the event host or an administrator can finalize placements.'],
+      EVENT_NOT_ENDED: [409, 'Placements can only be finalized after the event end time.'],
+      ALREADY_AWARDED: [409, 'Placement rewards have already been issued for this event.'],
+      INVALID_PARTICIPANT: [400, 'A listed user is not registered in this event.'],
+    };
+    const [status, message] = map[err.message] || [500, 'Could not finalize tournament placements.'];
+    return res.status(status).json({ error: message });
+  }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const evRes = await query(
