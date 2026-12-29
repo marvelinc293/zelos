@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth, signAuthToken } from '../middleware/auth.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../lib/mailer.js';
+import { singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
 const hashToken = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
@@ -12,40 +13,77 @@ const makePlayerId = () => `ZLS-${crypto.randomBytes(4).toString('hex').toUpperC
 const verificationUrl = (token) =>
   `${env.appUrl.replace(/\/+$/, '')}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
 
-router.post('/register', async (req, res) => {
+router.post('/register', (req, res, next) => {
+  singleImageUpload(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    return next();
+  });
+}, async (req, res) => {
   try {
-    const { username, display_name, email, password } = req.body || {};
+    const { username, display_name, email, password, gender } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanUsername = String(username || `new_user_${crypto.randomBytes(5).toString('hex')}`).trim().toLowerCase();
-    const cleanDisplayName = String(display_name || 'New ZELOS User').trim();
+    const cleanUsername = String(username || '').trim().toLowerCase();
+    const cleanDisplayName = String(display_name || '').trim();
+    const cleanGender = String(gender || '').trim().toLowerCase();
+    let gameIds = [];
+    try {
+      const rawGames = req.body?.favorite_game_ids || '[]';
+      const parsed = Array.isArray(rawGames) ? rawGames : JSON.parse(rawGames);
+      gameIds = [...new Set(parsed.map((id) => Number.parseInt(id, 10)).filter(Number.isInteger))].slice(0, 20);
+    } catch {
+      return res.status(400).json({ error: 'Choose at least one valid favourite game.' });
+    }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
-        typeof password !== 'string' || password.length < 8) {
-      return res.status(400).json({ error: 'Enter a valid Gmail or email address and a password of at least 8 characters.' });
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail) ||
+        typeof password !== 'string' || password.length < 8 ||
+        !/^[a-z0-9_]{3,32}$/.test(cleanUsername) ||
+        !cleanDisplayName || cleanDisplayName.length > 64 ||
+        !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
+        gameIds.length === 0) {
+      return res.status(400).json({ error: 'Complete your name, username, email, password, gender, and at least one favourite game. Profile image is optional.' });
     }
 
     const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = hashToken(rawToken);
+    const avatarUrl = req.file
+      ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+      : null;
+
     const user = await withTransaction(async (client) => {
+      const games = await client.query(
+        "SELECT id FROM games WHERE id = ANY($1::int[]) AND status = 'active'",
+        [gameIds]
+      );
+      if (games.rows.length !== gameIds.length) throw new Error('INVALID_GAMES');
+
       const created = await client.query(
-        `INSERT INTO users (username, display_name, email, password_hash, role, unique_player_id)
-         VALUES ($1, $2, $3, $4, 'user', $5)
-         RETURNING id, username, display_name, email, role, unique_player_id, email_verified, free_host_slots_used`,
-        [cleanUsername, cleanDisplayName, cleanEmail, passwordHash, makePlayerId()]
+        `INSERT INTO users (username, display_name, email, password_hash, role, unique_player_id,
+           avatar_url, gender, onboarding_completed)
+         VALUES ($1, $2, $3, $4, 'user', $5, $6, $7, TRUE)
+         RETURNING id, username, display_name, email, role, unique_player_id, email_verified`,
+        [cleanUsername, cleanDisplayName, cleanEmail, passwordHash, makePlayerId(), avatarUrl, cleanGender]
       );
       const u = created.rows[0];
       await client.query(
-        `INSERT INTO ledger_accounts (owner_id, account_type, currency, balance)
-         VALUES ($1, 'user_wallet', 'BASE', 0)`, [u.id]
+        "INSERT INTO ledger_accounts (owner_id, account_type, currency, balance) VALUES ($1, 'user_wallet', 'BASE', 0)",
+        [u.id]
+      );
+      for (const gameId of gameIds) {
+        await client.query('INSERT INTO user_favorite_games (user_id, game_id) VALUES ($1, $2)', [u.id, gameId]);
+        await client.query(
+          `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
+           VALUES ($1, $2, 0, 0, 0, 0, 1200) ON CONFLICT DO NOTHING`,
+          [u.id, gameId]
+        );
+      }
+      await client.query(
+        "INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, 4, 'Welcome bonus: four free tournament hosting credits')",
+        [u.id]
       );
       await client.query(
-        `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
-         VALUES ($1, NULL, 0, 0, 0, 0, 1200)`, [u.id]
-      );
-      await client.query(
-        `INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at)
-         VALUES ($1, $2, 'verify_email', NOW() + INTERVAL '24 hours')`, [u.id, tokenHash]
+        "INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at) VALUES ($1, $2, 'verify_email', NOW() + INTERVAL '24 hours')",
+        [u.id, tokenHash]
       );
       return u;
     });
@@ -55,22 +93,22 @@ router.post('/register', async (req, res) => {
     } catch (mailError) {
       console.error('ZELOS verification email failed:', mailError?.message || 'Unknown email delivery error');
       return res.status(503).json({
-        error: 'Your account was created, but the verification email could not be sent. Configure email delivery or request another verification email.',
+        error: 'Your account was created, but the verification email could not be sent. Use Resend verification email to try again.',
         code: 'VERIFICATION_EMAIL_FAILED'
       });
     }
 
     return res.status(201).json({
       ok: true,
-      message: 'Verification email sent successfully. Check your inbox and spam folder, then verify your email before signing in.',
+      message: 'Account created. Verification email sent. Verify your email, then sign in.',
       user: { id: user.id, username: user.username, display_name: user.display_name, email: user.email }
     });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Username or email is already registered.' });
+    if (err.message === 'INVALID_GAMES') return res.status(400).json({ error: 'One or more selected games are unavailable.' });
     return res.status(500).json({ error: 'Registration failed.' });
   }
 });
-
 router.post('/login', async (req, res) => {
   try {
     const { identifier, password } = req.body || {};
