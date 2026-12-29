@@ -30,7 +30,7 @@ router.post('/register', async (req, res) => {
     const user = await withTransaction(async (client) => {
       const created = await client.query(
         `INSERT INTO users (username, display_name, email, password_hash, role, unique_player_id)
-         VALUES ($1, $2, $3, $4, 'player', $5)
+         VALUES ($1, $2, $3, $4, 'user', $5)
          RETURNING id, username, display_name, email, role, unique_player_id, email_verified, free_host_slots_used`,
         [cleanUsername, cleanDisplayName, cleanEmail, passwordHash, makePlayerId()]
       );
