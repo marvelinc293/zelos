@@ -292,7 +292,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
     }
     const result = await withTransaction(async (client) => {
       const eventRes = await client.query(
-        'SELECT id, host_id, game_id, status, ends_at FROM events WHERE id = $1 FOR UPDATE',
+        'SELECT id, host_id, game_id, status, ends_at, prize_mode FROM events WHERE id = $1 FOR UPDATE',
         [req.params.id]
       );
       const event = eventRes.rows[0];
@@ -312,7 +312,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
           [item.position, event.id, item.user_id]
         );
         if (!reg.rows[0]) throw new Error('INVALID_PARTICIPANT');
-        const award = item.position === 1 ? 3 : item.position === 2 ? 2 : item.position === 3 ? 1 : 1;
+        const award = event.prize_mode === 'custom' ? 0 : (item.position === 1 ? 3 : item.position === 2 ? 2 : item.position === 3 ? 1 : 1);
         await client.query(
           `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
            VALUES ($1, $2, 0, 0, 0, 0, 1200) ON CONFLICT DO NOTHING`,
@@ -331,11 +331,13 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
            WHERE event_id = $2 AND user_id = $3`,
           [award, event.id, item.user_id]
         );
-        await client.query(
-          `INSERT INTO points_transactions (user_id, event_id, delta, reason)
-           VALUES ($1, $2, $3, $4)`,
-          [item.user_id, event.id, award, `Tournament placement reward: position ${item.position}`]
-        );
+        if (award > 0) {
+          await client.query(
+            `INSERT INTO points_transactions (user_id, event_id, delta, reason)
+             VALUES ($1, $2, $3, $4)`,
+            [item.user_id, event.id, award, `Tournament placement reward: position ${item.position}`]
+          );
+        }
       }
       await client.query("UPDATE events SET status = 'completed', updated_at = NOW() WHERE id = $1", [event.id]);
       return normalized.length;
