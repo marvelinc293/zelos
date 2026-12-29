@@ -115,6 +115,7 @@ router.post(
     try {
       const {
         title,
+        access_code,
         game_id,
         event_type,
         visibility,
@@ -184,6 +185,10 @@ router.post(
       // Highest-tier events must remain public
       const normalizedVisibility =
         tierNum >= 5 || visibility !== 'private' ? 'public' : 'private';
+      const suppliedAccessCode = String(access_code || '').trim().toUpperCase();
+      if (normalizedVisibility === 'private' && suppliedAccessCode && !/^[A-Z0-9-]{4,32}$/.test(suppliedAccessCode)) {
+        return res.status(400).json({ error: 'Private access codes must be 4–32 letters, numbers or hyphens.' });
+      }
 
       const created = await withTransaction(async (client) => {
         const hostRow = await client.query(
@@ -214,7 +219,7 @@ router.post(
         const finalReplayPrice =
           replay_price !== undefined && replay_price !== '' ? Number(replay_price) : defaultReplayPrice;
 
-        const code = generateAccessCode(8);
+        const code = normalizedVisibility === 'private' && suppliedAccessCode ? suppliedAccessCode : generateAccessCode(8);
         const imageDataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
 
         const inserted = await client.query(
@@ -287,6 +292,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
         LEFT JOIN ledger_transactions lt ON lt.debit_account_id=la.id OR lt.credit_account_id=la.id
         WHERE la.event_id=$1 AND (la.balance<>0 OR lt.id IS NOT NULL) LIMIT 1`,[event.id]);
       if (ledger.rows.length) throw new Error('HAS_MONEY');
+      await client.query('DELETE FROM ledger_accounts WHERE event_id=$1',[event.id]);
       return (await client.query('DELETE FROM events WHERE id=$1 RETURNING id',[event.id])).rows[0];
     });
     return res.json({ok:true,event_id:deleted.id});
