@@ -20,21 +20,29 @@ const publicDir = path.resolve(__dirname, '../public');
 const app = express();
 
 app.use(cors());
-
-// Raw body for webhook signature verification before JSON parser
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
-
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
-
 app.use(express.static(publicDir));
 
-app.get('/api/health', async (_req, res) => {
+// Liveness: confirm the HTTP process is running without waiting on external services.
+app.get('/api/health', (_req, res) => {
+  return res.json({ status: 'ok', service: 'ZELOS', timestamp: new Date().toISOString() });
+});
+
+// Readiness: verify the database separately, with bounded connection/query timeouts.
+app.get('/api/ready', async (_req, res) => {
   try {
     await query('SELECT 1');
-    return res.json({ status: 'ok', service: 'ZELOS', timestamp: new Date().toISOString() });
+    return res.json({ status: 'ready', service: 'ZELOS', database: 'connected' });
   } catch (err) {
-    return res.status(503).json({ status: 'degraded', error: err.message });
+    console.error('ZELOS database readiness check failed:', err.code || 'DATABASE_UNAVAILABLE');
+    return res.status(503).json({
+      status: 'not_ready',
+      service: 'ZELOS',
+      database: 'unavailable',
+      code: err.code || 'DATABASE_UNAVAILABLE',
+    });
   }
 });
 
@@ -56,8 +64,8 @@ app.use((err, _req, res, _next) => {
 });
 
 if (env.nodeEnv !== 'test') {
-  app.listen(env.port, () => {
-    console.log(`ZELOS server running on ${env.appUrl} (port ${env.port})`);
+  app.listen(env.port, '0.0.0.0', () => {
+    console.log(`ZELOS server running on port ${env.port}`);
   });
 }
 
