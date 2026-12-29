@@ -76,11 +76,7 @@ router.get('/messages/:username', requireAuth, async (req, res) => {
       [req.user.id, peer.rows[0].id]
     );
     await query(
-      'UPDATE direct_messages SET delivered_at=COALESCE(delivered_at,NOW()) WHERE sender_id=$1 AND recipient_id=$2 AND delivered_at IS NULL',
-      [req.user.id,peer.rows[0].id]
-    );
-    await query(
-      'UPDATE direct_messages SET delivered_at=COALESCE(delivered_at,NOW()),read_at=NOW() WHERE sender_id=$1 AND recipient_id=$2 AND read_at IS NULL',
+      'UPDATE direct_messages SET read_at=NOW() WHERE sender_id=$1 AND recipient_id=$2 AND read_at IS NULL',
       [peer.rows[0].id,req.user.id]
     );
     await query(
@@ -133,6 +129,7 @@ router.post('/presence', requireAuth, async (req,res) => {
   try {
     await query(`INSERT INTO user_presence(user_id,last_seen_at)
       VALUES($1,NOW()) ON CONFLICT(user_id) DO UPDATE SET last_seen_at=NOW()`,[req.user.id]);
+    await query('UPDATE direct_messages SET delivered_at=NOW() WHERE recipient_id=$1 AND delivered_at IS NULL',[req.user.id]);
     return res.json({ok:true});
   } catch { return res.status(500).json({error:'Could not update online status.'}); }
 });
