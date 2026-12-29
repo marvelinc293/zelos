@@ -145,6 +145,14 @@ router.post(
       if (!cleanTitle || !cleanRules || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at || !roundDeadlines.length) {
         return res.status(400).json({ error: 'Missing required event fields.' });
       }
+      const startMs = new Date(starts_at).getTime();
+      const endMs = new Date(ends_at).getTime();
+      const registrationMs = new Date(registration_deadline).getTime();
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !Number.isFinite(registrationMs) ||
+          registrationMs > startMs || startMs >= endMs ||
+          roundDeadlines.some((item) => new Date(item.deadline_at).getTime() < startMs || new Date(item.deadline_at).getTime() > endMs)) {
+        return res.status(400).json({ error: 'Registration must close before the tournament starts, the end must be after the start, and round deadlines must fall within the tournament dates.' });
+      }
 
       const capCheck = validatePlayerCapacity(normalizedType, maxPlayersNum);
       if (!capCheck.valid) {
