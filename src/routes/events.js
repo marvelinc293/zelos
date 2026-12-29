@@ -46,7 +46,10 @@ router.get('/', async (req, res) => {
               e.entry_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
               e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank, e.rules_text, e.round_submission_deadlines,
               e.prize_mode, e.prize_details, e.prize_total, e.search_count, e.created_at,
-              g.id AS game_id, g.name AS game_name, g.category AS game_category,
+              g.id AS game_id, g.name AS game_name, g.category AS game_category, g.icon_asset AS game_icon_asset,
+              EXISTS(SELECT 1 FROM event_streams es WHERE es.event_id=e.id AND es.is_live=TRUE) AS has_live_stream,
+              (SELECT es.stream_url FROM event_streams es WHERE es.event_id=e.id AND es.is_live=TRUE ORDER BY es.updated_at DESC LIMIT 1) AS live_stream_url,
+              (SELECT es.title FROM event_streams es WHERE es.event_id=e.id AND es.is_live=TRUE ORDER BY es.updated_at DESC LIMIT 1) AS live_stream_title,
               u.username AS host_username,
               (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_id = e.id AND er.status = 'registered') AS registered_count,
               (e.entry_fee * (SELECT COUNT(*) FROM event_registrations er2 WHERE er2.event_id=e.id AND er2.status='registered')) AS estimated_income
