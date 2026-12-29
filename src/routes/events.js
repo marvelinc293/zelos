@@ -590,9 +590,20 @@ router.post('/:id/start', requireAuth, async (req, res) => {
         "UPDATE events SET status = 'live', actual_started_at = COALESCE(actual_started_at,NOW()), updated_at = NOW() WHERE id = $1 RETURNING *",
         [ev.id]
       );
-      return { event: updated.rows[0], fixtures_created: fixtures.length };
+      const pushJobs = [];
+      for (const userId of [...new Set([...playerIds,ev.host_id])]) {
+        const notice = await createNotification(client,userId,{
+          type:'tournament_started',title:'Tournament started',
+          body:ev.title+' is now live. Your fixtures are ready.',
+          data:{event_id:ev.id},dedupeKey:'tournament-started:'+ev.id
+        });
+        pushJobs.push({userId,payload:{title:notice.title,body:notice.body,url:'/?event='+ev.id,tag:'event-'+ev.id}});
+      }
+      return { event: updated.rows[0], fixtures_created: fixtures.length, push_jobs:pushJobs };
     });
 
+    await Promise.all((result.push_jobs || []).map(job => deliverPush(job.userId,job.payload).catch(() => null)));
+    delete result.push_jobs;
     return res.json(result);
   } catch (err) {
     const map = {
