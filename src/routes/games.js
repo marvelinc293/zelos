@@ -4,61 +4,40 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-const GOOGLE_PLAY_PACKAGES = {
-  'efootball':'jp.konami.pesam',
-  'ea-sports-fc':'com.ea.gp.fifamobile',
-  'dream-league-soccer':'com.firsttouchgames.dls7',
-  'nba-2k':'com.catdaddy.nba2km',
-  'rocket-league':'com.Psyonix.RL2D',
-  'tennis-clash':'com.tfgco.games.sports.free.tennis.clash',
-  'pubg-mobile':'com.tencent.ig',
-  'call-of-duty-mobile':'com.activision.callofduty.shooter',
-  'free-fire':'com.dts.freefireth',
-  'mobile-legends':'com.mobile.legends',
-  'wild-rift':'com.riotgames.league.wildrift',
-  'honor-of-kings':'com.levelinfinite.sgameGlobal',
-  'clash-royale':'com.supercell.clashroyale',
-  'brawl-stars':'com.supercell.brawlstars',
-  'teamfight-tactics':'com.riotgames.league.teamfighttactics',
-  'asphalt-legends-unite':'com.gameloft.android.ANMP.GloftA9HM',
-  'chess-com':'com.chess',
-  'lichess':'org.lichess.mobileapp',
-  'ludo-king':'com.ludo.king',
-  '8-ball-pool':'com.miniclip.eightballpool',
-  'hearthstone':'com.blizzard.wtcg.hearthstone',
-  'marvel-snap':'com.nvsgames.snap',
-  'uno-mobile':'com.matteljv.uno',
-  'carrom-pool':'com.miniclip.carrom'
-};
-const playStoreArtworkCache = new Map();
+const onlineArtworkCache = new Map();
 
-async function getPlayStoreArtwork(slug) {
-  if (playStoreArtworkCache.has(slug)) return playStoreArtworkCache.get(slug);
-  const packageId = GOOGLE_PLAY_PACKAGES[slug];
-  if (!packageId) return null;
+function normalizeGameTitle(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+async function getOnlineGameArtwork(name) {
+  const key = normalizeGameTitle(name);
+  if (onlineArtworkCache.has(key)) return onlineArtworkCache.get(key);
   const promise = (async () => {
-    const response = await fetch('https://play.google.com/store/apps/details?id=' + encodeURIComponent(packageId) + '&hl=en&gl=NG', {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZELOSGameArtwork/1.0)' },
+    const searchUrl = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
+      + encodeURIComponent(String(name) + ' video game')
+      + '&gsrnamespace=0&gsrlimit=8&prop=pageimages&piprop=thumbnail%7Coriginal&pithumbsize=1000&format=json&origin=*';
+    const response = await fetch(searchUrl, {
+      headers: { 'User-Agent': 'ZELOS/1.0 (game artwork lookup; contact: support@zelos.name.ng)' },
       signal: AbortSignal.timeout(9000)
     });
     if (!response.ok) return null;
-    const html = await response.text();
-    const decode = value => value.replace(/&amp;/g, '&').replace(/\\u003d/g, '=').replace(/\\u0026/g, '&');
-    const iconMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)
-      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-    const icon = iconMatch ? decode(iconMatch[1]) : null;
-    const images = [...new Set((html.match(/https:\/\/play-lh\.googleusercontent\.com\/[A-Za-z0-9_\-=]+/g) || []).map(decode))];
-    const landscape = images.map(url => {
-      const size = url.match(/=w(\d+)-h(\d+)/);
-      return { url, ratio: size ? Number(size[1]) / Number(size[2]) : 0 };
-    }).filter(item => item.ratio >= 1.45 && item.ratio <= 2.5 && item.url !== icon)
-      .sort((a,b) => Math.abs(a.ratio - 1.9) - Math.abs(b.ratio - 1.9));
-    const cover = landscape[0]?.url || images.find(url => url !== icon) || icon;
-    return { icon, cover };
+    const data = await response.json();
+    const pages = Object.values(data?.query?.pages || {}).filter(page => page.thumbnail?.source || page.original?.source);
+    if (!pages.length) return null;
+    pages.sort((a, b) => {
+      const aExact = normalizeGameTitle(a.title) === key ? 0 : 1;
+      const bExact = normalizeGameTitle(b.title) === key ? 0 : 1;
+      return aExact - bExact;
+    });
+    const selected = pages[0];
+    const imageUrl = selected.original?.source || selected.thumbnail?.source;
+    if (!imageUrl || !/^https:\/\/upload\.wikimedia\.org\//i.test(imageUrl)) return null;
+    return { cover: imageUrl, icon: imageUrl, source: selected.title };
   })().catch(() => null);
-  playStoreArtworkCache.set(slug, promise);
+  onlineArtworkCache.set(key, promise);
   const result = await promise;
-  if (!result) playStoreArtworkCache.delete(slug);
+  if (!result) onlineArtworkCache.delete(key);
   return result;
 }
 
@@ -69,24 +48,32 @@ router.get('/art/:slug', async (req, res) => {
       const found = await query("SELECT name FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
       if (!found.rows[0]) return res.status(404).type('text/plain').send('Game artwork not found');
       const title = esc(found.rows[0].name);
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#292044"/><stop offset="1" stop-color="#101722"/></linearGradient></defs><rect width="720" height="420" fill="url(#g)"/><path d="M0 315L720 170V420H0Z" fill="#1c2940" opacity=".8"/><text x="38" y="190" font-size="34" font-family="Arial,sans-serif" font-weight="800" fill="#fff">' + title + '</text><text x="40" y="225" font-size="14" font-family="Arial,sans-serif" fill="#c4b5fd">ZELOS GAME ARENA</text></svg>';
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#38245f"/><stop offset=".55" stop-color="#182b45"/><stop offset="1" stop-color="#07111d"/></linearGradient><radialGradient id="r"><stop stop-color="#a78bfa" stop-opacity=".55"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient></defs><rect width="720" height="420" fill="url(#g)"/><circle cx="560" cy="100" r="260" fill="url(#r)"/><path d="M0 330L720 150V420H0Z" fill="#07111d" opacity=".78"/><path d="M0 285L720 105" stroke="#a3ff12" stroke-opacity=".35" stroke-width="3"/><text x="38" y="190" font-size="34" font-family="Arial,sans-serif" font-weight="800" fill="#fff">' + title + '</text><text x="40" y="225" font-size="14" font-family="Arial,sans-serif" letter-spacing="3" fill="#c4b5fd">ZELOS GAME ARENA</text></svg>';
       res.set('Cache-Control', 'public, max-age=3600').type('image/svg+xml').send(svg);
     } catch { res.status(500).type('text/plain').send('Artwork unavailable'); }
   };
   try {
-    const found = await query("SELECT slug FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
+    const found = await query("SELECT name FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
     const game = found.rows[0];
     if (!game) return res.status(404).type('text/plain').send('Game artwork not found');
-    const artwork = await getPlayStoreArtwork(game.slug);
-    const storeImage = req.query.type === 'logo' ? artwork?.icon : (artwork?.cover || artwork?.icon);
-    if (!storeImage || !/^https:\/\/play-lh\.googleusercontent\.com\//.test(storeImage)) return sendFallback();
-    const upstream = await fetch(storeImage, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' }, signal: AbortSignal.timeout(12000) });
+    const artwork = await getOnlineGameArtwork(game.name);
+    const imageUrl = req.query.type === 'logo' ? artwork?.icon : artwork?.cover;
+    if (!imageUrl || !/^https:\/\/upload\.wikimedia\.org\//i.test(imageUrl)) return sendFallback();
+    const upstream = await fetch(imageUrl, {
+      headers: { 'User-Agent': 'ZELOS/1.0 (game artwork proxy; contact: support@zelos.name.ng)', 'Accept': 'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8' },
+      signal: AbortSignal.timeout(12000)
+    });
     if (!upstream.ok) return sendFallback();
     const contentType = upstream.headers.get('content-type') || 'image/jpeg';
     if (!contentType.startsWith('image/')) return sendFallback();
     const bytes = Buffer.from(await upstream.arrayBuffer());
     if (!bytes.length) return sendFallback();
-    res.set({ 'Content-Type': contentType, 'Content-Length': String(bytes.length), 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800', 'X-Content-Type-Options': 'nosniff' }).status(200).send(bytes);
+    res.set({
+      'Content-Type': contentType,
+      'Content-Length': String(bytes.length),
+      'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+      'X-Content-Type-Options': 'nosniff'
+    }).status(200).send(bytes);
   } catch { return sendFallback(); }
 });
 
