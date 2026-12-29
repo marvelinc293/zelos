@@ -752,7 +752,7 @@
 
 
     <section class="panel menu-section requires-auth" id="myProfilePanel" hidden>
-      <div class="chat-heading"><div><h2>My ZELOS profile</h2><p class="auth-note">Your private performance, game income and competitive record.</p></div><button type="button" class="quiet-button" id="shareMyProfile">Share profile</button></div>
+      <div class="chat-heading"><div><h2>My ZELOS profile</h2><p class="auth-note">Your private performance, game income and competitive record.</p></div><button type="button" class="quiet-button" id="shareMyProfile">Share profile</button><button type="button" class="quiet-button" id="shareMyProfileChat">Share in chat</button></div>
       <div id="myProfileSummary" class="card-meta">Loading profile…</div>
       <form id="editMyProfileForm" class="form-grid" hidden>
         <h3>Edit profile</h3>
@@ -1432,9 +1432,10 @@
           '<div><strong>'+safe(p.display_name)+'</strong><div>@'+safe(p.username)+'</div></div></div>'+
           '<h4>Leaderboard profile</h4><p>'+safe(result.overall?.points||0)+' points · '+safe(result.overall?.wins||0)+' wins · '+safe(result.overall?.losses||0)+' losses · '+safe(result.overall?.elo_rating||1200)+' rating</p>'+
           '<h4>Individual game leaderboard stats</h4><ul>'+(result.rankings||[]).map(s=>'<li>'+safe(s.game_name||'Game')+': '+safe(s.points)+' points, '+safe(s.wins)+' wins, '+safe(s.losses)+' losses, '+safe(s.draws)+' draws, '+safe(s.elo_rating)+' rating</li>').join('')+'</ul>'+
-          '<div class="toolbar"><button type="button" class="btn-gold" id="messageProfileUser">Message @'+safe(p.username)+'</button><button type="button" class="quiet-button" id="shareViewedProfile">Share profile</button></div>';
+          '<div class="toolbar"><button type="button" class="btn-gold" id="messageProfileUser">Message @'+safe(p.username)+'</button><button type="button" class="quiet-button" id="shareViewedProfile">Share profile</button><button type="button" class="quiet-button" id="shareViewedProfileChat">Share in chat</button></div>';
         document.getElementById('messageProfileUser').addEventListener('click',()=>openChatWith(p.username));
         document.getElementById('shareViewedProfile').addEventListener('click',()=>shareProfile(p.username));
+        document.getElementById('shareViewedProfileChat').addEventListener('click',()=>shareProfileInChat(p.username));
       } catch(err) { notify(err.message, true); }
     });
 
@@ -1454,6 +1455,14 @@
         else{await navigator.clipboard.writeText(url);notify('Profile link copied.');}}
       catch(err){if(err.name!=='AbortError')notify('Could not share this profile.',true);}
     }
+    async function shareProfileInChat(profileUsername){
+      const recipient=prompt('Enter the ZELOS username of the person you want to share this profile with:');
+      if(!recipient)return;
+      const link=location.origin+'/profile/'+encodeURIComponent(profileUsername);
+      try{await api('/api/social/messages/'+encodeURIComponent(recipient.trim()),{method:'POST',body:JSON.stringify({body:'ZELOS player profile: '+link})});
+        notify('Profile shared in chat.');openChatWith(recipient.trim());
+      }catch(err){notify(err.message,true);}
+    }
     async function openMyProfile(){
       try{
         const r=await api('/api/profiles/me/dashboard'),p=r.profile||{};
@@ -1469,6 +1478,7 @@
       }catch(err){notify(err.message,true);}
     }
     document.getElementById('shareMyProfile').addEventListener('click',()=>shareProfile(state.user?.username||''));
+    document.getElementById('shareMyProfileChat').addEventListener('click',()=>shareProfileInChat(state.user?.username||''));
     document.getElementById('editMyProfileForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget;
       const payload=Object.fromEntries(new FormData(form));
@@ -1594,7 +1604,14 @@
 
     const initialPath = window.location.pathname;
     if (initialPath === '/signin' || initialPath === '/register' || initialPath === '/verify-email') setAuthPage(initialPath === '/register' ? 'register' : initialPath === '/verify-email' ? 'verify' : 'login', false);
-    init();
+    init().then(()=>{
+      const profileMatch=window.location.pathname.match(/^\/profile\/([A-Za-z0-9_]{3,32})\/?$/);
+      if(profileMatch){
+        document.getElementById('viewProfileUsername').value=profileMatch[1];
+        document.getElementById('viewProfileForm').requestSubmit();
+        navigateMenuPage('publicProfilePanel');
+      }
+    });
   </script>
 </body>
 </html>
