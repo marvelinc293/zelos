@@ -911,7 +911,7 @@
         fd.set('prize_mode',prizeMode); fd.set('prize_details',JSON.stringify(prizeDetails));
         fd.set('prize_total',prizeMode === 'custom' ? String(prizeDetails.first+prizeDetails.second+prizeDetails.third) : '0');
         const res = await api('/api/events', { method: 'POST', body: fd });
-        notify(`Created event: ${res.event.title}`);
+        notify(res.event.visibility==='private' ? `Created private tournament: ${res.event.title}. Access code: ${res.event.access_code}` : `Created event: ${res.event.title}`);
         e.target.reset();
         await init();
       } catch (err) {
