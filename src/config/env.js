@@ -21,7 +21,7 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   bcryptRounds: toInt(process.env.BCRYPT_ROUNDS, 12),
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiHeliumModel: process.env.GEMINI_HELIUM_MODEL || 'gemini-helium',
+  geminiHeliumModel: process.env.GEMINI_HELIUM_MODEL || 'gemini-3.8-flash',
   paymentGatewayProvider: process.env.PAYMENT_GATEWAY_PROVIDER || 'disabled',
   paymentGatewayPublicKey: process.env.PAYMENT_GATEWAY_PUBLIC_KEY || '',
   paymentGatewaySecretKey: process.env.PAYMENT_GATEWAY_SECRET_KEY || '',
