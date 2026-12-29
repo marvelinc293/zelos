@@ -192,9 +192,16 @@ router.post('/resend-verification-code', async (req, res) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email) return res.status(400).json({ error: 'Email is required.' });
-    const found = await query('SELECT id, email, email_verified FROM users WHERE email = $1', [email]);
+    const found = await query(
+      `SELECT id, email, email_verified,
+        (SELECT created_at FROM auth_tokens WHERE user_id = users.id AND purpose = 'verify_email' ORDER BY created_at DESC LIMIT 1) AS last_code_sent_at
+       FROM users WHERE email = $1`, [email]
+    );
     const user = found.rows[0];
     if (!user || user.email_verified) return res.json({ ok: true, message: 'If verification is needed, a new code will be sent.' });
+    if (user.last_code_sent_at && Date.now() - new Date(user.last_code_sent_at).getTime() < 60000) {
+      return res.status(429).json({ error: 'Please wait one minute before requesting another code.' });
+    }
     const code = String(crypto.randomInt(100000, 1000000));
     await withTransaction(async (client) => {
       await client.query(`UPDATE auth_tokens SET used_at = NOW() WHERE user_id = $1 AND purpose = 'verify_email' AND used_at IS NULL`, [user.id]);
