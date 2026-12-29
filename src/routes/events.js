@@ -330,13 +330,21 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
     }
     const result = await withTransaction(async (client) => {
       const eventRes = await client.query(
-        'SELECT id, host_id, game_id, status, ends_at, prize_mode FROM events WHERE id = $1 FOR UPDATE',
+        'SELECT id, host_id, game_id, event_type, status, ends_at, prize_mode FROM events WHERE id = $1 FOR UPDATE',
         [req.params.id]
       );
       const event = eventRes.rows[0];
       if (!event) throw new Error('NOT_FOUND');
       if (event.host_id !== req.user.id && req.user.role !== 'admin') throw new Error('FORBIDDEN');
-      if (new Date(event.ends_at).getTime() > Date.now()) throw new Error('EVENT_NOT_ENDED');
+      const progress = event.event_type === 'league'
+        ? await client.query(
+            `SELECT COUNT(*)::int AS total,
+                    COUNT(*) FILTER (WHERE status NOT IN ('completed','draw'))::int AS pending
+             FROM matches WHERE event_id=$1`,[event.id])
+        : {rows:[{total:0,pending:1}]};
+      const leagueFinishedEarly = event.event_type === 'league' &&
+        Number(progress.rows[0]?.total||0) > 0 && Number(progress.rows[0]?.pending||0) === 0;
+      if (new Date(event.ends_at).getTime() > Date.now() && !leagueFinishedEarly) throw new Error('EVENT_NOT_ENDED');
       const already = await client.query(
         'SELECT 1 FROM event_registrations WHERE event_id = $1 AND placement_points_awarded > 0 LIMIT 1',
         [event.id]
@@ -377,7 +385,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
           );
         }
       }
-      await client.query("UPDATE events SET status = 'completed', updated_at = NOW() WHERE id = $1", [event.id]);
+      await client.query("UPDATE events SET status = 'completed', completed_at = NOW(), updated_at = NOW() WHERE id = $1", [event.id]);
       return normalized.length;
     });
     return res.json({ ok: true, participants_awarded: result, scoring: { first: 3, second: 2, third: 1, fourth_and_below: 1 } });
