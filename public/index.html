@@ -338,6 +338,27 @@
     @media(max-width:650px){.home-hero{padding:30px 22px;min-height:220px}.home-feed-heading{align-items:flex-start;flex-direction:column}.menu-panel{right:14px}body.auth-page .container{padding:18px 12px}body.auth-page .auth-shell{margin:0;padding:20px 12px}}
 
   
+    .nav-inner{justify-content:flex-start}.nav-left{order:0}.brand{order:1}.nav-right{order:2;margin-left:auto}
+    .menu-panel{left:12px;right:auto}
+    .zp-pill{background:linear-gradient(135deg,#292044,#111722);border:1px solid rgba(196,181,253,.55);box-shadow:0 0 18px rgba(167,139,250,.12);color:#e9ddff}
+    .chat-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+    .chat-shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:470px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#0b1019}
+    .chat-sidebar{border-right:1px solid var(--border);background:#0e1420}.chat-search{display:flex;gap:7px;padding:12px;border-bottom:1px solid var(--border)}
+    .chat-search .field-input{min-width:0}.conversation-list{padding:8px;display:grid;align-content:start;gap:5px}
+    .conversation-item{display:grid;gap:5px;text-align:left;padding:12px;border:0;border-radius:9px;background:transparent;color:var(--text-primary);cursor:pointer}
+    .conversation-item:hover{background:rgba(167,139,250,.12)}.conversation-item small{color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .chat-main{display:flex;flex-direction:column;min-height:470px;min-width:0}.chat-peer{padding:14px 18px;border-bottom:1px solid var(--border);background:#111a27}
+    .chat-thread{flex:1;display:flex;flex-direction:column;gap:10px;padding:18px;overflow-y:auto;max-height:460px;background:radial-gradient(circle at 50% 0%,#182235,#0b111a 70%)}
+    .chat-bubble{max-width:78%;padding:10px 13px;border-radius:14px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}.chat-bubble small{display:block;margin-top:5px;font-size:10px;opacity:.65;text-align:right}
+    .chat-bubble.mine{align-self:flex-end;background:#4b347e;color:#fff;border-bottom-right-radius:4px}.chat-bubble.theirs{align-self:flex-start;background:#1c2937;color:#eef4fa;border-bottom-left-radius:4px}
+    .chat-compose{display:flex;gap:10px;padding:12px;border-top:1px solid var(--border);background:#101722}.chat-compose .field-input{flex:1}
+    html[data-theme="light"]{--bg-base:#f4f5f9;--bg-card:#fff;--bg-card-hover:#f2f0f8;--text-primary:#202235;--text-secondary:#5e6375;--text-muted:#73788a;--border:rgba(35,38,55,.14)}
+    html[data-theme="light"] body{background:#f4f5f9;color:var(--text-primary)}html[data-theme="light"] .navbar,html[data-theme="light"] .panel,html[data-theme="light"] .card{background:#fff;color:#202235}
+    html[data-theme="light"] .menu-panel,html[data-theme="light"] .chat-sidebar,html[data-theme="light"] .chat-main{background:#fff;color:#202235}
+    html[data-theme="light"] .chat-thread{background:#f0f2f7}html[data-theme="light"] .chat-peer{background:#f8f8fb;color:#202235}html[data-theme="light"] .chat-bubble.theirs{background:#e3e6ef;color:#202235}
+    html[data-accent="pink"]{--gold:#ec4899;--gold-bright:#f9a8d4;--gold-soft:rgba(236,72,153,.15);--border-strong:rgba(236,72,153,.45)}
+    html[data-accent="green"]{--gold:#22c55e;--gold-bright:#86efac;--gold-soft:rgba(34,197,94,.15);--border-strong:rgba(34,197,94,.45)}
+    @media(max-width:650px){.nav-inner{gap:6px}.brand{display:none}.nav-left{flex:0 0 auto}.nav-right{gap:5px}.zp-pill{display:flex!important;padding:5px 7px;font-size:10px;gap:4px}.zp-pill img{width:16px!important;height:16px!important}.profile-chip{max-width:90px}.chat-shell{grid-template-columns:1fr;min-height:0}.chat-sidebar{border-right:0;border-bottom:1px solid var(--border)}.chat-main{min-height:390px}.chat-thread{max-height:360px}.conversation-list{max-height:140px;overflow:auto;grid-template-columns:repeat(2,minmax(0,1fr))}.menu-panel{left:10px;right:auto}}
     /* Responsive layout guardrails: keep every view inside the device viewport. */
     html, body { width: 100%; max-width: 100%; }
     body { overflow-x: clip; }
@@ -400,8 +421,8 @@
         </div>
       </div>
 
-      <div class="nav-actions">
-        <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="menuPanel">Menu <span aria-hidden="true">☰</span></button>
+      <div class="nav-actions nav-left">
+        <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="menuPanel">☰ <span>Menu</span></button>
         <div class="menu-panel" id="menuPanel" hidden>
           <button type="button" data-target="eventsGrid">Discover tournaments</button>
           <button type="button" data-target="createEventPanel">Create tournament</button>
@@ -410,10 +431,10 @@
           <button type="button" data-target="publicProfilePanel">Player profiles</button>
           <button type="button" data-target="messagesPanel">Messages</button>
           <button type="button" data-target="streamsPanel">Live streams</button>
+          <button type="button" data-target="settingsPanel">Settings and appearance</button>
         </div>
       </div>
-
-      <div class="nav-actions">
+      <div class="nav-actions nav-right">
         <button type="button" class="zp-pill" id="zpBtn">
           <img src="/coin.webp" alt="ZP" width="16" height="16" style="border-radius:50%;object-fit:cover;" />
           <span id="zpText">0 ZP</span>
@@ -478,6 +499,15 @@
             </div>
             <button type="button" class="btn-gold" id="addRoundDeadline">Add round deadline</button>
           </div>
+          <div style="grid-column:1/-1;"><strong>Winner rewards</strong>
+            <label class="auth-field"><span>Are there custom rewards for winners?</span><select name="prize_mode" id="prizeMode" class="field-select"><option value="zelos_points">No — ZELOS Points</option><option value="custom">Yes — custom prizes</option></select></label>
+            <p id="defaultPrizeNote" class="auth-note">1st: 3 ZP · 2nd: 2 ZP · 3rd: 1 ZP</p>
+            <div id="customPrizeFields" class="form-grid" hidden>
+              <label class="auth-field"><span>1st place (₦)</span><input id="prizeFirst" class="field-input" type="number" min="0" step="0.01" value="0"></label>
+              <label class="auth-field"><span>2nd place (₦)</span><input id="prizeSecond" class="field-input" type="number" min="0" step="0.01" value="0"></label>
+              <label class="auth-field"><span>3rd place (₦)</span><input id="prizeThird" class="field-input" type="number" min="0" step="0.01" value="0"></label>
+              <label class="auth-field"><span>Total (₦)</span><input id="prizeTotal" class="field-input" value="₦0.00" readonly></label>
+            </div></div>
           <label class="auth-field"><span>Tournament background image (one photo)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
         </div>
         <button type="submit" class="btn-gold">Publish Event</button>
@@ -581,16 +611,19 @@
     </section>
 
     <section class="panel menu-section requires-auth" id="messagesPanel">
-      <h3>Private Messages</h3>
-      <form id="loadMessagesForm" class="toolbar">
-        <input id="messageUsername" class="field-input" placeholder="User's unique username" required />
-        <button class="btn-gold" type="submit">Open conversation</button>
-      </form>
-      <div id="messageThread" class="card-meta" aria-live="polite"></div>
-      <form id="sendMessageForm" class="toolbar" style="display:none;">
-        <input id="messageBody" class="field-input" maxlength="4000" placeholder="Write a private message" required />
-        <button class="btn-gold" type="submit">Send</button>
-      </form>
+      <div class="chat-heading"><div><h3>Messages</h3><p class="auth-note">Private conversations</p></div><button type="button" class="quiet-button" id="newChatButton">New chat</button></div>
+      <div class="chat-shell"><aside class="chat-sidebar">
+        <form id="loadMessagesForm" class="chat-search"><input id="messageUsername" class="field-input" placeholder="Search username" required><button class="btn-gold" type="submit">Open</button></form>
+        <div id="conversationList" class="conversation-list">No conversations yet.</div>
+      </aside><section class="chat-main">
+        <div class="chat-peer" id="chatPeer">Select a conversation</div>
+        <div id="messageThread" class="chat-thread" aria-live="polite">Choose a conversation to start messaging.</div>
+        <form id="sendMessageForm" class="chat-compose" style="display:none;"><input id="messageBody" class="field-input" maxlength="4000" placeholder="Message" required><button class="btn-gold" type="submit">Send</button></form>
+      </section></div>
+    </section>
+    <section class="panel menu-section" id="settingsPanel"><h3>Appearance</h3><p class="auth-note">Choose how ZELOS looks on this device.</p>
+      <div class="form-grid"><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <label class="auth-field"><span>Accent colour</span><select id="themeAccent" class="field-select"><option value="purple">Purple</option><option value="pink">Pink</option><option value="green">Green</option></select></label></div>
     </section>
 
     <section class="panel menu-section requires-auth" id="streamsPanel">
@@ -630,7 +663,7 @@
       toast.setAttribute('role', kind === 'error' ? 'alert' : 'status');
       toast.textContent = msg;
       clearTimeout(toast.hideTimer);
-      toast.hideTimer = setTimeout(() => { toast.classList.remove('toast-visible'); setTimeout(() => { toast.style.display = 'none'; }, 240); }, 5200);
+      toast.hideTimer = setTimeout(() => { toast.classList.remove('toast-visible'); setTimeout(() => { toast.style.display = 'none'; }, 240); }, 2600);
     }
 
     const busyButtons = new Set();
@@ -816,6 +849,10 @@
           deadline_at: new Date(row.querySelector('input').value).toISOString(),
         }));
         fd.set('round_submission_deadlines', JSON.stringify(deadlines));
+        const prizeMode = document.getElementById('prizeMode').value;
+        const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:Number(document.getElementById('prizeFirst').value||0),second:Number(document.getElementById('prizeSecond').value||0),third:Number(document.getElementById('prizeThird').value||0)} : {first:3,second:2,third:1,unit:'ZP'};
+        fd.set('prize_mode',prizeMode); fd.set('prize_details',JSON.stringify(prizeDetails));
+        fd.set('prize_total',prizeMode === 'custom' ? String(prizeDetails.first+prizeDetails.second+prizeDetails.third) : '0');
         const res = await api('/api/events', { method: 'POST', body: fd });
         notify(`Created event: ${res.event.title}`);
         e.target.reset();
@@ -1022,6 +1059,12 @@
       document.getElementById('tournamentTools').classList.add('is-open');
       document.getElementById('eventsGrid').scrollIntoView({ behavior: 'smooth' });
     });
+    document.getElementById('prizeMode').addEventListener('change',e=>{const c=e.target.value==='custom';document.getElementById('customPrizeFields').hidden=!c;document.getElementById('defaultPrizeNote').hidden=c;});
+    function updatePrizeTotal(){const t=['prizeFirst','prizeSecond','prizeThird'].reduce((s,id)=>s+Math.max(0,Number(document.getElementById(id).value)||0),0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
+    ['prizeFirst','prizeSecond','prizeThird'].forEach(id=>document.getElementById(id).addEventListener('input',updatePrizeTotal));
+    function applyTheme(){const m=document.getElementById('themeMode').value,a=document.getElementById('themeAccent').value;document.documentElement.dataset.theme=m;document.documentElement.dataset.accent=a;localStorage.setItem('zelos_theme',m);localStorage.setItem('zelos_accent',a);}
+    document.getElementById('themeMode').value=localStorage.getItem('zelos_theme')||'dark';document.getElementById('themeAccent').value=localStorage.getItem('zelos_accent')||'purple';applyTheme();
+    document.getElementById('themeMode').addEventListener('change',applyTheme);document.getElementById('themeAccent').addEventListener('change',applyTheme);
     document.getElementById('addRoundDeadline').addEventListener('click', () => {
       const list = document.getElementById('roundDeadlineList');
       const round = list.querySelectorAll('[data-round-deadline]').length + 1;
@@ -1097,31 +1140,40 @@
       } catch(err) { notify(err.message, true); }
     });
     document.getElementById('loadMessagesForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      activeMessageUsername = document.getElementById('messageUsername').value.trim();
-      await refreshMessages();
-      document.getElementById('sendMessageForm').style.display = 'flex';
+      e.preventDefault(); activeMessageUsername = document.getElementById('messageUsername').value.trim();
+      await refreshMessages(); document.getElementById('sendMessageForm').style.display = 'flex';
+      await loadConversationList();
       if (window.zelosChatRefresh) clearInterval(window.zelosChatRefresh);
       window.zelosChatRefresh = setInterval(refreshMessages, 6000);
     });
+    async function loadConversationList() {
+      try {
+        const result = await api('/api/social/messages');
+        document.getElementById('conversationList').innerHTML = (result.conversations || []).map(c =>
+          '<button type="button" class="conversation-item" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong>' + c.username + '</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
+        ).join('') || '<p class="auth-note">No conversations yet. Search a username to start.</p>';
+        document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click', async () => { activeMessageUsername=btn.dataset.username; await refreshMessages(); document.getElementById('sendMessageForm').style.display='flex'; }));
+      } catch(err) { notify(err.message,true); }
+    }
     async function refreshMessages() {
       if (!activeMessageUsername) return;
       try {
         const result = await api('/api/social/messages/' + encodeURIComponent(activeMessageUsername));
+        document.getElementById('chatPeer').textContent = result.peer.display_name + ' · @' + result.peer.username;
         document.getElementById('messageThread').innerHTML = result.messages.map(m =>
-          `<p><strong>${m.sender_id === state.user?.id ? 'You' : result.peer.username}:</strong> ${String(m.body).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</p>`
-        ).join('') || 'No messages yet.';
-      } catch(err) { notify(err.message, true); }
+          '<div class="chat-bubble ' + (m.sender_id === state.user?.id ? 'mine' : 'theirs') + '">' +
+          String(m.body).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) +
+          '<small>' + new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + '</small></div>'
+        ).join('') || '<p class="auth-note">Say hello to start this conversation.</p>';
+        document.getElementById('messageThread').scrollTop = document.getElementById('messageThread').scrollHeight;
+      } catch(err) { notify(err.message,true); }
     }
+    document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
     document.getElementById('sendMessageForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      try {
-        await api('/api/social/messages/' + encodeURIComponent(activeMessageUsername), {
-          method:'POST', body:JSON.stringify({body:document.getElementById('messageBody').value})
-        });
-        document.getElementById('messageBody').value = '';
-        await refreshMessages();
-      } catch(err) { notify(err.message, true); }
+      try { await api('/api/social/messages/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({body:document.getElementById('messageBody').value})});
+        document.getElementById('messageBody').value=''; await refreshMessages(); await loadConversationList();
+      } catch(err) { notify(err.message,true); }
     });
     document.getElementById('publishStreamForm').addEventListener('submit', async (e) => {
       e.preventDefault();
