@@ -345,6 +345,15 @@
       </form>
     </section>
 
+
+    <section class="panel" id="publicProfilePanel">
+      <h3>Player Profile and Game Statistics</h3>
+      <form id="viewProfileForm" class="toolbar">
+        <input id="viewProfileUsername" class="field-input" placeholder="Enter a player's username" required />
+        <button type="submit" class="btn-gold">View Profile</button>
+      </form>
+      <div id="publicProfileResults" class="card-meta"></div>
+    </section>
     <section class="panel" id="leaderboardsPanel">
       <h3>Player Leaderboards</h3>
       <div class="toolbar">
@@ -658,6 +667,24 @@
       });
     });
 
+
+
+    document.getElementById('viewProfileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const username = document.getElementById('viewProfileUsername').value.trim();
+        const result = await api('/api/profiles/' + encodeURIComponent(username));
+        const p = result.profile;
+        const safe = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        document.getElementById('publicProfileResults').innerHTML =
+          '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;">' +
+          (p.avatar_url ? '<img src="' + safe(p.avatar_url) + '" alt="Profile image" width="64" height="64" style="border-radius:50%;object-fit:cover;">' : '') +
+          '<div><strong>' + safe(p.display_name) + '</strong><div>@' + safe(p.username) + '</div></div></div>' +
+          '<h4>Favourite games</h4><p>' + (result.favorite_games || []).map(g => safe(g.name)).join(' · ') + '</p>' +
+          '<h4>Game statistics</h4><ul>' + (result.rankings || []).map(s => '<li>' + safe(s.game_name || 'Overall') + ': ' + safe(s.points) + ' points, ' + safe(s.wins) + ' wins, ' + safe(s.losses) + ' losses, ' + safe(s.elo_rating) + ' rating</li>').join('') + '</ul>' +
+          '<h4>Recent tournaments</h4><ul>' + (result.history || []).map(h => '<li>' + safe(h.title) + ' — ' + safe(h.status) + (h.final_position ? ', place ' + safe(h.final_position) : '') + '</li>').join('') + '</ul>';
+      } catch(err) { notify(err.message, true); }
+    });
 
     let activeMessageUsername = '';
     function fillFavoriteGames() {
