@@ -28,6 +28,7 @@ export const env = {
   paymentGatewayWebhookSecret: process.env.PAYMENT_GATEWAY_WEBHOOK_SECRET || '',
   paymentGatewayFeePercent: toNum(process.env.PAYMENT_GATEWAY_FEE_PERCENT, 1.5),
   paymentGatewayFixedFee: toNum(process.env.PAYMENT_GATEWAY_FIXED_FEE, 0),
+  resendApiKey: process.env.RESEND_API_KEY || process.env.SMTP_PASS || '',
   smtpHost: process.env.SMTP_HOST || '',
   smtpPort: toInt(process.env.SMTP_PORT, 587),
   smtpSecure: process.env.SMTP_SECURE === 'true',
