@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="ZELOS default profile avatar">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d28d9"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8b4fe"/>
+      <stop offset="1" stop-color="#a3ff12"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" rx="80" fill="url(#bg)"/>
+  <circle cx="80" cy="80" r="70" fill="none" stroke="#c4b5fd" stroke-opacity=".55" stroke-width="3"/>
+  <path d="M43 48h76v14L67 99h52v14H41V99l52-37H43z" fill="url(#mark)"/>
+  <path d="M80 20v11M80 129v11M20 80h11M129 80h11" stroke="#a3ff12" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+</svg>
