@@ -195,7 +195,7 @@ router.post('/forgot-password', async (req, res) => {
           [found.rows[0].id, hashToken(rawResetToken)]
         );
       });
-      const resetUrl = `${env.appUrl.replace(/\\/+$/, '')}/?reset_password=${encodeURIComponent(rawResetToken)}`;
+      const resetUrl = env.appUrl.replace(/\/+$/, '') + '/?reset_password=' + encodeURIComponent(rawResetToken);
       await sendPasswordResetEmail(found.rows[0].email, resetUrl);
     }
     return res.json({
