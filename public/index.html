@@ -471,6 +471,7 @@
             <label class="auth-field"><span>Verification code</span><input name="code" class="field-input otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required /></label>
             <button type="submit" class="auth-submit">Verify email</button>
           </form>
+          <p class="auth-switch"><button type="button" id="resendCodeButton">Resend code</button></p>
           <p class="auth-switch">Already verified? <button type="button" id="verifiedBackToLogin">Sign In</button></p>
         </div>
       </div>
@@ -785,10 +786,16 @@
     document.getElementById('inlineRegisterLink').addEventListener('click', () => setAuthPage('register'));
     document.getElementById('inlineLoginLink').addEventListener('click', () => setAuthPage('login'));
     document.getElementById('verifiedBackToLogin').addEventListener('click', () => setAuthPage('login'));
+    document.getElementById('resendCodeButton').addEventListener('click', async () => {
+      try {
+        const result = await api('/api/auth/resend-verification-code', { method: 'POST', body: JSON.stringify({ email: pendingVerificationEmail }) });
+        notify(result.message || 'A new code has been sent.');
+      } catch (err) { notify(err.message, true); }
+    });
 
     window.addEventListener('popstate', () => {
       const path = window.location.pathname;
-      if (path === '/register' || path === '/signin') setAuthPage(path === '/register' ? 'register' : 'login', false);
+      if (path === '/register' || path === '/signin' || path === '/verify-email') setAuthPage(path === '/register' ? 'register' : path === '/verify-email' ? 'verify' : 'login', false);
       else { document.body.classList.remove('auth-page'); document.getElementById('authPanel').hidden = true; }
     });
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
