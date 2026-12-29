@@ -411,7 +411,50 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
   }
 });
 
+async function ensureCapacityStarted(eventId) {
+  return withTransaction(async client => {
+    const locked = await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE', [eventId]);
+    const event = locked.rows[0];
+    if (!event || event.status !== 'open') return false;
+    const count = await client.query("SELECT COUNT(*)::int AS total FROM event_registrations WHERE event_id=$1 AND status='registered'", [event.id]);
+    if (Number(count.rows[0]?.total || 0) < Number(event.max_players || 0)) return false;
+    if (Number(event.guaranteed_prize_pool || 0) > 0 && !event.escrow_funded) return false;
+
+    const existing = await client.query('SELECT COUNT(*)::int AS total FROM matches WHERE event_id=$1', [event.id]);
+    if (Number(existing.rows[0]?.total || 0) > 0) {
+      await client.query("UPDATE events SET status='live', actual_started_at=COALESCE(actual_started_at,NOW()), updated_at=NOW() WHERE id=$1", [event.id]);
+      return true;
+    }
+
+    const registrations = await client.query(
+      "SELECT user_id FROM event_registrations WHERE event_id=$1 AND status='registered' ORDER BY registered_at ASC",
+      [event.id]
+    );
+    const playerIds = registrations.rows.map(row => row.user_id);
+    if (playerIds.length < 2) return false;
+    const fixtures = event.event_type === 'league'
+      ? generateLeagueFixtures(playerIds)
+      : generateKnockoutBracket(playerIds).fixtures;
+    const deadlines = new Map((Array.isArray(event.round_submission_deadlines) ? event.round_submission_deadlines : [])
+      .map(item => [Number(item.round_number), item.deadline_at]));
+    for (const fixture of fixtures) {
+      await client.query(
+        `INSERT INTO matches (event_id,round_number,match_order,player_a_id,player_b_id,winner_id,status,submission_deadline)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [event.id,fixture.round_number,fixture.match_order,fixture.player_a_id,fixture.player_b_id,fixture.winner_id||null,fixture.status,
+          deadlines.get(Number(fixture.round_number)) || fixture.submission_deadline || null]
+      );
+    }
+    await client.query(
+      "UPDATE events SET status='live', actual_started_at=COALESCE(actual_started_at,NOW()), updated_at=NOW() WHERE id=$1",
+      [event.id]
+    );
+    return true;
+  });
+}
+
 router.get('/:id', async (req, res) => {
+    await ensureCapacityStarted(req.params.id);
   try {
     const evRes = await query(
       `SELECT e.id, e.host_id, e.game_id, e.title, e.event_type, e.visibility,
