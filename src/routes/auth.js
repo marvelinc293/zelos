@@ -53,6 +53,7 @@ router.post('/register', async (req, res) => {
     try {
       await sendVerificationEmail(user.email, verificationUrl(rawToken));
     } catch (mailError) {
+      console.error('ZELOS verification email failed:', mailError?.message || 'Unknown email delivery error');
       return res.status(503).json({
         error: 'Your account was created, but the verification email could not be sent. Configure email delivery or request another verification email.',
         code: 'VERIFICATION_EMAIL_FAILED'
@@ -150,13 +151,6 @@ router.post('/resend-verification', async (req, res) => {
     if (!user || user.email_verified) {
       return res.json({ ok: true, message: 'If the account needs verification, a new email will be sent.' });
     }
-    const recent = await query(
-      `SELECT id FROM auth_tokens WHERE user_id = $1 AND purpose = 'verify_email'
-       AND created_at > NOW() - INTERVAL '60 seconds' LIMIT 1`, [user.id]
-    );
-    if (recent.rows.length) {
-      return res.status(429).json({ error: 'Please wait 60 seconds before requesting another email.' });
-    }
     const rawToken = crypto.randomBytes(32).toString('hex');
     await withTransaction(async (client) => {
       await client.query(
@@ -170,9 +164,10 @@ router.post('/resend-verification', async (req, res) => {
       );
     });
     await sendVerificationEmail(user.email, verificationUrl(rawToken));
-    return res.json({ ok: true, message: 'If the account needs verification, a new email will be sent.' });
-  } catch {
-    return res.status(500).json({ error: 'Could not resend verification email.' });
+    return res.json({ ok: true, message: 'Verification email sent. Check your inbox and spam folder.' });
+  } catch (mailError) {
+    console.error('ZELOS verification resend failed:', mailError?.message || 'Unknown email delivery error');
+    return res.status(503).json({ error: 'Could not send the verification email. Please try again shortly.' });
   }
 });
 
