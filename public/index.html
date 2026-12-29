@@ -1060,6 +1060,7 @@
         const eventProgress=document.createElement('div');
         eventProgress.innerHTML=standingsMarkup+fixturesMarkup;
         document.getElementById('eventDetailsContent').appendChild(eventProgress);
+        eventProgress.querySelectorAll('[data-match-login]').forEach(button=>button.addEventListener('click',()=>openAuth('login')));
         eventProgress.querySelectorAll('.inline-match-submit').forEach(form=>form.addEventListener('submit',async e=>{
           e.preventDefault();
           const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Submitting for review…';
