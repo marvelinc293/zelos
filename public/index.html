@@ -1017,7 +1017,30 @@
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small><button type="button" class="username-link" data-profile-username="'+safe(p.username)+'">@'+safe(p.username)+'</button></small></span></div>').join('')+'</div>'+
            (canFinalizeEarly?'<button type="button" class="btn-gold" id="finalizeEarlyLeagueButton" style="margin:14px 0;">Finalize completed league and award ZELOS Points</button>':'')+
            (canDelete?'<button type="button" class="delete-event-button" id="deleteEventButton">Delete tournament</button>':'');
-        activeEventForJoin=id;
+        const participantById=new Map(result.participants.map(p=>[p.user_id,p]));
+        const matchList=Array.isArray(result.matches)?result.matches:[];
+        const canSubmitMatch=match=>state.user&&[match.player_a_id,match.player_b_id].includes(state.user.id)&&!['completed','draw'].includes(match.status)&&match.player_a_id&&match.player_b_id;
+        const statusLabel=status=>({scheduled:'Scheduled',awaiting_verification:'Awaiting AI and opponent review',disputed:'Disputed — manual review required',completed:'Confirmed',draw:'Draw confirmed'}[status]||String(status||'Pending').replace(/_/g,' '));
+        let standingsMarkup='';
+        if(ev.event_type==='league'){
+          try{
+            const standingsResult=await api('/api/events/'+encodeURIComponent(id)+'/standings');
+            const rows=standingsResult.standings||[];
+            standingsMarkup='<section class="event-standings"><h3>League table</h3><div class="table-scroll"><table class="standings-table"><thead><tr><th>#</th><th>Team / Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>For</th><th>Against</th><th>GD</th><th>Pts</th></tr></thead><tbody>'+rows.map(row=>{const player=participantById.get(row.user_id);return '<tr><td>'+row.rank+'</td><td>'+safe(player?.team_name||player?.username||'Participant')+'</td><td>'+row.played+'</td><td>'+row.wins+'</td><td>'+row.draws+'</td><td>'+row.losses+'</td><td>'+row.score_for+'</td><td>'+row.score_against+'</td><td>'+row.score_diff+'</td><td><strong>'+row.points+'</strong></td></tr>';}).join('')+'</tbody></table></div><small>Win = 3 points · Draw = 1 point · Loss = 0 points. Table updates when results are confirmed.</small></section>';
+          }catch(err){standingsMarkup='<section class="event-standings"><h3>League table</h3><p>Standings are temporarily unavailable. Reopen the tournament to retry.</p></section>';}
+        }
+        const rounds=[...new Set(matchList.map(m=>Number(m.round_number)))].sort((a,b)=>a-b);
+        const fixturesMarkup='<section class="event-fixtures"><h3>'+(ev.event_type==='league'?'Fixtures & results':'Tournament bracket & matches')+'</h3>'+(matchList.length?rounds.map(round=>'<div class="fixture-round"><h4>'+(ev.event_type==='league'?'Matchday ':'Round ')+round+'</h4>'+matchList.filter(m=>Number(m.round_number)===round).map(match=>{const a=participantById.get(match.player_a_id),b=participantById.get(match.player_b_id);const nameA=a?.team_name||a?.username||'TBD';const nameB=b?.team_name||b?.username||'TBD';const score=match.score_a===null||match.score_a===undefined?'—':match.score_a+' : '+match.score_b;const form=canSubmitMatch(match)?'<form class="inline-match-submit" data-match-id="'+match.id+'" enctype="multipart/form-data"><div class="match-score-fields"><label>Your score for '+safe(nameA)+'<input name="claimed_score_a" type="number" min="0" max="999" required></label><label>Your score for '+safe(nameB)+'<input name="claimed_score_b" type="number" min="0" max="999" required></label></div><label class="match-evidence-label">Upload the game result screenshot<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label><button class="btn-gold" type="submit">Submit result for AI review</button><small>Both players must submit matching scores and valid evidence before the result is confirmed.</small></form>':'';return '<article class="fixture-card"><div class="fixture-teams"><strong>'+safe(nameA)+'</strong><b>'+safe(score)+'</b><strong>'+safe(nameB)+'</strong></div><div class="fixture-meta"><span>Match '+match.match_order+'</span><span class="fixture-status">'+safe(statusLabel(match.status))+'</span></div>'+(match.status==='completed'&&match.winner_id?'<small>Winner: '+safe((participantById.get(match.winner_id)?.team_name)||participantById.get(match.winner_id)?.username||'Winner')+'</small>':match.status==='draw'?'<small>Match ended in a draw.</small>':'')+form+'</article>';}).join('')+'</div>').join(''):'<p>Fixtures have not been generated yet. They will appear here when the tournament starts.</p>')+'</section>';
+        const eventProgress=document.createElement('div');
+        eventProgress.innerHTML=standingsMarkup+fixturesMarkup;
+        document.getElementById('eventDetailsContent').appendChild(eventProgress);
+        eventProgress.querySelectorAll('.inline-match-submit').forEach(form=>form.addEventListener('submit',async e=>{
+          e.preventDefault();
+          const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Submitting for review…';
+          try{const fd=new FormData(form);const response=await api('/api/matches/'+encodeURIComponent(form.dataset.matchId)+'/submit',{method:'POST',body:fd});notify('Result submitted. AI referee status: '+statusLabel(response.match.status));await openEventDetails(id,accessCode);}
+          catch(err){notify(err.message,true);submit.disabled=false;submit.textContent='Submit result for AI review';}
+        }));
+                activeEventForJoin=id;
         if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);
         const updateEventTimer=()=>{
           const el=document.getElementById('eventTimer');if(!el)return;
