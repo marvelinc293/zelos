@@ -337,6 +337,56 @@
     body.auth-page .auth-shell{box-shadow:0 28px 90px #0009}
     @media(max-width:650px){.home-hero{padding:30px 22px;min-height:220px}.home-feed-heading{align-items:flex-start;flex-direction:column}.menu-panel{right:14px}body.auth-page .container{padding:18px 12px}body.auth-page .auth-shell{margin:0;padding:20px 12px}}
 
+  
+    /* Responsive layout guardrails: keep every view inside the device viewport. */
+    html, body { width: 100%; max-width: 100%; }
+    body { overflow-x: clip; }
+    *, *::before, *::after { min-width: 0; }
+    img, video, canvas, iframe, svg { max-width: 100%; }
+    input, select, textarea, button { max-width: 100%; }
+    p, h1, h2, h3, h4, a, strong, span { overflow-wrap: anywhere; }
+    .container, .nav-inner, .panel, .card, .hero, .auth-shell, .auth-card { min-width: 0; }
+    .grid > *, .form-grid > *, .toolbar > *, .nav-inner > * { min-width: 0; }
+    .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+    .field-input, .field-select { width: 100%; }
+    .toolbar > input, .toolbar > select { flex: 1 1 180px; }
+    .card-body { flex-wrap: wrap; }
+    .home-hero { width: 100%; }
+    .game-picker-menu { max-width: 100%; }
+    @media (max-width: 600px) {
+      .navbar { height: auto; min-height: 60px; }
+      .nav-inner { padding: 8px 10px; gap: 7px; }
+      .brand { gap: 7px; flex: 0 1 auto; }
+      .brand img { width: 28px; height: 28px; }
+      .brand-name { font-size: 14px; letter-spacing: 1.5px; }
+      .brand-sub { font-size: 7px; letter-spacing: .8px; }
+      .nav-actions { gap: 5px; flex: 0 0 auto; }
+      .menu-toggle { padding: 8px 9px; font-size: 11px; }
+      .menu-toggle span { margin-left: 3px; }
+      .zp-pill { display: none !important; }
+      .profile-chip { max-width: 94px; height: 34px; padding: 0 8px; overflow: hidden; }
+      .container { width: 100%; padding: 20px 12px 72px; }
+      .home-hero { padding: 25px 16px; min-height: 0; border-radius: 15px; }
+      .home-hero h1 { font-size: clamp(27px, 8vw, 36px); letter-spacing: -1px; }
+      .home-hero p { font-size: 14px; }
+      .home-feed-heading { gap: 12px; }
+      .home-feed-heading h2 { font-size: 21px; }
+      .quiet-button { width: 100%; }
+      .panel { padding: 14px; }
+      .card-top { padding: 15px; }
+      .card-body { padding: 14px 15px; }
+      .form-grid { grid-template-columns: minmax(0, 1fr); }
+      .toolbar { width: 100%; }
+      .toolbar > * { flex: 1 1 100%; width: 100%; }
+      .round-deadline-row { grid-template-columns: minmax(0, 1fr); }
+      .auth-shell { width: 100%; max-width: 100%; }
+      body.auth-page .container { width: 100%; padding: 16px 10px; }
+      body.auth-page #authPanel { width: 100%; max-width: 100%; }
+      body.auth-page #verifyEmailView { padding: 16px 14px 22px; }
+      .otp-input { letter-spacing: 7px !important; padding-left: 12px !important; font-size: 25px !important; }
+      .menu-panel { right: 10px; max-width: calc(100vw - 20px); }
+    }
+
   </style>
 </head>
 <body>
