@@ -480,6 +480,32 @@
 
     @media(max-width:600px){.zp-pill{display:flex!important;visibility:visible!important}.nav-right .zp-pill{max-width:112px}.nav-right .profile-chip{max-width:84px}.btn-gold{background:linear-gradient(120deg,#ec4899,#f9a8d4)!important;color:#321025!important}}
     html[data-accent="pink"] .btn-gold{background:linear-gradient(120deg,#db2777,#f9a8d4)!important;color:#321025!important}
+
+    /* Final chat layout overrides: keep WhatsApp-style chat usable on mobile. */
+    .chat-shell{display:grid;grid-template-columns:310px minmax(0,1fr);height:620px;min-height:620px;overflow:hidden;background:#0b141b;border-color:#25333d}
+    .chat-sidebar{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#101b24}
+    .conversation-list{overflow-y:auto;flex:1;min-height:0;align-content:start;gap:2px;padding:4px}
+    .conversation-item{position:relative;display:grid;min-height:70px;padding:12px 13px 12px 58px;border-radius:0;border-bottom:1px solid #ffffff0d}
+    .conversation-item:before{content:attr(data-initial);position:absolute;left:10px;top:15px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#6845a4,#246a62);color:#fff;font-weight:850}
+    .chat-main{display:flex;flex-direction:column;min-height:0;height:100%;background:#0b141b}
+    .chat-peer{display:flex;align-items:center;gap:10px;min-height:66px;background:#1b2a34;border-color:#ffffff10}
+    .chat-thread{flex:1;min-height:0;max-height:none;overflow-y:auto;background-color:#0b141b;background-image:radial-gradient(#ffffff08 1px,transparent 1px);background-size:18px 18px}
+    .chat-bubble{max-width:min(76%,520px);padding:9px 12px;border-radius:10px;box-shadow:0 1px 1px #0004}
+    .chat-bubble.mine{background:#075e54;border-bottom-right-radius:3px}
+    .chat-bubble.theirs{background:#202c33;border-bottom-left-radius:3px}
+    .chat-compose{background:#1b2a34;border:0;align-items:center;padding:12px 15px}
+    .chat-compose .field-input{height:42px;border:0;border-radius:22px;background:#263640;padding:0 16px}
+    .chat-back{display:none;border:0;background:transparent;color:var(--gold-bright);font-weight:800;cursor:pointer}
+    @media(max-width:650px){
+      .chat-shell{display:block;height:590px;min-height:590px}
+      .chat-sidebar{height:100%;border:0}
+      .chat-main{display:none;height:100%;min-height:0}
+      .chat-shell.chat-active .chat-sidebar{display:none}
+      .chat-shell.chat-active .chat-main{display:flex}
+      .chat-back{display:inline-flex}
+      .chat-peer .peer-name{flex:1}
+      .conversation-list{max-height:none}
+    }
   </style>
 </head>
 <body>
@@ -861,7 +887,7 @@
       const liveItems=live.slice(livePage*2,(livePage+1)*2);
       document.getElementById('liveCarousel').innerHTML=liveItems.length?liveItems.map(ev=>{
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),cover=game?.cover_asset||asset;
-        return '<article class="live-card"><img src="'+safeText(ev.image_url||cover)+'" alt="'+safeText(ev.game_name)+' live event cover"><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><div class="game-logo-row"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p><button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button></div></article>';
+        return '<article class="live-card"><img src="'+safeText(ev.image_url||cover)+'" alt="'+safeText(ev.game_name)+' live event cover"><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><div class="game-logo-row"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p>(ev.live_stream_url?'<a class="quiet-button" href="'+safeText(ev.live_stream_url)+'" target="_blank" rel="noopener noreferrer">Watch live stream</a>':'<button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button>')</div></article>';
       }).join(''):'<div class="carousel-empty">No live leagues or streams at the moment. Check back for the next match.</div>';
       document.getElementById('livePagination').innerHTML=Array.from({length:livePages},(_,i)=>'<button type="button" class="carousel-page '+(i===livePage?'active':'')+'" data-page="'+i+'" aria-label="Live page '+(i+1)+'"></button>').join('');
       document.querySelectorAll('#livePagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{livePage=Number(b.dataset.page);renderHomeCarousels();}));
@@ -909,7 +935,7 @@
          const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
          const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
          const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
-        document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(ev.image_url||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by @'+safe(ev.host_username)+'</p></div></div></div><h3>Winner prizes</h3>'+prize+
+        document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by @'+safe(ev.host_username)+'</p></div></div></div><h3>Winner prizes</h3>'+prize+
           '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+')</h3>'+
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small>@'+safe(p.username)+'</small></span></div>').join('')+'</div>'+
            (canDelete?'<button type="button" class="delete-event-button" id="deleteEventButton">Delete tournament</button>':'');
