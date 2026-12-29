@@ -739,7 +739,9 @@
       } catch (err) {
         notify(err.message, true);
         if (err.message.toLowerCase().includes('verify')) {
-          document.getElementById('resendVerificationForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          const resendForm = document.getElementById('resendVerificationForm');
+          resendForm.hidden = false;
+          resendForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
       }
     });
