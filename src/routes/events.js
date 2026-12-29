@@ -1,6 +1,6 @@
 import express from 'express';
 import { query, withTransaction } from '../config/db.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth } from '../middleware/auth.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 import {
   canClaimFreeHostSlot,
@@ -96,7 +96,6 @@ router.post('/lookup-code', async (req, res) => {
 router.post(
   '/',
   requireAuth,
-  requireRole('host', 'admin'),
   (req, res, next) => {
     singleImageUpload(req, res, (err) => {
       if (err) {
