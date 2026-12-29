@@ -18,7 +18,7 @@
     "nodemailer": "^6.10.1",
     "pg": "^8.13.1",
     "web-push": "3.6.7",
-    "google-play-scraper": "^10.1.0"
+    "google-play-scraper": "^10.1.4"
   },
   "engines": {
     "node": "22.x"
