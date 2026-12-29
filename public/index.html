@@ -16,6 +16,8 @@
       --gold: #a78bfa;
       --gold-bright: #c4b5fd;
       --gold-soft: rgba(167, 139, 250, 0.15);
+      --accent-green: #a3ff12;
+      --accent-green-soft: rgba(163, 255, 18, 0.14);
       --text-primary: #f3f5f9;
       --text-secondary: #98a2b3;
       --text-muted: #667085;
@@ -696,6 +698,8 @@
       activeMessageUsername = document.getElementById('messageUsername').value.trim();
       await refreshMessages();
       document.getElementById('sendMessageForm').style.display = 'flex';
+      if (window.zelosChatRefresh) clearInterval(window.zelosChatRefresh);
+      window.zelosChatRefresh = setInterval(refreshMessages, 6000);
     });
     async function refreshMessages() {
       if (!activeMessageUsername) return;
