@@ -375,7 +375,7 @@
     }, true);
     document.addEventListener('click', (event) => {
       const button = event.target.closest('button');
-      if (button && !button.disabled && button.type !== 'submit') {
+      if (button && !button.disabled && !(button.type === 'submit' && button.form)) {
         setButtonLoading(button, true);
         clearTimeout(loadingReleaseTimer);
         loadingReleaseTimer = setTimeout(releaseBusyButtons, 850);
