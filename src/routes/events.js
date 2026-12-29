@@ -409,14 +409,13 @@ router.get('/:id', async (req, res) => {
     if (ev.visibility === 'private') {
       const fullRes = await query('SELECT access_code, access_code_expires_at FROM events WHERE id = $1', [ev.id]);
       const full = fullRes.rows[0];
-      const allowedByHost = req.headers.authorization ? true : false;
       const validCode = isAccessCodeValid({
         code: codeParam,
         expectedCode: full.access_code,
         expiresAt: full.access_code_expires_at,
         eventStatus: ev.status,
       });
-      if (!validCode && !allowedByHost) {
+      if (!validCode) {
         return res.status(403).json({
           error: 'This event is private. Provide a valid, non-expired access code.',
         });
