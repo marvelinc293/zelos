@@ -465,7 +465,20 @@
     .profile-hero{display:flex;align-items:center;gap:15px;padding:17px 0}.profile-hero img{width:76px;height:76px;border-radius:20px;object-fit:cover;border:2px solid var(--gold-bright)}.profile-identity{display:grid;gap:4px}.profile-identity strong{font-size:21px;letter-spacing:-.3px}.profile-identity span{color:var(--text-secondary)}.profile-identity small{color:var(--gold-bright);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:10px}
     .profile-overall-card{padding:17px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(135deg,var(--bg-card),var(--bg-base));margin:4px 0 18px}.profile-overall-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.profile-overall-heading>span{font-size:12px;color:var(--text-secondary);font-weight:700;text-transform:uppercase;letter-spacing:.07em}.profile-overall-heading>strong{font-size:26px}.profile-overall-heading small{font-size:11px;color:var(--text-secondary)}.profile-overall-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:15px 0}.profile-overall-stats span{display:grid;gap:3px;color:var(--text-secondary);font-size:11px}.profile-overall-stats b{font-size:17px;color:var(--text-primary)}
     .profile-medals{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}.medal{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 9px 4px 5px;background:var(--bg-base);border:1px solid var(--border);font-size:11px}.medal b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:10px;color:#171717}.gold-medal b{background:linear-gradient(135deg,#ffe69a,#c78b16)}.silver-medal b{background:linear-gradient(135deg,#f2f5f8,#8d9aa8)}.bronze-medal b{background:linear-gradient(135deg,#e8b18b,#92502d)}.medal strong{font-size:12px}
-    .profile-leaderboard-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;border:1px solid var(--border);background:var(--bg-base);border-radius:13px;margin:17px 0 12px}.profile-tab{border:0;border-radius:9px;padding:12px 8px;background:transparent;color:var(--text-secondary);font-weight:750;font-size:12px;cursor:pointer}.profile-tab.active{background:var(--bg-card);color:var(--gold-bright);box-shadow:0 2px 10px #0002}.profile-game-row{padding:13px 0;border-bottom:1px solid var(--border)}.profile-game-name{font-weight:800;margin-bottom:8px}.profile-game-metrics{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--text-secondary);font-size:11px}.profile-game-metrics b{color:var(--text-primary)}.profile-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.profile-actions button{flex:1 1 125px}.profile-overall-note{font-size:12px;color:var(--text-secondary);padding:7px 1px}@media(max-width:480px){.profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-actions button{flex-basis:100%}}
+    .profile-leaderboard-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;border:1px solid var(--border);background:var(--bg-base);border-radius:13px;margin:17px 0 12px}.profile-tab{border:0;border-radius:9px;padding:12px 8px;background:transparent;color:var(--text-secondary);font-weight:750;font-size:12px;cursor:pointer}.profile-tab.active{background:var(--bg-card);color:var(--gold-bright);box-shadow:0 2px 10px #0002}.profile-game-row{padding:13px 0;border-bottom:1px solid var(--border)}.profile-game-name{font-weight:800;margin-bottom:8px}.profile-game-metrics{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--text-secondary);font-size:11px}.profile-game-metrics b{color:var(--text-primary)}.profile-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.profile-actions button{flex:1 1 125px}.profile-overall-note{font-size:12px;color:var(--text-secondary);padding:7px 1px}
+    .profile-chart{margin:14px 0 4px;padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--bg-base)}
+    .profile-chart-title{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px;font-size:12px;font-weight:800}
+    .profile-chart-title small{color:var(--text-secondary);font-weight:600}
+    .profile-bars{height:132px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;border-bottom:1px solid var(--border);padding:0 12px}
+    .profile-bar-column{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-width:0}
+    .profile-bar-value{font-size:11px;font-weight:800;color:var(--text-primary)}
+    .profile-bar{width:min(42px,70%);min-height:3px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#a3ff12,#4b9b17);box-shadow:0 0 18px #a3ff1220}
+    .profile-bar.draw{background:linear-gradient(180deg,#a78bfa,#6244a8)}
+    .profile-bar.loss{background:linear-gradient(180deg,#fb7185,#9f2941)}
+    .profile-bar-label{font-size:10px;color:var(--text-secondary);padding:7px 0 9px}
+    .profile-game-bar{height:7px;border-radius:99px;overflow:hidden;background:#293140;display:flex;margin-top:11px}
+    .profile-game-bar span{height:100%}.profile-game-bar .wins{background:#a3ff12}.profile-game-bar .draws{background:#a78bfa}.profile-game-bar .losses{background:#fb7185}
+    @media(max-width:480px){.profile-bars{height:116px}}@media(max-width:480px){.profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-actions button{flex-basis:100%}}
     .event-standings,.event-fixtures{margin:22px 0;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
     .table-scroll{width:100%;overflow-x:auto}
     .standings-table{width:100%;border-collapse:collapse;min-width:620px;font-size:12px}
@@ -582,7 +595,6 @@
           <button type="button" data-target="home" data-icon="⌂" class="active">Home</button>
           <button type="button" data-target="eventsGrid" data-icon="▦">Discover tournaments</button>
           <button type="button" data-target="createEventPanel" data-icon="+">Create tournament</button>
-          <button type="button" data-target="matchSubmitPanel" data-icon="▤">Submit match result</button>
           <button type="button" data-target="leaderboardsPanel" data-icon="▥">Leaderboards</button>
           <button type="button" data-target="publicProfilePanel" data-icon="◉">Player profiles</button>
           <button type="button" data-target="messagesPanel" data-icon="▱">Messages<span class="unread-badge" id="messagesUnreadBadge" hidden>0</span></button>
@@ -700,19 +712,6 @@
           <label class="auth-field"><span>Tournament background image (one photo)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
         </div>
         <button type="submit" class="btn-gold">Publish Event</button>
-      </form>
-    </section>
-
-    <section class="panel menu-section requires-auth" id="matchSubmitPanel">
-      <h3>Submit Match Score &amp; Screenshot</h3>
-      <form id="matchSubmitForm" enctype="multipart/form-data">
-        <div class="form-grid">
-          <input name="match_id" class="field-input" type="text" placeholder="Match ID" required />
-          <input name="claimed_score_a" class="field-input" type="number" min="0" placeholder="Score A" required />
-          <input name="claimed_score_b" class="field-input" type="number" min="0" placeholder="Score B" required />
-          <input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required />
-        </div>
-        <button type="submit" class="btn-gold">Submit Match</button>
       </form>
     </section>
 
@@ -1199,24 +1198,6 @@
       }
     });
 
-    document.getElementById('matchSubmitForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const fd = new FormData(e.target);
-        const matchId = String(fd.get('match_id') || '').trim();
-        fd.delete('match_id');
-        const res = await api(`/api/matches/${encodeURIComponent(matchId)}/submit`, {
-          method: 'POST',
-          body: fd,
-        });
-        notify(`Submitted. AI verdict: ${res.ai_verdict.status}`);
-        e.target.reset();
-      } catch (err) {
-        notify(err.message, true);
-      }
-    });
-
-
     function showAuthView(view) {
       document.getElementById('loginView').hidden = view !== 'login';
       document.getElementById('registerView').hidden = view !== 'register';
@@ -1434,7 +1415,7 @@
       window.scrollTo({top:0,behavior:'smooth'});
     }
     document.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{
-      if(!state.user && ['createEventPanel','matchSubmitPanel','messagesPanel','notificationsPanel','streamsPanel'].includes(btn.dataset.target)){
+      if(!state.user && ['createEventPanel','messagesPanel','notificationsPanel','streamsPanel'].includes(btn.dataset.target)){
         openAuth('login');notify('Sign in to access this page.');return;
       }
       navigateMenuPage(btn.dataset.target);
@@ -1496,12 +1477,12 @@
         const overall=result.overall||{};
         const medals=overall.medals||{};
         const medalStrip=m=>'<div class="profile-medals"><span class="medal gold-medal" title="Gold medals"><b>G</b><strong>'+safe(m.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b>S</b><strong>'+safe(m.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b>B</b><strong>'+safe(m.bronze||0)+'</strong></span></div>';
-        const gameRows=(result.rankings||[]).map(s=>{const m=s.medals||{};return '<article class="profile-game-row"><div class="profile-game-name">'+safe(s.game_name||'Game')+'</div><div class="profile-game-metrics"><span><b>'+safe(s.points||0)+'</b> pts</span><span><b>'+safe(s.wins||0)+'</b> W</span><span><b>'+safe(s.draws||0)+'</b> D</span><span><b>'+safe(s.losses||0)+'</b> L</span><span><b>'+safe(s.elo_rating||1200)+'</b> rating</span></div>'+medalStrip(m)+'</article>';}).join('');
+        const gameRows=(result.rankings||[]).map(s=>{const m=s.medals||{};const w=Number(s.wins)||0,d=Number(s.draws)||0,l=Number(s.losses)||0,t=Math.max(1,w+d+l);return '<article class="profile-game-row"><div class="profile-game-name">'+safe(s.game_name||'Game')+'</div><div class="profile-game-metrics"><span><b>'+safe(s.points||0)+'</b> pts</span><span><b>'+w+'</b> W</span><span><b>'+d+'</b> D</span><span><b>'+l+'</b> L</span><span><b>'+safe(s.elo_rating||1200)+'</b> rating</span></div><div class="profile-game-bar" role="img" aria-label="'+w+' wins, '+d+' draws, '+l+' losses"><span class="wins" style="width:'+(w/t*100)+'%"></span><span class="draws" style="width:'+(d/t*100)+'%"></span><span class="losses" style="width:'+(l/t*100)+'%"></span></div>'+medalStrip(m)+'</article>';}).join('');
         document.getElementById('publicProfileResults').innerHTML =
           '<div class="profile-hero"><img src="'+safe(p.avatar_url||'/default-avatar.svg')+'" alt="Profile image" width="72" height="72"><div class="profile-identity"><strong>'+safe(p.display_name)+'</strong><span>@'+safe(p.username)+'</span><small>ZELOS competitor</small></div></div>'+
           '<div class="profile-overall-card"><div class="profile-overall-heading"><span>Overall leaderboard</span><strong>'+safe(overall.points||0)+' <small>points</small></strong></div><div class="profile-overall-stats"><span><b>'+safe(overall.wins||0)+'</b> Wins</span><span><b>'+safe(overall.draws||0)+'</b> Draws</span><span><b>'+safe(overall.losses||0)+'</b> Losses</span><span><b>'+safe(overall.elo_rating||1200)+'</b> Rating</span></div>'+medalStrip(medals)+'</div>'+
           '<div class="profile-leaderboard-tabs"><button type="button" class="profile-tab active" id="profileOverallTab">Overall leaderboard</button><button type="button" class="profile-tab" id="profileGamesTab">Games leaderboard</button></div>'+
-          '<section id="profileOverallContent" class="profile-tab-content"><div class="profile-overall-note">Your combined competitive record across ZELOS.</div></section>'+
+          '<section id="profileOverallContent" class="profile-tab-content"><div class="profile-overall-note">Your combined competitive record across ZELOS.</div><div class="profile-chart"><div class="profile-chart-title"><span>Match performance</span><small>Wins · Draws · Losses</small></div><div class="profile-bars">'+(()=>{const values=[Number(overall.wins)||0,Number(overall.draws)||0,Number(overall.losses)||0],max=Math.max(1,...values);return values.map((v,i)=>'<div class="profile-bar-column"><strong class="profile-bar-value">'+v+'</strong><div class="profile-bar '+(i===1?'draw':i===2?'loss':'')+'" style="height:'+Math.max(v?4:2,v/max*100)+'%"></div><span class="profile-bar-label">'+['Wins','Draws','Losses'][i]+'</span></div>').join('');})()+'</div></div></section>'+
           '<section id="profileGamesContent" class="profile-tab-content" hidden>'+(gameRows||'<p>No game leaderboard records yet.</p>')+'</section>'+
           '<div class="profile-actions"><button type="button" class="btn-gold" id="messageProfileUser">Message @'+safe(p.username)+'</button>'+(state.user&&state.user.id!==p.id?'<button type="button" class="btn-gold" id="challengeProfileUser">Challenge</button>':'')+'<button type="button" class="quiet-button" id="shareViewedProfile">Share profile</button><button type="button" class="quiet-button" id="shareViewedProfileChat">Share in chat</button></div>';
         const overallTab=document.getElementById('profileOverallTab'),gamesTab=document.getElementById('profileGamesTab');
