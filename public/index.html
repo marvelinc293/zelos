@@ -461,6 +461,27 @@
     .participant-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin-top:12px}
     .participant-row{display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg-card);border:1px solid var(--border);border-radius:10px}
     .participant-row img{width:38px;height:38px;border-radius:9px;object-fit:cover}.participant-row span{display:grid;gap:3px}.participant-row small{color:var(--text-secondary)}
+    .event-standings,.event-fixtures{margin:22px 0;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
+    .table-scroll{width:100%;overflow-x:auto}
+    .standings-table{width:100%;border-collapse:collapse;min-width:620px;font-size:12px}
+    .standings-table th,.standings-table td{padding:10px 9px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap}
+    .standings-table th:nth-child(2),.standings-table td:nth-child(2){text-align:left}
+    .standings-table th{color:var(--text-secondary);font-weight:800}
+    .fixture-round{margin:15px 0}
+    .fixture-round h4{margin:8px 0;color:var(--gold-bright)}
+    .fixture-card{padding:13px;margin:9px 0;border:1px solid var(--border);border-radius:12px;background:var(--bg-base)}
+    .fixture-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}
+    .fixture-teams strong:last-child{text-align:right}
+    .fixture-teams b{font-size:18px;white-space:nowrap}
+    .fixture-meta{display:flex;justify-content:space-between;gap:10px;margin:8px 0;color:var(--text-secondary);font-size:11px}
+    .fixture-status{font-weight:800;color:var(--gold-bright);text-transform:capitalize}
+    .inline-match-submit{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+    .match-score-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .match-score-fields label,.match-evidence-label{display:grid;gap:6px;font-size:12px;color:var(--text-secondary)}
+    .match-score-fields input,.match-evidence-label input{width:100%;min-width:0;padding:9px;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text-primary)}
+    .inline-match-submit small,.event-standings>small{color:var(--text-secondary);line-height:1.5}
+    @media(max-width:600px){.event-standings,.event-fixtures{padding:11px}.fixture-teams{gap:6px}.fixture-teams b{font-size:15px}.match-score-fields{grid-template-columns:1fr}}
+
     /* Responsive layout guardrails: keep every view inside the device viewport. */
     html, body { width: 100%; max-width: 100%; }
     body { overflow-x: clip; }
