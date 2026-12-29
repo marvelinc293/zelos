@@ -404,6 +404,12 @@
     .game-logo-row img{width:34px;height:34px;object-fit:contain;padding:3px;background:#101522;border:1px solid #ffffff44;border-radius:8px}
     .game-showcase-info small{font-size:10px;color:#cbd5e1}
     .game-host-button{width:100%;padding:9px 10px;border:0;border-radius:8px;background:var(--zelos-accent-gradient,linear-gradient(120deg,#a78bfa,#22c55e));color:#10131b;font-weight:850;font-size:11px;cursor:pointer}
+    .profile-menu{position:absolute;right:16px;top:58px;z-index:80;min-width:190px;padding:8px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px #0006;display:grid;gap:4px}
+    .profile-menu button{padding:10px 12px;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+    .profile-menu button:hover{background:var(--bg-soft)}
+    .username-link{border:0;background:transparent;color:inherit;font:inherit;font-weight:750;text-decoration:underline;text-decoration-color:#a78bfa;cursor:pointer;padding:0}
+    .message-receipt{font-size:11px;margin-left:6px;color:#aab6c2}.message-receipt.read{color:#53bdeb}
+    .peer-status{font-size:11px;color:#aab6c2;margin-left:8px}
     .chat-shell{height:620px;min-height:620px;grid-template-columns:310px minmax(0,1fr);background:#0b141b;border-color:#25333d}
     .chat-sidebar{display:flex;flex-direction:column;min-height:0;background:#101b24}
     .chat-search{padding:14px;background:#101b24}.chat-search .field-input{border-radius:20px;background:#1d2a34}
@@ -567,7 +573,7 @@
           <img src="/coin.webp" alt="ZP" width="16" height="16" style="border-radius:50%;object-fit:cover;" />
           <span id="zpText">0 ZP</span>
         </button>
-        <button type="button" class="profile-chip" id="authBtn">Sign In</button>
+        <button type="button" class="profile-chip" id="authBtn">Sign In</button><div class="profile-menu" id="profileMenu" hidden><button type="button" id="openMyProfile">My profile</button><button type="button" id="editMyProfile">Edit profile</button><button type="button" id="deleteMyAccount">Delete account</button><button type="button" id="logoutButton">Log out</button></div>
       </div>
     </div>
   </header>
@@ -745,6 +751,18 @@
     </section>
 
 
+    <section class="panel menu-section requires-auth" id="myProfilePanel" hidden>
+      <div class="chat-heading"><div><h2>My ZELOS profile</h2><p class="auth-note">Your private performance, game income and competitive record.</p></div><button type="button" class="quiet-button" id="shareMyProfile">Share profile</button></div>
+      <div id="myProfileSummary" class="card-meta">Loading profile…</div>
+      <form id="editMyProfileForm" class="form-grid" hidden>
+        <h3>Edit profile</h3>
+        <label class="auth-field"><span>Display name</span><input class="field-input" name="display_name" maxlength="64" required></label>
+        <label class="auth-field"><span>Profile image URL</span><input class="field-input" name="avatar_url" type="url" placeholder="https://…"></label>
+        <label class="auth-field"><span>Current password (only to change password)</span><input class="field-input" name="current_password" type="password"></label>
+        <label class="auth-field"><span>New password</span><input class="field-input" name="new_password" type="password" minlength="8"></label>
+        <button type="submit" class="btn-gold">Save changes</button>
+      </form>
+    </section>
     <section class="panel menu-section" id="publicProfilePanel">
       <h3>Player Profile and Game Statistics</h3>
       <form id="viewProfileForm" class="toolbar">
