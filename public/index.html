@@ -279,7 +279,7 @@
 
       <nav class="nav-links" aria-label="Primary Navigation">
         <button type="button" class="nav-link active" data-target="eventsGrid">Events</button>
-        <button type="button" class="nav-link" data-target="createEventPanel">Host Event</button>
+        <button type="button" class="nav-link" data-target="createEventPanel">Create Tournament</button>
         <button type="button" class="nav-link" data-target="matchSubmitPanel">Submit Result</button>
       </nav>
 
@@ -300,7 +300,11 @@
       <div>
         <div style="font-size:11px;font-weight:700;letter-spacing:1.6px;color:var(--gold);text-transform:uppercase;margin-bottom:8px;">Tournament Discovery</div>
         <h1>Find Your Arena. Win More.</h1>
-        <p>Browse competitive brackets across 40 titles with automatic standings, AI-assisted match verification, and ZELOS Points rewards.</p>
+        <p>Discover tournaments, compete with players, and build your standing across your favourite games.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
+          <button type="button" class="btn-gold" id="createTournamentHeroBtn">Create Tournament</button>
+          <button type="button" class="nav-link" id="browseTournamentsBtn">Browse Tournaments</button>
+        </div>
       </div>
     </section>
 
@@ -382,7 +386,7 @@
           </form>
           <button type="button" class="auth-text-button" id="showForgotForm" hidden>Forgot your password?</button>
           <button type="button" class="auth-text-button" id="showResendForm">Resend verification email</button>
-          <p class="auth-switch">Don't have an account? <button type="button" id="inlineRegisterLink">Sign Up</button></p>
+          <p class="auth-switch">Don't have an account yet? <button type="button" id="inlineRegisterLink">Register</button></p>
         </div>
         <div id="registerView" hidden>
           <h2>Create Your ZELOS Account</h2>
@@ -833,6 +837,13 @@
         if (el) el.scrollIntoView({ behavior: 'smooth' });
       });
     });
+    document.getElementById('createTournamentHeroBtn').addEventListener('click', () => {
+      if (!state.user) { openAuth('login'); notify('Sign in to create a tournament.'); return; }
+      document.getElementById('createEventPanel').scrollIntoView({ behavior: 'smooth' });
+    });
+    document.getElementById('browseTournamentsBtn').addEventListener('click', () => {
+      document.getElementById('eventsGrid').scrollIntoView({ behavior: 'smooth' });
+    });
     document.getElementById('addRoundDeadline').addEventListener('click', () => {
       const list = document.getElementById('roundDeadlineList');
       const round = list.querySelectorAll('[data-round-deadline]').length + 1;
@@ -861,7 +872,7 @@
         const safe = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
         document.getElementById('publicProfileResults').innerHTML =
           '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;">' +
-          (p.avatar_url ? '<img src="' + safe(p.avatar_url) + '" alt="Profile image" width="64" height="64" style="border-radius:50%;object-fit:cover;">' : '') +
+          '<img src="' + safe(p.avatar_url || '/default-avatar.svg') + '" alt="Profile image" width="64" height="64" style="border-radius:50%;object-fit:cover;">' +
           '<div><strong>' + safe(p.display_name) + '</strong><div>@' + safe(p.username) + '</div></div></div>' +
           '<h4>Favourite games</h4><p>' + (result.favorite_games || []).map(g => safe(g.name)).join(' · ') + '</p>' +
           '<h4>Game statistics</h4><ul>' + (result.rankings || []).map(s => '<li>' + safe(s.game_name || 'Overall') + ': ' + safe(s.points) + ' points, ' + safe(s.wins) + ' wins, ' + safe(s.losses) + ' losses, ' + safe(s.elo_rating) + ' rating</li>').join('') + '</ul>' +
