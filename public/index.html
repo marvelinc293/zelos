@@ -1084,11 +1084,11 @@
           const authButton=document.getElementById('authBtn');
           authButton.innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username||'My profile');
           document.getElementById('profileMenu').hidden=true;
-          if(!window.zelosPresenceHeartbeat){const beat=()=>api('/api/social/presence',{method:'POST'}).catch(()=>{});beat();window.zelosPresenceHeartbeat=setInterval(beat,15000);}
+          if(!window.zelosPresenceHeartbeat){const beat=()=>api('/api/social/presence',{method:'POST'}).catch(()=>{});beat();window.zelosPresenceHeartbeat=setInterval(beat,30000);}
           try{const pts=await api('/api/points/history');document.getElementById('zpText').textContent=(pts.balance||0)+' ZP';}catch(err){console.warn('Points balance unavailable:',err.message);}
           await refreshNotifications();
           if(window.zelosNotificationRefresh)clearInterval(window.zelosNotificationRefresh);
-          window.zelosNotificationRefresh=setInterval(refreshNotifications,15000);
+          window.zelosNotificationRefresh=setInterval(refreshNotifications,30000);
         }catch(err){
           console.error('Session initialization failed:',err);
           state.user=null;state.token='';localStorage.removeItem('zelos_token');
@@ -1463,7 +1463,7 @@
       document.getElementById('sendMessageForm').style.display='flex';
       refreshMessages();loadConversationList();
       if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
-      window.zelosChatRefresh=setInterval(refreshMessages,3500);
+      window.zelosChatRefresh=setInterval(refreshMessages,8000);
     }
     async function shareProfile(username){
       const url=location.origin+'/profile/'+encodeURIComponent(username);
@@ -1565,8 +1565,10 @@
     async function refreshMessages() {
       if (!activeMessageUsername) return;
       try {
-        const result = await api('/api/social/messages/' + encodeURIComponent(activeMessageUsername));
-        const presence=await api('/api/social/presence/'+encodeURIComponent(activeMessageUsername)).catch(()=>({online:false,typing:false}));
+        const [result,presence]=await Promise.all([
+          api('/api/social/messages/'+encodeURIComponent(activeMessageUsername)),
+          api('/api/social/presence/'+encodeURIComponent(activeMessageUsername)).catch(()=>({online:false,typing:false}))
+        ]);
         document.querySelector('#chatPeer .peer-name').innerHTML='<button type="button" class="username-link" data-profile-username="'+safeText(result.peer.username)+'">'+safeText(result.peer.display_name)+' · @'+safeText(result.peer.username)+'</button><span class="peer-status">'+(presence.typing?'typing…':presence.online?'online':'offline')+'</span>';
         document.querySelector('.chat-shell').classList.add('chat-active');
         document.getElementById('messageThread').innerHTML = result.messages.map(m=>{
@@ -1584,12 +1586,12 @@
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
     document.getElementById('chatBackButton').addEventListener('click',()=>document.querySelector('.chat-shell').classList.remove('chat-active'));
-    let typingStopTimer=null;
+    let typingStopTimer=null,typingStartTimer=null;
     document.getElementById('messageBody').addEventListener('input',()=>{
       if(!activeMessageUsername)return;
-      api('/api/social/typing/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({typing:true})}).catch(()=>{});
-      clearTimeout(typingStopTimer);
-      typingStopTimer=setTimeout(()=>api('/api/social/typing/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({typing:false})}).catch(()=>{}),1800);
+      clearTimeout(typingStartTimer);clearTimeout(typingStopTimer);
+      typingStartTimer=setTimeout(()=>api('/api/social/typing/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({typing:true})}).catch(()=>{}),450);
+      typingStopTimer=setTimeout(()=>api('/api/social/typing/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({typing:false})}).catch(()=>{}),2200);
     });
     document.getElementById('sendMessageForm').addEventListener('submit', async (e) => {
       e.preventDefault();
