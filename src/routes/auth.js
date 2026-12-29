@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth, signAuthToken } from '../middleware/auth.js';
-import { sendVerificationEmail } from '../lib/mailer.js';
+import { sendVerificationEmail, sendPasswordResetEmail } from '../lib/mailer.js';
 
 const router = express.Router();
 const hashToken = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
@@ -180,20 +180,27 @@ router.post('/forgot-password', async (req, res) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email) return res.status(400).json({ error: 'Email is required.' });
-    const found = await query('SELECT id FROM users WHERE email = $1', [email]);
-    let rawResetToken = null;
+    const found = await query('SELECT id, email FROM users WHERE email = $1', [email]);
     if (found.rows[0]) {
-      rawResetToken = crypto.randomBytes(32).toString('hex');
-      await query(
-        `INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at)
-         VALUES ($1, $2, 'reset_password', NOW() + INTERVAL '1 hour')`,
-        [found.rows[0].id, hashToken(rawResetToken)]
-      );
+      const rawResetToken = crypto.randomBytes(32).toString('hex');
+      await withTransaction(async (client) => {
+        await client.query(
+          `UPDATE auth_tokens SET used_at = NOW()
+           WHERE user_id = $1 AND purpose = 'reset_password' AND used_at IS NULL`,
+          [found.rows[0].id]
+        );
+        await client.query(
+          `INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at)
+           VALUES ($1, $2, 'reset_password', NOW() + INTERVAL '1 hour')`,
+          [found.rows[0].id, hashToken(rawResetToken)]
+        );
+      });
+      const resetUrl = `${env.appUrl.replace(/\\/+$/, '')}/?reset_password=${encodeURIComponent(rawResetToken)}`;
+      await sendPasswordResetEmail(found.rows[0].email, resetUrl);
     }
     return res.json({
       ok: true,
-      message: 'If an account exists for that email, reset instructions have been issued.',
-      reset_token: env.nodeEnv === 'development' ? rawResetToken : undefined
+      message: 'If an account exists for that email, password reset instructions have been sent.'
     });
   } catch {
     return res.status(500).json({ error: 'Password reset request failed.' });
