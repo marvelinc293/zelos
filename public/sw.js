@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zelos-pwa-v2';
+const CACHE_NAME = 'zelos-pwa-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
