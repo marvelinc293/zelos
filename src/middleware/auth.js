@@ -37,7 +37,11 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: 'Account not found.' });
     }
 
-    if (!user.email_verified) {\n      return res.status(403).json({ error: 'Email verification is required.', code: 'EMAIL_NOT_VERIFIED' });\n    }\n\n    if (user.suspended_until && new Date(user.suspended_until).getTime() > Date.now()) {
+    if (!user.email_verified) {
+      return res.status(403).json({ error: 'Email verification is required.', code: 'EMAIL_NOT_VERIFIED' });
+    }
+
+    if (user.suspended_until && new Date(user.suspended_until).getTime() > Date.now()) {
       return res.status(403).json({
         error: 'Account is temporarily suspended.',
         suspended_until: user.suspended_until,
