@@ -753,7 +753,7 @@
 
 
     <section class="panel menu-section requires-auth" id="myProfilePanel" hidden>
-      <div class="chat-heading"><div><h2>My ZELOS profile</h2><p class="auth-note">Your private performance, game income and competitive record.</p></div><button type="button" class="quiet-button" id="shareMyProfile">Share profile</button><button type="button" class="quiet-button" id="shareMyProfileChat">Share in chat</button></div>
+      <div class="chat-heading"><div><h2>My ZELOS profile</h2><p class="auth-note">Your private performance, game income and competitive record.</p></div><button type="button" class="quiet-button" id="shareMyProfile">Share profile</button><button type="button" class="quiet-button" id="shareMyProfileChat">Share in chat</button><button type="button" class="quiet-button" id="profilePageEdit">Edit profile</button><button type="button" class="quiet-button" id="profilePageDelete">Delete account</button><button type="button" class="quiet-button" id="profilePageLogout">Log out</button></div>
       <div id="myProfileSummary" class="card-meta">Loading profile…</div>
       <form id="editMyProfileForm" class="form-grid" hidden>
         <h3>Edit profile</h3>
@@ -1305,10 +1305,17 @@
 
 
     function openAuth(view = 'login') { setAuthPage(view); }
-    document.getElementById('authBtn').addEventListener('click',()=>{
+    document.getElementById('authBtn').addEventListener('click',async()=>{
       if(!state.user){openAuth('login');return;}
-      const menu=document.getElementById('profileMenu');menu.hidden=!menu.hidden;
+      document.getElementById('profileMenu').hidden=true;
+      await openMyProfile();navigateMenuPage('myProfilePanel');
     });
+    document.getElementById('profilePageEdit').addEventListener('click',()=>{
+      const form=document.getElementById('editMyProfileForm');form.hidden=!form.hidden;
+      if(!form.hidden){form.elements.display_name.value=state.user?.display_name||'';form.elements.avatar_url.value=state.user?.avatar_url||'';}
+    });
+    document.getElementById('profilePageDelete').addEventListener('click',()=>document.getElementById('deleteMyAccount').click());
+    document.getElementById('profilePageLogout').addEventListener('click',()=>document.getElementById('logoutButton').click());
     document.getElementById('logoutButton').addEventListener('click',()=>{
       state.token='';state.user=null;localStorage.removeItem('zelos_token');
       document.getElementById('profileMenu').hidden=true;
