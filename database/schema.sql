@@ -89,6 +89,7 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
   purpose token_purpose NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   used_at TIMESTAMPTZ,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0 AND attempts <= 5),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
