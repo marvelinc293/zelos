@@ -350,6 +350,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
         [event.id]
       );
       if (already.rows.length) throw new Error('ALREADY_AWARDED');
+      const pushJobs = [];
       for (const item of normalized) {
         const reg = await client.query(
           `UPDATE event_registrations SET final_position = $1
@@ -384,11 +385,19 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
             [item.user_id, event.id, award, `Tournament placement reward: position ${item.position}`]
           );
         }
+        const notice = await createNotification(client,item.user_id,{
+          type:'tournament_results',title:'Tournament results finalized',
+          body:`You finished in position ${item.position} in this tournament${award>0?` and received ${award} ZELOS Points.`:'.'}`,
+          data:{event_id:event.id,position:item.position,points_awarded:award},
+          dedupeKey:'tournament-results:'+event.id
+        });
+        pushJobs.push({userId:item.user_id,payload:{title:notice.title,body:notice.body,url:'/?event='+event.id,tag:'results-'+event.id}});
       }
       await client.query("UPDATE events SET status = 'completed', completed_at = NOW(), updated_at = NOW() WHERE id = $1", [event.id]);
-      return normalized.length;
+      return { participants_awarded:normalized.length, push_jobs:pushJobs };
     });
-    return res.json({ ok: true, participants_awarded: result, scoring: { first: 3, second: 2, third: 1, fourth_and_below: 1 } });
+    await Promise.all((result.push_jobs||[]).map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
+    return res.json({ ok: true, participants_awarded: result.participants_awarded, scoring: { first: 3, second: 2, third: 1, fourth_and_below: 1 } });
   } catch (err) {
     const map = {
       NOT_FOUND: [404, 'Event not found.'],
