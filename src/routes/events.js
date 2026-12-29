@@ -398,7 +398,9 @@ router.get('/:id', async (req, res) => {
               e.status, e.replay_saving_enabled, e.replay_price, e.is_featured, e.tier_rank,
               e.rules_text, e.round_submission_deadlines, e.prize_mode, e.prize_details, e.prize_total,
               g.name AS game_name, g.default_match_format, g.required_player_id_label,
-              u.username AS host_username
+              u.username AS host_username,
+              (SELECT es.stream_url FROM event_streams es WHERE es.event_id=e.id AND es.is_live=TRUE ORDER BY es.updated_at DESC LIMIT 1) AS live_stream_url,
+              (SELECT es.title FROM event_streams es WHERE es.event_id=e.id AND es.is_live=TRUE ORDER BY es.updated_at DESC LIMIT 1) AS live_stream_title
        FROM events e
        JOIN games g ON g.id = e.game_id
        JOIN users u ON u.id = e.host_id
