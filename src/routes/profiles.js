@@ -11,7 +11,7 @@ router.get('/:username', async (req, res) => {
   try {
     const cleanUsername = String(req.params.username || '').trim().toLowerCase();
     const userRes = await query(
-      `SELECT id, username, display_name, role, avatar_url, unique_player_id, created_at
+      `SELECT id, username, display_name, role, avatar_url, gender, onboarding_completed, unique_player_id, created_at
        FROM users WHERE username = $1`,
       [cleanUsername]
     );
@@ -28,7 +28,7 @@ router.get('/:username', async (req, res) => {
       [user.id]
     );
 
-    const historyRes = await query(
+    const favoritesRes = await query(\n      `SELECT g.id, g.name, g.category, g.icon_asset FROM user_favorite_games ufg\n       JOIN games g ON g.id = ufg.game_id WHERE ufg.user_id = $1 ORDER BY g.name`,\n      [user.id]\n    );\n\n    const historyRes = await query(
       `SELECT e.id AS event_id, e.title, e.event_type, e.status, er.final_position, er.registered_at
        FROM event_registrations er
        JOIN events e ON e.id = er.event_id
