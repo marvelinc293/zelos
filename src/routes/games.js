@@ -5,6 +5,8 @@ import { requireAuth } from '../middleware/auth.js';
 const router = express.Router();
 
 const onlineArtworkCache = new Map();
+const googlePlaySearchCache = new Map();
+import gplay from 'google-play-scraper';
 
 function normalizeGameTitle(value) {
   return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -14,50 +16,36 @@ async function getOnlineGameArtwork(name) {
   const key = normalizeGameTitle(name);
   if (onlineArtworkCache.has(key)) return onlineArtworkCache.get(key);
   const promise = (async () => {
-    const headers = { 'User-Agent': 'ZELOS/1.0 (game artwork lookup; contact: support@zelos.name.ng)' };
-    const commonsUrl = 'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='
-      + encodeURIComponent(String(name) + ' video game cover art')
-      + '&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json&origin=*';
     try {
-      const response = await fetch(commonsUrl, { headers, signal: AbortSignal.timeout(9000) });
-      if (response.ok) {
-        const data = await response.json();
-        const pages = Object.values(data?.query?.pages || {}).filter(page =>
-          page.imageinfo?.[0]?.thumburl || page.imageinfo?.[0]?.url
-        );
-        pages.sort((a,b) => {
-          const score = page => {
-            const title = normalizeGameTitle(page.title);
-            return (title.includes(key) ? 0 : 2) +
-              (/cover|boxart|boxart|poster/i.test(page.title) ? 0 : 1);
-          };
-          return score(a)-score(b);
-        });
-        const imageUrl = pages[0]?.imageinfo?.[0]?.thumburl || pages[0]?.imageinfo?.[0]?.url;
-        if (imageUrl && /^https:\/\/upload\.wikimedia\.org\//i.test(imageUrl)) {
-          return { cover:imageUrl, icon:imageUrl, source:pages[0].title };
+      const search = await gplay.search({ term: String(name), num: 8, country: 'ng', lang: 'en' });
+      const candidates = (search || []).filter(item => item.appId && item.title);
+      candidates.sort((a,b) => {
+        const score = item => {
+          const title = normalizeGameTitle(item.title);
+          return title === key ? 0 : title.startsWith(key) || key.startsWith(title) ? 1 : 4;
+        };
+        return score(a)-score(b);
+      });
+      const best = candidates[0];
+      if (best && (normalizeGameTitle(best.title) === key ||
+          normalizeGameTitle(best.title).startsWith(key) ||
+          key.startsWith(normalizeGameTitle(best.title)))) {
+        const details = await gplay.app({ appId: best.appId, country: 'ng', lang: 'en' });
+        const cover = details.headerImage || details.screenshots?.[0] || details.icon;
+        if (cover && /^https:\/\//i.test(cover)) {
+          return { cover, icon: details.icon || cover, screenshots: details.screenshots || [], source: details.url || best.appId };
         }
       }
-    } catch {}
-    const searchUrl = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
-      + encodeURIComponent(String(name) + ' video game')
-      + '&gsrnamespace=0&gsrlimit=8&prop=pageimages&piprop=thumbnail%7Coriginal&pithumbsize=1200&format=json&origin=*';
-    const response = await fetch(searchUrl, { headers, signal: AbortSignal.timeout(9000) });
-    if (!response.ok) return null;
-    const data = await response.json();
-    const pages = Object.values(data?.query?.pages || {}).filter(page => page.thumbnail?.source || page.original?.source);
-    if (!pages.length) return null;
-    pages.sort((a,b) => (normalizeGameTitle(a.title)===key?0:1)-(normalizeGameTitle(b.title)===key?0:1));
-    const imageUrl = pages[0].original?.source || pages[0].thumbnail?.source;
-    if (!imageUrl || !/^https:\/\/upload\.wikimedia\.org\//i.test(imageUrl)) return null;
-    return { cover:imageUrl, icon:imageUrl, source:pages[0].title };
+    } catch (error) {
+      console.warn('Google Play artwork lookup failed for', name, error?.message || error);
+    }
+    return null;
   })().catch(() => null);
-  onlineArtworkCache.set(key,promise);
-  const result=await promise;
-  if(!result)onlineArtworkCache.delete(key);
+  onlineArtworkCache.set(key, promise);
+  const result = await promise;
+  if (!result) onlineArtworkCache.delete(key);
   return result;
 }
-
 router.get('/art/:slug', async (req, res) => {
   const esc = value => String(value || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
   const sendFallback = async () => {
