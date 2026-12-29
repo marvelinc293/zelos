@@ -7,6 +7,9 @@ export async function sendVerificationEmail(recipient, verificationUrl) {
     host: env.smtpHost,
     port: env.smtpPort,
     secure: env.smtpSecure,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000,
     ...(env.smtpUser ? { auth: { user: env.smtpUser, pass: env.smtpPass } } : {})
   });
   await transport.sendMail({
