@@ -6,7 +6,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- Enums
 DO $$ BEGIN
-  CREATE TYPE user_role AS ENUM ('player', 'host', 'admin');
+  CREATE TYPE user_role AS ENUM ('user', 'admin');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS users (
   display_name VARCHAR(64) NOT NULL,
   email VARCHAR(255) NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  role user_role NOT NULL DEFAULT 'player',
+  role user_role NOT NULL DEFAULT 'user',
   avatar_url TEXT,
   unique_player_id VARCHAR(24) NOT NULL UNIQUE,
   email_verified BOOLEAN NOT NULL DEFAULT FALSE,
