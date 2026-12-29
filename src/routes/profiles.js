@@ -48,8 +48,9 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
              ORDER BY ps.points DESC,ps.elo_rating DESC`,[req.user.id]),
       query('SELECT COALESCE(SUM(delta),0)::int AS zelos_points FROM points_transactions WHERE user_id=$1',[req.user.id]),
       query("SELECT COALESCE(SUM(balance),0)::numeric(18,2) AS balance FROM ledger_accounts WHERE owner_id=$1 AND account_type='user_wallet'",[req.user.id]),
-      query(`SELECT COALESCE(SUM(delta),0)::numeric(18,2) AS game_income
-             FROM wallet_transactions WHERE user_id=$1 AND delta>0`,[req.user.id])
+      query(`SELECT COALESCE(SUM(lt.amount),0)::numeric(18,2) AS game_income
+             FROM ledger_transactions lt JOIN ledger_accounts la ON la.id=lt.credit_account_id
+             WHERE la.owner_id=$1 AND la.account_type='user_wallet' AND lt.status='posted'`,[req.user.id])
     ]);
     return res.json({profile:user.rows[0],rankings:stats.rows,zelos_points:points.rows[0]?.zelos_points||0,
       wallet_balance:wallet.rows[0]?.balance||'0.00',game_income:income.rows[0]?.game_income||'0.00'});
