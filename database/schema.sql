@@ -185,6 +185,8 @@ CREATE TABLE IF NOT EXISTS events (
   replay_price NUMERIC(12, 2) NOT NULL DEFAULT 1000 CHECK (replay_price >= 0),
   is_featured BOOLEAN NOT NULL DEFAULT FALSE,
   tier_rank INTEGER NOT NULL DEFAULT 1 CHECK (tier_rank >= 1),
+  rules_text TEXT NOT NULL DEFAULT '',
+  round_submission_deadlines JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_tournament_bracket_size CHECK (
