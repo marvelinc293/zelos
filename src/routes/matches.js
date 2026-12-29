@@ -90,15 +90,32 @@ router.post(
       );
       const otherSub = existingSubsRes.rows.find((s) => s.submitted_by !== req.user.id);
 
-      const aiVerdict = await verifyMatchScreenshotWithHelium({
-        gameName: match.game_name,
-        matchFormat: match.default_match_format,
-        verificationInstructions: match.verification_instructions,
-        playerAClaim: match.player_a_id === req.user.id ? scoreA : otherSub?.claimed_score_a ?? null,
-        playerBClaim: match.player_b_id === req.user.id ? scoreB : otherSub?.claimed_score_b ?? null,
-        imageBuffer: req.file.buffer,
-        mimeType: req.file.mimetype,
-      });
+      let aiVerdict;
+      try {
+        aiVerdict = await verifyMatchScreenshotWithHelium({
+          gameName: match.game_name,
+          matchFormat: match.default_match_format,
+          verificationInstructions: match.verification_instructions,
+          playerAClaim: match.player_a_id === req.user.id ? scoreA : otherSub?.claimed_score_a ?? null,
+          playerBClaim: match.player_b_id === req.user.id ? scoreB : otherSub?.claimed_score_b ?? null,
+          imageBuffer: req.file.buffer,
+          mimeType: req.file.mimetype,
+        });
+      } catch (aiError) {
+        // A temporary Gemini outage or model/API rejection must not discard a valid player submission.
+        console.error('ZELOS AI referee unavailable; submission queued for human review:', aiError.message);
+        aiVerdict = {
+          status: 'needs_review',
+          confidence: 0,
+          extracted_score: { player_a: null, player_b: null },
+          checks: {
+            game_ui_consistent: false,
+            score_matches: false,
+            possible_manipulation: false,
+          },
+          reason: 'AI referee could not complete this check. The screenshot and claimed score were submitted for human review.',
+        };
+      }
 
       const screenshotDataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
 
@@ -198,7 +215,13 @@ router.post(
       }
       return res.status(201).json({ submission: saved.submission, match:saved.match, ai_verdict: aiVerdict });
     } catch (err) {
-      return res.status(500).json({ error: 'Match result submission failed.', detail: err.message });
+      console.error('ZELOS match result submission failed:', {
+        matchId: req.params.id,
+        userId: req.user?.id,
+        code: err.code || null,
+        message: err.message,
+      });
+      return res.status(500).json({ error: 'Match result submission failed. Please try again or contact support if it continues.' });
     }
   }
 );
