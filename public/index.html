@@ -371,7 +371,8 @@
       busyButtons.forEach((button) => setButtonLoading(button, false));
     }
     document.addEventListener('submit', (event) => {
-      if (event.submitter) setButtonLoading(event.submitter, true);
+      const submitButton = event.submitter || event.target.querySelector('button[type="submit"]');
+      if (submitButton) setButtonLoading(submitButton, true);
     }, true);
     document.addEventListener('click', (event) => {
       const button = event.target.closest('button');
