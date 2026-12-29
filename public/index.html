@@ -293,6 +293,14 @@
     .menu-panel[hidden]{display:none}
     .menu-panel button{display:block;width:100%;text-align:left;padding:13px 14px;border:0;border-radius:8px;background:transparent;color:#e9e5f5;font-weight:650;cursor:pointer}
     .menu-panel button:hover{background:rgba(167,139,250,.13);color:#c4b5fd}
+    .menu-panel button{display:flex;align-items:center;gap:12px}
+    .menu-panel button::before{content:attr(data-icon);display:inline-grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:7px;background:rgba(167,139,250,.13);color:#c4b5fd;font-size:17px;font-weight:800}
+    .home-page-part.page-hidden,.menu-section.page-hidden{display:none!important}
+    .delete-event-button{margin:14px 0 0;border:1px solid #ef4444;background:rgba(127,29,29,.15);color:#fca5a5;padding:10px 14px;border-radius:9px;font-weight:750;cursor:pointer}
+    .theme-colours{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+    .theme-colour{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--bg-card);font-size:12px}
+    .theme-swatch{width:13px;height:13px;border-radius:50%;display:inline-block}
+    .theme-colour[data-colour="green"] .theme-swatch{background:#22c55e}.theme-colour[data-colour="grey"] .theme-swatch{background:#9ca3af}.theme-colour[data-colour="pink"] .theme-swatch{background:#ec4899}.theme-colour[data-colour="purple"] .theme-swatch{background:#a78bfa}.theme-colour[data-colour="blue"] .theme-swatch{background:#3b82f6}.theme-colour[data-colour="yellow"] .theme-swatch{background:#eab308}
     .nav-inner{position:relative}
     .home-hero{min-height:250px;align-items:center;padding:42px 38px;border:1px solid rgba(167,139,250,.16);border-radius:22px;background:radial-gradient(ellipse at 85% 30%,rgba(124,58,237,.24),transparent 36%),linear-gradient(120deg,#111522,#0c1018 70%);margin-bottom:38px}
     .home-hero h1{font-size:clamp(32px,5vw,54px);letter-spacing:-1.8px;margin:8px 0 12px}
@@ -424,14 +432,15 @@
       <div class="nav-actions nav-left">
         <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="menuPanel">☰ <span>Menu</span></button>
         <div class="menu-panel" id="menuPanel" hidden>
-          <button type="button" data-target="eventsGrid">Discover tournaments</button>
-          <button type="button" data-target="createEventPanel">Create tournament</button>
-          <button type="button" data-target="matchSubmitPanel">Submit match result</button>
-          <button type="button" data-target="leaderboardsPanel">Leaderboards</button>
-          <button type="button" data-target="publicProfilePanel">Player profiles</button>
-          <button type="button" data-target="messagesPanel">Messages</button>
-          <button type="button" data-target="streamsPanel">Live streams</button>
-          <button type="button" data-target="settingsPanel">Settings and appearance</button>
+          <button type="button" data-target="home" data-icon="⌂">Home</button>
+          <button type="button" data-target="eventsGrid" data-icon="▦">Discover tournaments</button>
+          <button type="button" data-target="createEventPanel" data-icon="+">Create tournament</button>
+          <button type="button" data-target="matchSubmitPanel" data-icon="▤">Submit match result</button>
+          <button type="button" data-target="leaderboardsPanel" data-icon="▥">Leaderboards</button>
+          <button type="button" data-target="publicProfilePanel" data-icon="◉">Player profiles</button>
+          <button type="button" data-target="messagesPanel" data-icon="▱">Messages</button>
+          <button type="button" data-target="streamsPanel" data-icon="▷">Live streams</button>
+          <button type="button" data-target="settingsPanel" data-icon="⚙">Settings and appearance</button>
         </div>
       </div>
       <div class="brand">
@@ -455,7 +464,7 @@
   <main class="container">
     <div id="toast" class="toast" role="status"></div>
 
-    <section class="hero home-hero">
+    <section class="hero home-hero home-page-part">
       <div>
         <div class="eyebrow">THE COMPETITIVE GAMING NETWORK</div>
         <h1>Play bigger. Compete together.</h1>
@@ -463,7 +472,7 @@
         <div class="home-live-line"><span class="live-dot"></span><span>Community tournaments and live updates</span></div>
       </div>
     </section>
-    <section class="home-feed-heading">
+    <section class="home-feed-heading home-page-part">
       <div><div class="eyebrow">COMMUNITY ARENA</div><h2>Ongoing tournaments</h2><p>Real competitions hosted by ZELOS members.</p></div>
       <button type="button" class="quiet-button" id="browseTournamentsBtn">Explore all tournaments</button>
     </section>
@@ -482,15 +491,15 @@
     </form>
 
     </section>
-    <div class="tournament-categories" id="tournamentCategories">
+    <div class="tournament-categories home-page-part" id="tournamentCategories">
       <button type="button" class="category-tab active" data-category="latest">Latest</button>
       <button type="button" class="category-tab" data-category="searched">Most Searched</button>
       <button type="button" class="category-tab" data-category="income">Income</button>
       <button type="button" class="category-tab" data-category="top">Top</button>
       <button type="button" class="category-tab" data-category="free">Free</button>
     </div>
-    <section class="grid" id="eventsGrid"></section>
-    <section class="panel menu-section" id="eventDetailsPanel">
+    <section class="grid home-page-part" id="eventsGrid"></section>
+    <section class="panel menu-section home-page-part" id="eventDetailsPanel">
       <button type="button" class="quiet-button" id="closeEventDetails">Back to tournaments</button>
       <div id="eventDetailsContent"></div>
       <form id="teamJoinForm" class="form-grid" enctype="multipart/form-data" hidden>
@@ -646,9 +655,16 @@
         <form id="sendMessageForm" class="chat-compose" style="display:none;"><input id="messageBody" class="field-input" maxlength="4000" placeholder="Message" required><button class="btn-gold" type="submit">Send</button></form>
       </section></div>
     </section>
-    <section class="panel menu-section" id="settingsPanel"><h3>Appearance</h3><p class="auth-note">Choose how ZELOS looks on this device.</p>
-      <div class="form-grid"><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label>
-      <label class="auth-field"><span>Accent colour</span><select id="themeAccent" class="field-select"><option value="purple">Purple</option><option value="pink">Pink</option><option value="green">Green</option></select></label></div>
+    <section class="panel menu-section" id="settingsPanel"><h3>Appearance</h3><p class="auth-note">Choose dark or light mode and combine accent colours. Default accents are green, grey, pink and purple.</p>
+      <div class="form-grid"><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label></div>
+      <div class="auth-field"><span>Accent colours — select one or more</span><div class="theme-colours" id="themeColours">
+        <label class="theme-colour" data-colour="green"><input type="checkbox" value="green"><i class="theme-swatch"></i>Green</label>
+        <label class="theme-colour" data-colour="grey"><input type="checkbox" value="grey"><i class="theme-swatch"></i>Grey</label>
+        <label class="theme-colour" data-colour="pink"><input type="checkbox" value="pink"><i class="theme-swatch"></i>Pink</label>
+        <label class="theme-colour" data-colour="purple"><input type="checkbox" value="purple"><i class="theme-swatch"></i>Purple</label>
+        <label class="theme-colour" data-colour="blue"><input type="checkbox" value="blue"><i class="theme-swatch"></i>Blue</label>
+        <label class="theme-colour" data-colour="yellow"><input type="checkbox" value="yellow"><i class="theme-swatch"></i>Yellow</label>
+      </div></div>
     </section>
 
     <section class="panel menu-section requires-auth" id="streamsPanel">
@@ -1071,33 +1087,59 @@
       panel.hidden = !panel.hidden;
       document.getElementById('menuToggle').setAttribute('aria-expanded', String(!panel.hidden));
     });
-    document.querySelectorAll('[data-target]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!state.user && ['createEventPanel','matchSubmitPanel','messagesPanel','streamsPanel'].includes(btn.dataset.target)) {
-          openAuth('login');
-          notify('Sign in to access tournament hosting and match tools.');
-          return;
-        }
-        const el = document.getElementById(btn.dataset.target);
-        document.getElementById('menuPanel').hidden = true;
-        if (btn.dataset.target === 'eventsGrid') {
-          document.getElementById('tournamentTools').classList.add('is-open');
-          el?.scrollIntoView({ behavior: 'smooth' });
-          return;
-        }
-        if (el) { el.classList.add('is-open'); el.scrollIntoView({ behavior: 'smooth' }); }
-      });
-    });
+    function navigateMenuPage(target) {
+      const homeIds=['tournamentCategories','eventsGrid','eventDetailsPanel'];
+      document.querySelectorAll('.menu-section').forEach(section=>section.classList.remove('is-open','page-hidden'));
+      document.querySelectorAll('.home-page-part').forEach(section=>section.classList.remove('page-hidden'));
+      document.getElementById('tournamentTools').classList.remove('is-open','page-hidden');
+      if(target==='home') {
+        document.querySelectorAll('.menu-section').forEach(section=>section.classList.add('page-hidden'));
+        document.getElementById('tournamentTools').classList.add('page-hidden');
+      } else if(target==='eventsGrid') {
+        document.querySelectorAll('.home-page-part').forEach(section=>{if(!homeIds.includes(section.id))section.classList.add('page-hidden');});
+        document.getElementById('tournamentTools').classList.add('is-open');
+      } else {
+        document.querySelectorAll('.home-page-part').forEach(section=>section.classList.add('page-hidden'));
+        document.getElementById('tournamentTools').classList.add('page-hidden');
+        const el=document.getElementById(target);
+        if(el){el.classList.add('is-open');el.classList.remove('page-hidden');}
+      }
+      document.querySelectorAll('[data-target]').forEach(button=>button.classList.toggle('active',button.dataset.target===target));
+      document.getElementById('menuPanel').hidden=true;
+      document.getElementById('menuToggle').setAttribute('aria-expanded','false');
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+    document.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(!state.user && ['createEventPanel','matchSubmitPanel','messagesPanel','streamsPanel'].includes(btn.dataset.target)){
+        openAuth('login');notify('Sign in to access this page.');return;
+      }
+      navigateMenuPage(btn.dataset.target);
+    }));
     document.getElementById('browseTournamentsBtn').addEventListener('click', () => {
-      document.getElementById('tournamentTools').classList.add('is-open');
-      document.getElementById('eventsGrid').scrollIntoView({ behavior: 'smooth' });
+      navigateMenuPage('eventsGrid');
     });
     document.getElementById('prizeMode').addEventListener('change',e=>{const c=e.target.value==='custom';document.getElementById('customPrizeFields').hidden=!c;document.getElementById('defaultPrizeNote').hidden=c;});
     function updatePrizeTotal(){const t=['prizeFirst','prizeSecond','prizeThird'].reduce((s,id)=>s+Math.max(0,Number(document.getElementById(id).value)||0),0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
     ['prizeFirst','prizeSecond','prizeThird'].forEach(id=>document.getElementById(id).addEventListener('input',updatePrizeTotal));
-    function applyTheme(){const m=document.getElementById('themeMode').value,a=document.getElementById('themeAccent').value;document.documentElement.dataset.theme=m;document.documentElement.dataset.accent=a;localStorage.setItem('zelos_theme',m);localStorage.setItem('zelos_accent',a);}
-    document.getElementById('themeMode').value=localStorage.getItem('zelos_theme')||'dark';document.getElementById('themeAccent').value=localStorage.getItem('zelos_accent')||'purple';applyTheme();
-    document.getElementById('themeMode').addEventListener('change',applyTheme);document.getElementById('themeAccent').addEventListener('change',applyTheme);
+    const defaultAccents=['green','grey','pink','purple'];
+    function applyTheme(){
+      const mode=document.getElementById('themeMode').value;
+      const selected=Array.from(document.querySelectorAll('#themeColours input:checked')).map(x=>x.value);
+      const accents=selected.length?selected:defaultAccents;
+      const palette={green:'#22c55e',grey:'#9ca3af',pink:'#ec4899',purple:'#a78bfa',blue:'#3b82f6',yellow:'#eab308'};
+      const first=accents[0],root=document.documentElement;
+      root.dataset.theme=mode;root.dataset.accent=first;
+      root.style.setProperty('--gold',palette[first]);root.style.setProperty('--gold-bright',palette[first]);
+      root.style.setProperty('--gold-soft',palette[first]+'26');root.style.setProperty('--border-strong',palette[first]+'70');
+      root.style.setProperty('--zelos-accent-gradient','linear-gradient(120deg,'+accents.map(c=>palette[c]).join(',')+')');
+      document.querySelectorAll('.btn-gold').forEach(b=>b.style.background='var(--zelos-accent-gradient)');
+      localStorage.setItem('zelos_theme',mode);localStorage.setItem('zelos_accents',JSON.stringify(accents));
+    }
+    document.getElementById('themeMode').value=localStorage.getItem('zelos_theme')||'dark';
+    let savedAccents=defaultAccents;try{const parsed=JSON.parse(localStorage.getItem('zelos_accents')||'null');if(Array.isArray(parsed)&&parsed.length)savedAccents=parsed.filter(c=>['green','grey','pink','purple','blue','yellow'].includes(c));}catch{}
+    document.querySelectorAll('#themeColours input').forEach(x=>x.checked=savedAccents.includes(x.value));
+    applyTheme();document.getElementById('themeMode').addEventListener('change',applyTheme);
+    document.querySelectorAll('#themeColours input').forEach(x=>x.addEventListener('change',()=>{if(!document.querySelector('#themeColours input:checked'))x.checked=true;applyTheme();}));
     document.getElementById('addRoundDeadline').addEventListener('click', () => {
       const list = document.getElementById('roundDeadlineList');
       const round = list.querySelectorAll('[data-round-deadline]').length + 1;
