@@ -177,6 +177,9 @@ CREATE TABLE IF NOT EXISTS events (
   max_players INTEGER NOT NULL CHECK (max_players >= 2 AND max_players <= 256),
   entry_fee NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (entry_fee >= 0),
   guaranteed_prize_pool NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (guaranteed_prize_pool >= 0),
+  prize_mode VARCHAR(24) NOT NULL DEFAULT 'zelos_points' CHECK (prize_mode IN ('zelos_points','custom')),
+  prize_details JSONB NOT NULL DEFAULT '{"first":3,"second":2,"third":1,"unit":"ZP"}'::jsonb,
+  prize_total NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (prize_total >= 0),
   escrow_funded BOOLEAN NOT NULL DEFAULT FALSE,
   registration_deadline TIMESTAMPTZ NOT NULL,
   starts_at TIMESTAMPTZ NOT NULL,
@@ -205,6 +208,8 @@ CREATE TABLE IF NOT EXISTS event_registrations (
   status registration_status NOT NULL DEFAULT 'registered',
   final_position INTEGER CHECK (final_position IS NULL OR final_position >= 1),
   placement_points_awarded INTEGER NOT NULL DEFAULT 0,
+  team_name VARCHAR(64),
+  team_logo_url TEXT,
   registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (event_id, user_id)
 );
