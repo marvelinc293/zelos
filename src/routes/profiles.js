@@ -13,7 +13,7 @@ router.get('/:username', async (req, res) => {
     const cleanUsername = String(req.params.username || '').trim().toLowerCase();
     const userRes = await query(
       `SELECT id, username, display_name, role, avatar_url, gender, onboarding_completed, unique_player_id, created_at
-       FROM users WHERE username = $1`,
+       FROM users WHERE lower(username) = $1`,
       [cleanUsername]
     );
     const user = userRes.rows[0];
@@ -114,7 +114,7 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
 }, async (req, res) => {
   try {
     const { username, display_name, avatar_url, gender, favorite_game_ids } = req.body || {};
-    const cleanUsername = String(username || '').trim().toLowerCase();
+    const cleanUsername = String(username || '').trim();
     const cleanName = String(display_name || '').trim();
     const cleanAvatar = req.file ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}` : String(avatar_url || '').trim();
     const cleanGender = String(gender || '').trim().toLowerCase();
@@ -124,7 +124,7 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
     }
     const gameIds = [...new Set((Array.isArray(submittedGameIds) ? submittedGameIds : [])
       .map((id) => Number.parseInt(id, 10)).filter(Number.isInteger))].slice(0, 20);
-    if (!/^[a-z0-9_]{3,32}$/.test(cleanUsername) || !cleanName || cleanName.length > 64 ||
+    if (!/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername) || !cleanName || cleanName.length > 64 ||
         !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
         (cleanAvatar && !/^https:\/\//i.test(cleanAvatar) && !/^data:image\/(png|jpeg|webp);base64,/i.test(cleanAvatar)) ||
         gameIds.length === 0) {
