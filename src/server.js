@@ -12,6 +12,7 @@ import matchRoutes from './routes/matches.js';
 import pointsAndPaymentsRoutes from './routes/pointsAndPayments.js';
 import withdrawalRoutes from './routes/withdrawals.js';
 import adminRoutes from './routes/admin.js';
+import socialRoutes from './routes/social.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,6 +55,7 @@ app.use('/api/matches', matchRoutes);
 app.use('/api', pointsAndPaymentsRoutes);
 app.use('/api/withdrawals', withdrawalRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/social', socialRoutes);
 
 app.get('*', (_req, res) => {
   return res.sendFile(path.join(publicDir, 'index.html'));
