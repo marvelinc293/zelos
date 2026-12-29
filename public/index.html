@@ -804,11 +804,20 @@
       try {
         const result=await api('/api/events/'+encodeURIComponent(id));
         const ev=result.event, safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-        const prize=ev.prize_mode==='custom' ? '<p>1st: ₦'+Number(ev.prize_details?.first||0).toLocaleString()+' · 2nd: ₦'+Number(ev.prize_details?.second||0).toLocaleString()+' · 3rd: ₦'+Number(ev.prize_details?.third||0).toLocaleString()+'</p><strong>Total: ₦'+Number(ev.prize_total||0).toLocaleString()+'</strong>' : '<p>1st: 3 ZELOS Points · 2nd: 2 ZELOS Points · 3rd: 1 ZELOS Point</p>';
+         const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[3,2,1];
+         const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
+         const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
+         const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
         document.getElementById('eventDetailsContent').innerHTML='<h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by @'+safe(ev.host_username)+'</p><h3>Winner prizes</h3>'+prize+
           '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+')</h3>'+
-          '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small>@'+safe(p.username)+'</small></span></div>').join('')+'</div>';
+           '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small>@'+safe(p.username)+'</small></span></div>').join('')+'</div>'+
+           (canDelete?'<button type="button" class="delete-event-button" id="deleteEventButton">Delete tournament</button>':'');
         activeEventForJoin=id;
+         if(canDelete)document.getElementById('deleteEventButton').addEventListener('click',async()=>{
+           if(!confirm('Delete this tournament? This is only allowed when no money has entered it.'))return;
+           try{await api('/api/events/'+encodeURIComponent(id),{method:'DELETE'});notify('Tournament deleted.');document.getElementById('eventDetailsPanel').classList.remove('is-open');await init();navigateMenuPage('home');}
+           catch(err){notify(err.message,'error');}
+         });
         const form=document.getElementById('teamJoinForm');
         form.hidden=!state.user || ev.status!=='open';
         document.getElementById('eventDetailsPanel').classList.add('is-open');
