@@ -483,6 +483,15 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
       );
       let autoStarted = false;
       const pushJobs = [];
+      if (ev.host_id !== req.user.id) {
+        const hostNotice = await createNotification(client,ev.host_id,{
+          type:'new_registration',title:'New tournament registration',
+          body:teamName+' joined '+ev.title+'.',
+          data:{event_id:ev.id,user_id:req.user.id},
+          dedupeKey:'registration:'+ev.id+':'+req.user.id
+        });
+        pushJobs.push({userId:ev.host_id,payload:{title:hostNotice.title,body:hostNotice.body,url:'/?event='+ev.id,tag:'registration-'+ev.id+'-'+req.user.id}});
+      }
       if (updatedCount.rows[0].cnt >= ev.max_players) {
         if (Number(ev.guaranteed_prize_pool) === 0 || ev.escrow_funded) {
           const regs = await client.query(
