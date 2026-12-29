@@ -350,7 +350,13 @@
     .menu-panel{left:12px;right:auto}
     .zp-pill{background:linear-gradient(135deg,#292044,#111722);border:1px solid rgba(196,181,253,.55);box-shadow:0 0 18px rgba(167,139,250,.12);color:#e9ddff}
     .chat-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
-    .home-feature-section,.home-live-section,.game-showcase-section{margin-bottom:34px}
+    .home-feature-section,.home-live-section,.game-showcase-section,.home-ranking-section{margin-bottom:34px}
+    .home-ranking-section{padding:22px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(145deg,rgba(167,139,250,.07),rgba(17,23,34,.65))}
+    .home-ranking-section .grid{margin-bottom:0}
+    .home-ranking-section .tournament-categories{display:flex;gap:9px;overflow-x:auto;padding:2px 1px 14px;margin-bottom:12px;scrollbar-width:thin}
+    .home-ranking-section .category-tab{flex:0 0 auto;border:1px solid var(--border);border-radius:999px;padding:10px 15px;background:#111722;color:var(--text-secondary);font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap}
+    .home-ranking-section .category-tab.active{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-bright)}
+    @media(max-width:650px){.home-ranking-section{padding:15px 12px}.home-ranking-section .home-section-heading{margin-bottom:12px}.home-ranking-section .category-tab{padding:9px 12px}}
     .home-section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 16px}
     .home-section-heading h1,.home-section-heading h2{font-size:clamp(23px,3vw,32px);margin:6px 0}
     .home-section-heading p{font-size:13px;color:var(--text-secondary)}
@@ -565,6 +571,17 @@
       <div class="feature-carousel" id="featuredCarousel"><div class="carousel-empty">Loading public tournaments…</div></div>
       <div class="carousel-pagination" id="featuredPagination" aria-label="Featured tournament pages"></div>
     </section>
+    <section class="home-ranking-section home-page-part" aria-label="Tournament rankings">
+      <div class="home-section-heading"><div><span class="eyebrow">DISCOVER COMPETITIONS</span><h2>Explore tournaments</h2><p>Browse competitions by popularity, recency and earnings.</p></div></div>
+      <div class="tournament-categories" id="tournamentCategories">
+        <button type="button" class="category-tab" data-category="searched">Most Searched</button>
+        <button type="button" class="category-tab" data-category="top">Top</button>
+        <button type="button" class="category-tab active" data-category="latest">Most Recent</button>
+        <button type="button" class="category-tab" data-category="free">Top Free</button>
+        <button type="button" class="category-tab" data-category="income">Top Income</button>
+      </div>
+      <section class="grid home-page-part" id="eventsGrid"></section>
+    </section>
     <section class="home-live-section home-page-part">
       <div class="home-section-heading"><div><span class="eyebrow">LIVE NOW</span><h2>Live leagues & streams</h2><p>Watch ongoing competitions and follow live match broadcasts.</p></div><button type="button" class="quiet-button" id="browseLiveBtn">View live events</button></div>
       <div class="live-carousel" id="liveCarousel"><div class="carousel-empty">No live broadcasts right now.</div></div>
@@ -589,14 +606,6 @@
     </form>
 
     </section>
-    <div class="tournament-categories home-page-part" id="tournamentCategories">
-      <button type="button" class="category-tab active" data-category="latest">Latest</button>
-      <button type="button" class="category-tab" data-category="searched">Most Searched</button>
-      <button type="button" class="category-tab" data-category="income">Income</button>
-      <button type="button" class="category-tab" data-category="top">Top</button>
-      <button type="button" class="category-tab" data-category="free">Free</button>
-    </div>
-    <section class="grid home-page-part" id="eventsGrid"></section>
     <section class="panel menu-section home-page-part" id="eventDetailsPanel">
       <button type="button" class="quiet-button" id="closeEventDetails">Back to tournaments</button>
       <div id="eventDetailsContent"></div>
