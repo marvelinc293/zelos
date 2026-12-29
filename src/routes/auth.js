@@ -34,7 +34,7 @@ router.post('/register', (req, res, next) => {
       return res.status(400).json({ error: 'Choose at least one valid favourite game.' });
     }
 
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail) ||
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
         typeof password !== 'string' || password.length < 8 ||
         !/^[a-z0-9_]{3,32}$/.test(cleanUsername) ||
         !cleanDisplayName || cleanDisplayName.length > 64 ||
