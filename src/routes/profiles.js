@@ -1,7 +1,8 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
+import { singleImageUpload } from '../middleware/upload.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -105,12 +106,17 @@ router.patch('/me', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/me/complete', requireAuth, async (req, res) => {
+router.post('/me/complete', requireAuth, (req, res, next) => {
+  singleImageUpload(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    return next();
+  });
+}, async (req, res) => {
   try {
     const { username, display_name, avatar_url, gender, favorite_game_ids } = req.body || {};
     const cleanUsername = String(username || '').trim().toLowerCase();
     const cleanName = String(display_name || '').trim();
-    const cleanAvatar = String(avatar_url || '').trim();
+    const cleanAvatar = req.file ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}` : String(avatar_url || '').trim();
     const cleanGender = String(gender || '').trim().toLowerCase();
     const gameIds = [...new Set((Array.isArray(favorite_game_ids) ? favorite_game_ids : [])
       .map((id) => Number.parseInt(id, 10)).filter(Number.isInteger))].slice(0, 20);
