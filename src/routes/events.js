@@ -8,6 +8,7 @@ import {
   validatePlayerCapacity,
 } from '../lib/rules.js';
 import { computeLeagueStandings, generateKnockoutBracket, generateLeagueFixtures } from '../lib/bracket.js';
+import { createNotification, deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 
@@ -475,9 +476,64 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
         [ev.id,req.user.id,teamName,teamLogo]
       );
       if (!inserted.rows.length) throw new Error('ALREADY_REGISTERED');
-      return inserted.rows[0];
+
+      const updatedCount = await client.query(
+        "SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_id=$1 AND status='registered'",
+        [ev.id]
+      );
+      let autoStarted = false;
+      const pushJobs = [];
+      if (updatedCount.rows[0].cnt >= ev.max_players) {
+        if (Number(ev.guaranteed_prize_pool) === 0 || ev.escrow_funded) {
+          const regs = await client.query(
+            "SELECT user_id FROM event_registrations WHERE event_id=$1 AND status='registered' ORDER BY registered_at ASC",
+            [ev.id]
+          );
+          const playerIds = regs.rows.map(r => r.user_id);
+          const fixtures = ev.event_type === 'league'
+            ? generateLeagueFixtures(playerIds)
+            : generateKnockoutBracket(playerIds).fixtures;
+          const deadlines = new Map((Array.isArray(ev.round_submission_deadlines) ? ev.round_submission_deadlines : [])
+            .map(item => [Number(item.round_number), item.deadline_at]));
+          for (const fx of fixtures) {
+            await client.query(
+              `INSERT INTO matches (event_id,round_number,match_order,player_a_id,player_b_id,winner_id,status,submission_deadline)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+              [ev.id,fx.round_number,fx.match_order,fx.player_a_id,fx.player_b_id,fx.winner_id||null,fx.status,
+                deadlines.get(Number(fx.round_number)) || fx.submission_deadline || null]
+            );
+          }
+          await client.query(
+            "UPDATE events SET status='live', actual_started_at=COALESCE(actual_started_at,NOW()), updated_at=NOW() WHERE id=$1",
+            [ev.id]
+          );
+          const recipients = [...new Set([...playerIds, ev.host_id])];
+          for (const userId of recipients) {
+            const notice = await createNotification(client,userId,{
+              type:'tournament_started',
+              title:'Tournament started',
+              body: ev.title + ' has reached its registration capacity and fixtures are ready.',
+              data:{event_id:ev.id},
+              dedupeKey:'tournament-started:'+ev.id
+            });
+            pushJobs.push({userId,payload:{title:notice.title,body:notice.body,url:'/?event='+ev.id,tag:'event-'+ev.id}});
+          }
+          autoStarted = true;
+        } else {
+          const notice = await createNotification(client,ev.host_id,{
+            type:'escrow_required',
+            title:'Tournament is full — escrow required',
+            body:ev.title+' has reached its registration capacity. Fund the guaranteed prize pool to start it.',
+            data:{event_id:ev.id},
+            dedupeKey:'escrow-required:'+ev.id
+          });
+          pushJobs.push({userId:ev.host_id,payload:{title:notice.title,body:notice.body,url:'/',tag:'escrow-'+ev.id}});
+        }
+      }
+      return { registration:inserted.rows[0], auto_started:autoStarted, push_jobs:pushJobs };
     });
-    return res.status(201).json({registration:reg});
+    await Promise.all((reg.push_jobs || []).map(job => deliverPush(job.userId,job.payload).catch(() => null)));
+    return res.status(201).json({registration:reg.registration, auto_started:reg.auto_started});
   } catch(err) {
     const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.']};
     const [status,message]=map[err.message]||[400,err.message];
@@ -531,7 +587,7 @@ router.post('/:id/start', requireAuth, async (req, res) => {
       }
 
       const updated = await client.query(
-        "UPDATE events SET status = 'live', updated_at = NOW() WHERE id = $1 RETURNING *",
+        "UPDATE events SET status = 'live', actual_started_at = COALESCE(actual_started_at,NOW()), updated_at = NOW() WHERE id = $1 RETURNING *",
         [ev.id]
       );
       return { event: updated.rows[0], fixtures_created: fixtures.length };
