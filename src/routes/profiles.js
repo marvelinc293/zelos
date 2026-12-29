@@ -46,6 +46,7 @@ router.get('/:username', async (req, res) => {
 
     return res.json({
       profile: user,
+      favorite_games: favoritesRes.rows,
       rankings: statsRes.rows,
       history: historyRes.rows,
     });
