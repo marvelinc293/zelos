@@ -275,6 +275,28 @@ router.post(
   }
 );
 
+router.delete('/:id', requireAuth, async (req, res) => {
+  try {
+    const deleted = await withTransaction(async client => {
+      const found = await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE',[req.params.id]);
+      const event = found.rows[0];
+      if (!event) throw new Error('NOT_FOUND');
+      if (event.host_id !== req.user.id && req.user.role !== 'admin') throw new Error('FORBIDDEN');
+      if (Number(event.entry_fee)>0 || Number(event.guaranteed_prize_pool)>0 || Number(event.prize_total)>0 || event.escrow_funded) throw new Error('HAS_MONEY');
+      const ledger = await client.query(`SELECT 1 FROM ledger_accounts la
+        LEFT JOIN ledger_transactions lt ON lt.debit_account_id=la.id OR lt.credit_account_id=la.id
+        WHERE la.event_id=$1 AND (la.balance<>0 OR lt.id IS NOT NULL) LIMIT 1`,[event.id]);
+      if (ledger.rows.length) throw new Error('HAS_MONEY');
+      return (await client.query('DELETE FROM events WHERE id=$1 RETURNING id',[event.id])).rows[0];
+    });
+    return res.json({ok:true,event_id:deleted.id});
+  } catch(err) {
+    const map={NOT_FOUND:[404,'Tournament not found.'],FORBIDDEN:[403,'Only the host or an administrator can delete this tournament.'],HAS_MONEY:[409,'This tournament cannot be deleted because money or a prize commitment is attached to it.']};
+    const [status,message]=map[err.message]||[500,'Could not delete tournament.'];
+    return res.status(status).json({error:message});
+  }
+});
+
 router.post('/:id/placements', requireAuth, async (req, res) => {
   try {
     const placements = req.body?.placements;
