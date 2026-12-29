@@ -1038,7 +1038,7 @@
          const canFinalizeEarly=state.user&&state.user.id===ev.host_id&&ev.event_type==='league'&&ev.status==='live'&&ev.prize_mode!=='custom'&&result.matches?.length>0&&result.matches.every(m=>['completed','draw'].includes(m.status));
          const timerMarkup='<div class="event-timer" id="eventTimer" data-start="'+safe(ev.actual_started_at||'')+'" data-end="'+safe(ev.ends_at||'')+'" data-status="'+safe(ev.status)+'" data-capacity="'+Number(ev.max_players||0)+'" data-joined="'+result.participants.length+'"></div>';
         document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by <button type="button" class="username-link" data-profile-username="'+safe(ev.host_username)+'">@'+safe(ev.host_username)+'</button></p></div></div></div><h3>Winner prizes</h3>'+prize+timerMarkup+
-          '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+')</h3>'+
+          '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+'/'+ev.max_players+')</h3>'+
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small><button type="button" class="username-link" data-profile-username="'+safe(p.username)+'">@'+safe(p.username)+'</button></small></span></div>').join('')+'</div>'+
            (canFinalizeEarly?'<button type="button" class="btn-gold" id="finalizeEarlyLeagueButton" style="margin:14px 0;">Finalize completed league and award ZELOS Points</button>':'')+
            (canDelete?'<button type="button" class="delete-event-button" id="deleteEventButton">Delete tournament</button>':'');
@@ -1096,7 +1096,7 @@
            catch(err){notify(err.message,'error');}
          });
         const form=document.getElementById('teamJoinForm');
-        form.hidden=!state.user || ev.status!=='open';
+        const registrationFull=result.participants.length>=Number(ev.max_players||0);const registrationExpired=Date.now()>new Date(ev.registration_deadline).getTime();form.hidden=!state.user || ev.status!=='open' || registrationFull || registrationExpired;const registrationNotice=document.getElementById('registrationCapacityNotice');if(registrationNotice)registrationNotice.remove();if(registrationFull||registrationExpired||ev.status!=='open'){const note=document.createElement('p');note.id='registrationCapacityNotice';note.className='auth-note';note.textContent=registrationFull?'Registration closed — capacity reached ('+result.participants.length+'/'+ev.max_players+').':registrationExpired?'Registration closed — the registration deadline has passed.':'Registration is closed for this tournament.';document.getElementById('eventDetailsContent').appendChild(note);}
         document.getElementById('eventDetailsPanel').classList.add('is-open');
         document.getElementById('eventDetailsPanel').scrollIntoView({behavior:'smooth'});
       } catch(err){notify(err.message,true);}
