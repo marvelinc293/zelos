@@ -15,7 +15,7 @@ router.get('/', requireAuth, async (req, res) => {
       query(`SELECT id, type, title, COALESCE(NULLIF(body,''), message) AS body, data, read_at, created_at
              FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 60`, [req.user.id]),
       query(`SELECT
-        (SELECT COUNT(*)::int FROM notifications WHERE user_id=$1 AND read_at IS NULL) AS unread_notifications,
+        (SELECT COUNT(*)::int FROM notifications WHERE user_id=$1 AND read_at IS NULL AND type <> 'new_message') AS unread_notifications,
         (SELECT COUNT(*)::int FROM direct_messages WHERE recipient_id=$1 AND read_at IS NULL) AS unread_messages`, [req.user.id])
     ]);
     const unreadNotifications = Number(counts.rows[0]?.unread_notifications || 0);
