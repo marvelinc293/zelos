@@ -22,7 +22,7 @@ router.post('/register', (req, res, next) => {
   try {
     const { username, display_name, email, password, gender } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanUsername = String(username || '').trim().toLowerCase();
+    const cleanUsername = String(username || '').trim();
     const cleanDisplayName = String(display_name || '').trim();
     const cleanGender = String(gender || '').trim().toLowerCase();
     let gameIds = [];
@@ -37,7 +37,7 @@ router.post('/register', (req, res, next) => {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
         typeof password !== 'string' || password.length < 8 ||
-        !/^[a-z0-9_]{3,32}$/.test(cleanUsername) ||
+        !/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername) ||
         !cleanDisplayName || cleanDisplayName.length > 64 ||
         !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
         gameIds.length === 0) {
@@ -119,7 +119,7 @@ router.post('/login', async (req, res) => {
     const found = await query(
       `SELECT id, username, display_name, email, password_hash, role, unique_player_id,
               email_verified, free_host_slots_used, suspended_until, onboarding_completed, gender, avatar_url
-       FROM users WHERE username = $1 OR email = $1`, [cleanId]
+       FROM users WHERE lower(username) = $1 OR email = $1`, [cleanId]
     );
     const user = found.rows[0];
     if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
