@@ -122,8 +122,9 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
       .map((id) => Number.parseInt(id, 10)).filter(Number.isInteger))].slice(0, 20);
     if (!/^[a-z0-9_]{3,32}$/.test(cleanUsername) || !cleanName || cleanName.length > 64 ||
         !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
-        !/^https:\/\//i.test(cleanAvatar) || gameIds.length === 0) {
-      return res.status(400).json({ error: 'Enter a unique username, name, profile image URL, gender, and at least one favourite game.' });
+        (cleanAvatar && !/^https:\/\//i.test(cleanAvatar) && !/^data:image\/(png|jpeg|webp);base64,/i.test(cleanAvatar)) ||
+        gameIds.length === 0) {
+      return res.status(400).json({ error: 'Enter a unique username, name, gender, and at least one favourite game. Profile image is optional.' });
     }
     const result = await withTransaction(async (client) => {
       const current = await client.query('SELECT onboarding_completed FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
