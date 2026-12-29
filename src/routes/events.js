@@ -161,6 +161,10 @@ router.post(
       try { prizeDetails = typeof rawPrizeDetails === 'string' ? JSON.parse(rawPrizeDetails || '{}') : (rawPrizeDetails || {}); }
       catch { return res.status(400).json({ error: 'Prize details must be valid JSON.' }); }
       const normalizedPrizeMode = prize_mode === 'custom' ? 'custom' : 'zelos_points';
+      // ZELOS Points are the canonical default prize; never persist empty or client-altered defaults.
+      if (normalizedPrizeMode === 'zelos_points') {
+        prizeDetails = { first: 3, second: 2, third: 1, unit: 'ZP' };
+      }
       const normalizedPrizeTotal = normalizedPrizeMode === 'custom' ? Number(prize_total || 0) : 0;
       if (!prizeDetails || typeof prizeDetails !== 'object' || !Number.isFinite(normalizedPrizeTotal) || normalizedPrizeTotal < 0 ||
           (normalizedPrizeMode === 'custom' && [prizeDetails.first,prizeDetails.second,prizeDetails.third].some(v => !Number.isFinite(Number(v)) || Number(v) < 0))) {
