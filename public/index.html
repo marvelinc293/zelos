@@ -397,6 +397,11 @@
     .chat-bubble.mine{background:#075e54;border-bottom-right-radius:3px}.chat-bubble.theirs{background:#202c33;border-bottom-left-radius:3px}
     .chat-compose{background:#1b2a34;border:0;align-items:center;padding:12px 15px}
     .chat-compose .field-input{height:42px;border:0;border-radius:22px;background:#263640;padding:0 16px}
+.event-game-hero{position:relative;min-height:190px;overflow:hidden;border-radius:13px;margin:12px 0 20px;background:#0d1421}
+    .event-game-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.56}
+    .event-game-heading{position:relative;min-height:190px;display:flex;align-items:flex-end;gap:12px;padding:16px;background:linear-gradient(180deg,transparent,rgba(4,7,12,.95))}
+    .event-game-heading>img{width:48px;height:48px;object-fit:contain;background:#111827;border:1px solid #ffffff55;border-radius:10px;padding:4px}
+    .event-game-heading h2{color:white}.event-game-heading p{color:#d4d9e5}
     .chat-back{display:none;border:0;background:transparent;color:var(--gold-bright);font-weight:800;cursor:pointer}
     @media(max-width:900px){.feature-carousel{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:650px){.home-section-heading{align-items:flex-start;flex-direction:column}.feature-carousel,.live-carousel{grid-template-columns:1fr}.feature-card{min-height:225px}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-card{min-height:185px}.live-card{grid-template-columns:100px minmax(0,1fr)}.live-card>img{width:100px;min-height:105px}.chat-shell{display:block;height:590px;min-height:590px}.chat-sidebar{height:100%;border:0}.chat-main{display:none;height:100%;min-height:0}.chat-shell.chat-active .chat-sidebar{display:none}.chat-shell.chat-active .chat-main{display:flex}.chat-thread{max-height:none}.chat-back{display:inline-flex}.chat-peer{gap:8px}.chat-peer .peer-name{flex:1}.conversation-list{max-height:none}.chat-compose{position:sticky;bottom:0}}
@@ -843,9 +848,9 @@
       const pageSize=3,totalPages=Math.max(1,Math.ceil(publicEvents.length/pageSize));featuredPage=Math.min(featuredPage,totalPages-1);
       const featured=publicEvents.slice(featuredPage*pageSize,(featuredPage+1)*pageSize);
       document.getElementById('featuredCarousel').innerHTML=featured.length?featured.map(ev=>{
-        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game);
+        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),cover=game?.cover_asset||asset;
         const reward=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' prize pool':'3 / 2 / 1 ZELOS Points';
-        return '<article class="feature-card"><img src="'+safeText(ev.image_url||asset)+'" alt="'+safeText(ev.game_name)+' tournament cover" loading="lazy"><div class="feature-card-content"><div class="feature-game"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+' · '+safeText(ev.event_type)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
+        return '<article class="feature-card"><img src="'+safeText(ev.image_url||cover)+'" alt="'+safeText(ev.game_name)+' tournament cover" loading="lazy"><div class="feature-card-content"><div class="feature-game"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+' · '+safeText(ev.event_type)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
       }).join(''):'<div class="carousel-empty">No public tournaments or leagues have been published yet.</div>';
       document.querySelectorAll('#featuredPagination .carousel-page').forEach(x=>x.remove());
       document.getElementById('featuredPagination').innerHTML=Array.from({length:totalPages},(_,i)=>'<button type="button" class="carousel-page '+(i===featuredPage?'active':'')+'" data-page="'+i+'" aria-label="Featured page '+(i+1)+'"></button>').join('');
@@ -855,8 +860,8 @@
       const livePages=Math.max(1,Math.ceil(live.length/2));livePage=Math.min(livePage,livePages-1);
       const liveItems=live.slice(livePage*2,(livePage+1)*2);
       document.getElementById('liveCarousel').innerHTML=liveItems.length?liveItems.map(ev=>{
-        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game);
-        return '<article class="live-card"><img src="'+safeText(ev.image_url||asset)+'" alt="'+safeText(ev.game_name)+' live event cover"><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><div class="game-logo-row"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p><button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button></div></article>';
+        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),cover=game?.cover_asset||asset;
+        return '<article class="live-card"><img src="'+safeText(ev.image_url||cover)+'" alt="'+safeText(ev.game_name)+' live event cover"><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><div class="game-logo-row"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p><button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button></div></article>';
       }).join(''):'<div class="carousel-empty">No live leagues or streams at the moment. Check back for the next match.</div>';
       document.getElementById('livePagination').innerHTML=Array.from({length:livePages},(_,i)=>'<button type="button" class="carousel-page '+(i===livePage?'active':'')+'" data-page="'+i+'" aria-label="Live page '+(i+1)+'"></button>').join('');
       document.querySelectorAll('#livePagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{livePage=Number(b.dataset.page);renderHomeCarousels();}));
@@ -865,8 +870,8 @@
     function renderGameShowcase(){
       const games=state.games;
       document.getElementById('gameShowcaseGrid').innerHTML=games.map(game=>{
-        const asset=safeText(gameAsset(game));
-        return '<article class="game-showcase-card"><img class="game-cover" src="'+asset+'" alt="'+safeText(game.name)+' cover art" loading="lazy"><div class="game-showcase-info"><div class="game-logo-row"><img src="'+asset+'" alt="'+safeText(game.name)+' logo">'+safeText(game.name)+'</div><small>'+safeText(game.category)+'</small><button type="button" class="game-host-button" data-game-id="'+game.id+'">Host a '+safeText(game.name)+' tournament today</button></div></article>';
+        const asset=safeText(gameAsset(game)),cover=safeText(game.cover_asset||game.icon_asset);
+        return '<article class="game-showcase-card"><img class="game-cover" src="'+cover+'" alt="'+safeText(game.name)+' cover art" loading="lazy"><div class="game-showcase-info"><div class="game-logo-row"><img src="'+asset+'" alt="'+safeText(game.name)+' logo">'+safeText(game.name)+'</div><small>'+safeText(game.category)+'</small><button type="button" class="game-host-button" data-game-id="'+game.id+'">Host a '+safeText(game.name)+' tournament today</button></div></article>';
       }).join('')||'<div class="carousel-empty">Game arenas will appear here when the catalog is available.</div>';
       document.querySelectorAll('.game-host-button').forEach(btn=>btn.addEventListener('click',()=>{
         if(!state.user){openAuth('login');return;}
@@ -904,7 +909,7 @@
          const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
          const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
          const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
-        document.getElementById('eventDetailsContent').innerHTML='<h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by @'+safe(ev.host_username)+'</p><h3>Winner prizes</h3>'+prize+
+        document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(ev.image_url||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by @'+safe(ev.host_username)+'</p></div></div></div><h3>Winner prizes</h3>'+prize+
           '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+')</h3>'+
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small>@'+safe(p.username)+'</small></span></div>').join('')+'</div>'+
            (canDelete?'<button type="button" class="delete-event-button" id="deleteEventButton">Delete tournament</button>':'');
