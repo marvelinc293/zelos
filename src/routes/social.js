@@ -68,27 +68,26 @@ router.get('/messages/:username', requireAuth, async (req, res) => {
     const username = String(req.params.username || '').trim().toLowerCase();
     const peer = await query('SELECT id, username, display_name, avatar_url FROM users WHERE username = $1', [username]);
     if (!peer.rows[0]) return res.status(404).json({ error: 'User not found.' });
-    const rows = await query(
-      `SELECT id, sender_id, recipient_id, body, delivered_at, read_at, created_at
-       FROM direct_messages
-       WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1)
-       ORDER BY created_at ASC LIMIT 200`,
-      [req.user.id, peer.rows[0].id]
-    );
-    await query(
-      'UPDATE direct_messages SET read_at=NOW() WHERE sender_id=$1 AND recipient_id=$2 AND read_at IS NULL',
-      [peer.rows[0].id,req.user.id]
-    );
-    await query(
-      "UPDATE notifications SET read_at=NOW() WHERE user_id=$1 AND type='new_message' AND data->>'username'=$2 AND read_at IS NULL",
-      [req.user.id, username]
-    );
-    const refreshed = await query(
-      `SELECT id,sender_id,recipient_id,body,delivered_at,read_at,created_at FROM direct_messages
-       WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)
-       ORDER BY created_at ASC LIMIT 200`,[req.user.id,peer.rows[0].id]
-    );
-    return res.json({ peer: peer.rows[0], messages: refreshed.rows });
+    const [rows] = await Promise.all([
+      query(
+        `SELECT id, sender_id, recipient_id, body, delivered_at, read_at, created_at
+         FROM direct_messages
+         WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1)
+         ORDER BY created_at ASC LIMIT 200`,
+        [req.user.id, peer.rows[0].id]
+      ),
+      query(
+        'UPDATE direct_messages SET read_at=COALESCE(read_at,NOW()) WHERE sender_id=$1 AND recipient_id=$2 AND read_at IS NULL',
+        [peer.rows[0].id,req.user.id]
+      ),
+      query(
+        "UPDATE notifications SET read_at=COALESCE(read_at,NOW()) WHERE user_id=$1 AND type='new_message' AND data->>'username'=$2 AND read_at IS NULL",
+        [req.user.id, username]
+      )
+    ]);
+    const openedAt=new Date().toISOString();
+    const messages=rows.rows.map(message=>message.sender_id===peer.rows[0].id&&!message.read_at?{...message,read_at:openedAt}:message);
+    return res.json({ peer: peer.rows[0], messages });
   } catch {
     return res.status(500).json({ error: 'Could not load messages.' });
   }
@@ -113,7 +112,8 @@ router.post('/messages/:username', requireAuth, async (req, res) => {
        VALUES ($1,'new_message',$2,$3,$3,$4::jsonb)`,
       [peer.rows[0].id,'New message from '+senderName,body.slice(0,240),JSON.stringify({username:sender.rows[0]?.username || username})]
     );
-    await deliverPush(peer.rows[0].id,{
+    // Push delivery is best-effort and must not hold the sender's chat response open.
+    void deliverPush(peer.rows[0].id,{
       title:'New message from '+senderName,
       body:body.slice(0,180),
       url:'/?chat='+encodeURIComponent(sender.rows[0]?.username || username),
