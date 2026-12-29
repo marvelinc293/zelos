@@ -4,14 +4,12 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth, signAuthToken } from '../middleware/auth.js';
-import { sendVerificationEmail, sendPasswordResetEmail } from '../lib/mailer.js';
+import { sendVerificationCode } from '../lib/mailer.js';
 import { singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
 const hashToken = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
 const makePlayerId = () => `ZLS-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-const verificationUrl = (token) =>
-  `${env.appUrl.replace(/\/+$/, '')}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
 
 router.post('/register', (req, res, next) => {
   singleImageUpload(req, res, (err) => {
@@ -45,8 +43,8 @@ router.post('/register', (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = hashToken(rawToken);
+    const verificationCode = String(crypto.randomInt(100000, 1000000));
+    const tokenHash = hashToken(`${cleanEmail}:${verificationCode}`);
     const avatarUrl = req.file
       ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
       : null;
@@ -83,25 +81,25 @@ router.post('/register', (req, res, next) => {
         [u.id]
       );
       await client.query(
-        "INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at) VALUES ($1, $2, 'verify_email', NOW() + INTERVAL '24 hours')",
+        "INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at) VALUES ($1, $2, 'verify_email', NOW() + INTERVAL '15 minutes', 0)",
         [u.id, tokenHash]
       );
       return u;
     });
 
     try {
-      await sendVerificationEmail(user.email, verificationUrl(rawToken));
+      await sendVerificationCode(user.email, verificationCode);
     } catch (mailError) {
       console.error('ZELOS verification email failed:', mailError?.message || 'Unknown email delivery error');
       return res.status(503).json({
-        error: 'Your account was created, but the verification email could not be sent. Use Resend verification email to try again.',
+        error: 'Your account was created, but the verification code could not be sent. Please try again later or contact support.',
         code: 'VERIFICATION_EMAIL_FAILED'
       });
     }
 
     return res.status(201).json({
       ok: true,
-      message: 'Account created. Verification email sent. Verify your email, then sign in.',
+      message: 'Account created. Enter the six-digit verification code sent to your email. It expires in 15 minutes.',
       user: { id: user.id, username: user.username, display_name: user.display_name, email: user.email }
     });
   } catch (err) {
@@ -178,6 +176,80 @@ router.post('/verify-email', async (req, res) => {
     return res.json({ ok: true, message: 'Email verified. You can now sign in.' });
   } catch {
     return res.status(500).json({ error: 'Email verification failed.' });
+  }
+});
+
+
+router.post('/verify-email-code', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Enter the six-digit code sent to your email.' });
+    }
+    const verified = await withTransaction(async (client) => {
+      const found = await client.query(
+        `SELECT t.id, t.user_id, t.attempts, t.expires_at, t.used_at
+         FROM auth_tokens t JOIN users u ON u.id = t.user_id
+         WHERE u.email = $1 AND t.purpose = 'verify_email'
+           AND t.token_hash = $2
+         ORDER BY t.created_at DESC LIMIT 1 FOR UPDATE OF t`,
+        [email, hashToken(`${email}:${code}`)]
+      );
+      const token = found.rows[0];
+      if (!token) {
+        await client.query(
+          `UPDATE auth_tokens t SET attempts = attempts + 1
+           FROM users u WHERE t.user_id = u.id AND u.email = $1
+             AND t.purpose = 'verify_email' AND t.used_at IS NULL
+             AND t.expires_at > NOW() AND t.attempts < 5`,
+          [email]
+        );
+        return { ok: false, reason: 'invalid' };
+      }
+      if (token.used_at || new Date(token.expires_at).getTime() <= Date.now()) return { ok: false, reason: 'expired' };
+      if (token.attempts >= 5) return { ok: false, reason: 'locked' };
+      await client.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [token.id]);
+      await client.query('UPDATE users SET email_verified = TRUE, updated_at = NOW() WHERE id = $1', [token.user_id]);
+      return { ok: true };
+    });
+    if (!verified.ok) {
+      const message = verified.reason === 'expired' ? 'That code has expired. Please contact support to request a new one.' :
+        verified.reason === 'locked' ? 'Too many incorrect attempts. Please contact support.' :
+        'The verification code is incorrect.';
+      return res.status(400).json({ error: message });
+    }
+    return res.json({ ok: true, message: 'Email verified. You can now sign in.' });
+  } catch {
+    return res.status(500).json({ error: 'Email verification failed. Please try again.' });
+  }
+});
+
+router.post('/resend-verification-code', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!email) return res.status(400).json({ error: 'Email is required.' });
+    const found = await query('SELECT id, email, email_verified FROM users WHERE email = $1', [email]);
+    const user = found.rows[0];
+    if (!user || user.email_verified) return res.json({ ok: true, message: 'If the account needs verification, a new code will be sent.' });
+    const code = String(crypto.randomInt(100000, 1000000));
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE auth_tokens SET used_at = NOW()
+         WHERE user_id = $1 AND purpose = 'verify_email' AND used_at IS NULL`,
+        [user.id]
+      );
+      await client.query(
+        `INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at, attempts)
+         VALUES ($1, $2, 'verify_email', NOW() + INTERVAL '15 minutes', 0)`,
+        [user.id, hashToken(`${email}:${code}`)]
+      );
+    });
+    await sendVerificationCode(user.email, code);
+    return res.json({ ok: true, message: 'A new verification code has been sent.' });
+  } catch (err) {
+    console.error('ZELOS verification code resend failed:', err?.message || 'Unknown email delivery error');
+    return res.status(503).json({ error: 'Could not send a verification code. Please try again shortly.' });
   }
 });
 
