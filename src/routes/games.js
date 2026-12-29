@@ -14,30 +14,47 @@ async function getOnlineGameArtwork(name) {
   const key = normalizeGameTitle(name);
   if (onlineArtworkCache.has(key)) return onlineArtworkCache.get(key);
   const promise = (async () => {
+    const headers = { 'User-Agent': 'ZELOS/1.0 (game artwork lookup; contact: support@zelos.name.ng)' };
+    const commonsUrl = 'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='
+      + encodeURIComponent(String(name) + ' video game cover art')
+      + '&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json&origin=*';
+    try {
+      const response = await fetch(commonsUrl, { headers, signal: AbortSignal.timeout(9000) });
+      if (response.ok) {
+        const data = await response.json();
+        const pages = Object.values(data?.query?.pages || {}).filter(page =>
+          page.imageinfo?.[0]?.thumburl || page.imageinfo?.[0]?.url
+        );
+        pages.sort((a,b) => {
+          const score = page => {
+            const title = normalizeGameTitle(page.title);
+            return (title.includes(key) ? 0 : 2) +
+              (/cover|boxart|boxart|poster/i.test(page.title) ? 0 : 1);
+          };
+          return score(a)-score(b);
+        });
+        const imageUrl = pages[0]?.imageinfo?.[0]?.thumburl || pages[0]?.imageinfo?.[0]?.url;
+        if (imageUrl && /^https:\/\/upload\.wikimedia\.org\//i.test(imageUrl)) {
+          return { cover:imageUrl, icon:imageUrl, source:pages[0].title };
+        }
+      }
+    } catch {}
     const searchUrl = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='
       + encodeURIComponent(String(name) + ' video game')
-      + '&gsrnamespace=0&gsrlimit=8&prop=pageimages&piprop=thumbnail%7Coriginal&pithumbsize=1000&format=json&origin=*';
-    const response = await fetch(searchUrl, {
-      headers: { 'User-Agent': 'ZELOS/1.0 (game artwork lookup; contact: support@zelos.name.ng)' },
-      signal: AbortSignal.timeout(9000)
-    });
+      + '&gsrnamespace=0&gsrlimit=8&prop=pageimages&piprop=thumbnail%7Coriginal&pithumbsize=1200&format=json&origin=*';
+    const response = await fetch(searchUrl, { headers, signal: AbortSignal.timeout(9000) });
     if (!response.ok) return null;
     const data = await response.json();
     const pages = Object.values(data?.query?.pages || {}).filter(page => page.thumbnail?.source || page.original?.source);
     if (!pages.length) return null;
-    pages.sort((a, b) => {
-      const aExact = normalizeGameTitle(a.title) === key ? 0 : 1;
-      const bExact = normalizeGameTitle(b.title) === key ? 0 : 1;
-      return aExact - bExact;
-    });
-    const selected = pages[0];
-    const imageUrl = selected.original?.source || selected.thumbnail?.source;
+    pages.sort((a,b) => (normalizeGameTitle(a.title)===key?0:1)-(normalizeGameTitle(b.title)===key?0:1));
+    const imageUrl = pages[0].original?.source || pages[0].thumbnail?.source;
     if (!imageUrl || !/^https:\/\/upload\.wikimedia\.org\//i.test(imageUrl)) return null;
-    return { cover: imageUrl, icon: imageUrl, source: selected.title };
+    return { cover:imageUrl, icon:imageUrl, source:pages[0].title };
   })().catch(() => null);
-  onlineArtworkCache.set(key, promise);
-  const result = await promise;
-  if (!result) onlineArtworkCache.delete(key);
+  onlineArtworkCache.set(key,promise);
+  const result=await promise;
+  if(!result)onlineArtworkCache.delete(key);
   return result;
 }
 
