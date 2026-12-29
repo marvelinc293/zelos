@@ -267,6 +267,55 @@
     .panel .auth-field { color:var(--text-primary); }
     @media(max-width:600px) { .round-deadline-row { grid-template-columns:1fr; } }
 
+
+    .menu-toggle{border:1px solid var(--border-strong);background:#171326;color:#f5f1ff;border-radius:10px;padding:10px 15px;font-weight:750;cursor:pointer}
+    .menu-toggle span{margin-left:8px;color:var(--accent-green)}
+    .menu-panel{position:absolute;right:24px;top:60px;z-index:80;width:min(280px,calc(100vw - 32px));padding:10px;background:#10131d;border:1px solid rgba(167,139,250,.28);border-radius:14px;box-shadow:0 22px 60px #0009}
+    .menu-panel[hidden]{display:none}
+    .menu-panel button{display:block;width:100%;text-align:left;padding:13px 14px;border:0;border-radius:8px;background:transparent;color:#e9e5f5;font-weight:650;cursor:pointer}
+    .menu-panel button:hover{background:rgba(167,139,250,.13);color:#c4b5fd}
+    .nav-inner{position:relative}
+    .home-hero{min-height:250px;align-items:center;padding:42px 38px;border:1px solid rgba(167,139,250,.16);border-radius:22px;background:radial-gradient(ellipse at 85% 30%,rgba(124,58,237,.24),transparent 36%),linear-gradient(120deg,#111522,#0c1018 70%);margin-bottom:38px}
+    .home-hero h1{font-size:clamp(32px,5vw,54px);letter-spacing:-1.8px;margin:8px 0 12px}
+    .home-hero p{max-width:650px;line-height:1.7}
+    .eyebrow{font-size:10px;letter-spacing:2px;font-weight:850;color:#b9a4ff}
+    .home-live-line{display:flex;align-items:center;gap:9px;margin-top:22px;color:#c8d0dc;font-size:12px;font-weight:650}
+    .live-dot{width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 5px #ef444422}
+    .home-feed-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 20px}
+    .home-feed-heading h2{font-size:25px;margin:7px 0}
+    .home-feed-heading p{font-size:13px;color:var(--text-secondary)}
+    .quiet-button{border:1px solid var(--border);background:#111722;color:#c7b8ff;padding:10px 14px;border-radius:9px;font-weight:700;cursor:pointer}
+    .menu-section{display:none}
+    .menu-section.is-open{display:block}
+    #eventsGrid .card{min-height:280px}
+    #eventsGrid .card img{height:155px!important}
+    #eventsGrid .card-body{gap:12px}
+    #eventsGrid .card-body .btn-gold{background:#a3ff12;color:#111b08;min-width:105px}
+    .event-state{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;background:#17231a;color:#a3ff12;font-size:10px;font-weight:850;letter-spacing:.7px}
+    .event-state.live{background:#32151a;color:#ff7c89}
+    .auth-shell{max-width:480px;width:100%;margin:0 auto;padding:26px 18px;border:1px solid rgba(167,139,250,.24);background:radial-gradient(ellipse at 10% 0%,rgba(139,92,246,.19),transparent 40%),#0c1018}
+    .auth-card{background:#111722;color:#f3f5f9;border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 70px #0008}
+    .auth-accent{background:linear-gradient(90deg,#7c3aed,#a78bfa,#a3ff12)}
+    .auth-card h2{color:#f6f3ff;font-size:25px}
+    .auth-subtitle{color:#a8afbd}
+    .auth-field{color:#d7d4e2}
+    .auth-field .field-input{background:#090d14;color:#f5f5f8;border:1px solid #303747}
+    .auth-switch{color:#a8afbd}
+    .auth-text-button,.auth-switch button{color:#c4b5fd}
+    .auth-submit{background:#a3ff12;color:#111b08}
+    .auth-shell .resend-form{border-color:#2a3140}
+    body.auth-page{min-height:100vh}
+    body.auth-page .navbar{display:none}
+    body.auth-page .container{min-height:100vh;max-width:none;padding:24px;display:flex;align-items:center;justify-content:center}
+    body.auth-page .container>:not(#authPanel):not(#toast){display:none!important}
+    body.auth-page #authPanel{display:block!important;max-width:520px;margin:0 auto}
+    body.auth-page #authPanel[hidden]{display:block!important}
+    body.auth-page .auth-brand{margin-bottom:22px}
+    body.auth-page .auth-tabs{display:none}
+    body.auth-page .auth-card{border-radius:16px}
+    body.auth-page .auth-shell{box-shadow:0 28px 90px #0009}
+    @media(max-width:650px){.home-hero{padding:30px 22px;min-height:220px}.home-feed-heading{align-items:flex-start;flex-direction:column}.menu-panel{right:14px}body.auth-page .container{padding:18px 12px}body.auth-page .auth-shell{margin:0;padding:20px 12px}}
+
   </style>
 </head>
 <body>
@@ -280,11 +329,18 @@
         </div>
       </div>
 
-      <nav class="nav-links" aria-label="Primary Navigation">
-        <button type="button" class="nav-link active" data-target="eventsGrid">Events</button>
-        <button type="button" class="nav-link" data-target="createEventPanel">Create Tournament</button>
-        <button type="button" class="nav-link" data-target="matchSubmitPanel">Submit Result</button>
-      </nav>
+      <div class="nav-actions">
+        <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="menuPanel">Menu <span aria-hidden="true">☰</span></button>
+        <div class="menu-panel" id="menuPanel" hidden>
+          <button type="button" data-target="eventsGrid">Discover tournaments</button>
+          <button type="button" data-target="createEventPanel">Create tournament</button>
+          <button type="button" data-target="matchSubmitPanel">Submit match result</button>
+          <button type="button" data-target="leaderboardsPanel">Leaderboards</button>
+          <button type="button" data-target="publicProfilePanel">Player profiles</button>
+          <button type="button" data-target="messagesPanel">Messages</button>
+          <button type="button" data-target="streamsPanel">Live streams</button>
+        </div>
+      </div>
 
       <div class="nav-actions">
         <button type="button" class="zp-pill" id="zpBtn">
@@ -299,18 +355,19 @@
   <main class="container">
     <div id="toast" class="toast" role="status"></div>
 
-    <section class="hero">
+    <section class="hero home-hero">
       <div>
-        <div style="font-size:11px;font-weight:700;letter-spacing:1.6px;color:var(--gold);text-transform:uppercase;margin-bottom:8px;">Tournament Discovery</div>
-        <h1>Find Your Arena. Win More.</h1>
-        <p>Discover tournaments, compete with players, and build your standing across your favourite games.</p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
-          <button type="button" class="btn-gold" id="createTournamentHeroBtn">Create Tournament</button>
-          <button type="button" class="nav-link" id="browseTournamentsBtn">Browse Tournaments</button>
-        </div>
+        <div class="eyebrow">THE COMPETITIVE GAMING NETWORK</div>
+        <h1>Play bigger. Compete together.</h1>
+        <p>Follow the action, discover tournaments hosted by the community, and make your next move.</p>
+        <div class="home-live-line"><span class="live-dot"></span><span>Community tournaments and live updates</span></div>
       </div>
     </section>
-
+    <section class="home-feed-heading">
+      <div><div class="eyebrow">COMMUNITY ARENA</div><h2>Ongoing tournaments</h2><p>Real competitions hosted by ZELOS members.</p></div>
+      <button type="button" class="quiet-button" id="browseTournamentsBtn">Explore all tournaments</button>
+    </section>
+    <section class="menu-section" id="tournamentTools">
     <form class="toolbar" id="filterForm">
       <input id="searchInput" class="field-input" type="search" placeholder="Search events or games" />
       <select id="gameSelect" class="field-select">
@@ -324,9 +381,10 @@
       <button type="submit" class="btn-gold">Unlock Private Event</button>
     </form>
 
+    </section>
     <section class="grid" id="eventsGrid"></section>
 
-    <section class="panel requires-auth" id="createEventPanel">
+    <section class="panel menu-section requires-auth" id="createEventPanel">
       <h3>Create Event (Single Image)</h3>
       <form id="createEventForm" enctype="multipart/form-data">
         <div class="form-grid">
@@ -355,7 +413,7 @@
       </form>
     </section>
 
-    <section class="panel requires-auth" id="matchSubmitPanel">
+    <section class="panel menu-section requires-auth" id="matchSubmitPanel">
       <h3>Submit Match Score &amp; Screenshot</h3>
       <form id="matchSubmitForm" enctype="multipart/form-data">
         <div class="form-grid">
@@ -375,10 +433,6 @@
       </div>
       <div class="auth-card">
         <div class="auth-accent"></div>
-        <div class="auth-tabs" role="tablist" aria-label="Account access">
-          <button type="button" class="auth-tab active" id="showLoginTab" role="tab" aria-selected="true">Sign In</button>
-          <button type="button" class="auth-tab" id="showRegisterTab" role="tab" aria-selected="false">Create Account</button>
-        </div>
         <div id="loginView">
           <h2>Sign In to Your Account</h2>
           <p class="auth-subtitle">Enter your email and password to continue.</p>
@@ -388,7 +442,7 @@
             <button type="submit" class="auth-submit">Sign In</button>
           </form>
           <button type="button" class="auth-text-button" id="showForgotForm" hidden>Forgot your password?</button>
-          <button type="button" class="auth-text-button" id="showResendForm">Resend verification email</button>
+          <button type="button" class="auth-text-button" id="showResendForm" hidden>Resend verification email</button>
           <p class="auth-switch">Don't have an account yet? <button type="button" id="inlineRegisterLink">Register</button></p>
         </div>
         <div id="registerView" hidden>
@@ -421,7 +475,7 @@
       </div>
     </section>
 
-    <section class="panel requires-auth" id="profileSetupPanel" style="display:none;">
+    <section class="panel menu-section requires-auth" id="profileSetupPanel" style="display:none;">
       <h3>Complete Your ZELOS Profile</h3>
       <p>Choose your public identity and favourite games. Your four welcome Z points are added once this step is complete.</p>
       <form id="profileSetupForm" class="form-grid">
@@ -439,7 +493,7 @@
     </section>
 
 
-    <section class="panel" id="publicProfilePanel">
+    <section class="panel menu-section" id="publicProfilePanel">
       <h3>Player Profile and Game Statistics</h3>
       <form id="viewProfileForm" class="toolbar">
         <input id="viewProfileUsername" class="field-input" placeholder="Enter a player's username" required />
@@ -447,7 +501,7 @@
       </form>
       <div id="publicProfileResults" class="card-meta"></div>
     </section>
-    <section class="panel" id="leaderboardsPanel">
+    <section class="panel menu-section" id="leaderboardsPanel">
       <h3>Player Leaderboards</h3>
       <div class="toolbar">
         <select id="leaderboardGame" class="field-select"><option value="">Overall leaderboard</option></select>
@@ -456,7 +510,7 @@
       <div id="leaderboardResults" class="card-meta">Select a game or view overall rankings.</div>
     </section>
 
-    <section class="panel requires-auth" id="messagesPanel">
+    <section class="panel menu-section requires-auth" id="messagesPanel">
       <h3>Private Messages</h3>
       <form id="loadMessagesForm" class="toolbar">
         <input id="messageUsername" class="field-input" placeholder="User's unique username" required />
@@ -469,7 +523,7 @@
       </form>
     </section>
 
-    <section class="panel requires-auth" id="streamsPanel">
+    <section class="panel menu-section requires-auth" id="streamsPanel">
       <h3>Live Match Streaming</h3>
       <p>Hosts can publish a live broadcast link from YouTube, Twitch, Kick, or another HTTPS streaming provider.</p>
       <form id="publishStreamForm" class="form-grid">
@@ -579,33 +633,38 @@
     function renderEvents() {
       const grid = document.getElementById('eventsGrid');
       if (!state.events.length) {
-        grid.innerHTML = '<div class="panel" style="grid-column:1/-1;">No events found.</div>';
+        grid.innerHTML = '<div class="panel" style="grid-column:1/-1;"><strong>No community tournaments yet.</strong><p class="card-meta" style="margin-top:8px;">When a player hosts a tournament, its details and prize pool will appear here.</p></div>';
         return;
       }
-      grid.innerHTML = state.events.map((ev) => `
+      grid.innerHTML = state.events.map((ev) => {
+        const status = String(ev.status || 'upcoming').toLowerCase();
+        const live = status === 'live' || status === 'ongoing';
+        const date = ev.starts_at ? new Date(ev.starts_at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}) : 'Date to be announced';
+        const prize = Number(ev.guaranteed_prize_pool || 0).toLocaleString();
+        const safe = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        const title = safe(ev.title || 'Tournament'), game = safe(ev.game_name || 'Community tournament');
+        return `
         <article class="card">
-          ${ev.image_url ? `<img src="${ev.image_url}" alt="${ev.title}" style="height:120px;width:100%;object-fit:cover;" />` : ''}
+          ${ev.image_url ? `<img src="${ev.image_url}" alt="${title}" loading="lazy" />` : ''}
           <div class="card-top">
-            <div style="font-size:11px;font-weight:700;color:var(--gold-bright);">${ev.game_name || ''}</div>
-            <h3 class="card-title">${ev.title}</h3>
-            <div class="card-meta">${String(ev.event_type || '').toUpperCase()} | Cap: ${ev.max_players}</div>
+            <span class="event-state ${live ? 'live' : ''}">${live ? 'LIVE NOW' : safe(status.toUpperCase())}</span>
+            <div style="font-size:11px;font-weight:750;color:var(--gold-bright);margin-top:12px;">${game}</div>
+            <h3 class="card-title">${title}</h3>
+            <div class="card-meta">Hosted by @${safe(ev.host_username || 'ZELOS member')} · ${date}</div>
           </div>
           <div class="card-body">
-            <div class="card-meta">Fee: ${ev.entry_fee} | Pool: ${ev.guaranteed_prize_pool}</div>
-            <button type="button" class="btn-gold reg-btn" data-id="${ev.id}" >Join Tournament</button>
+            <div><div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Total prize</div><strong style="font-size:17px;color:#a3ff12;">${prize}</strong></div>
+            <button type="button" class="btn-gold reg-btn" data-id="${ev.id}">Join</button>
           </div>
-        </article>
-      `).join('');
-
+        </article>`;
+      }).join('');
       grid.querySelectorAll('.reg-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           try {
             if (!state.user) { openAuth('login'); notify('Sign in to join this tournament.'); return; }
             await api(`/api/events/${btn.dataset.id}/register`, { method: 'POST' });
-            notify('Registered for event.');
-          } catch (err) {
-            notify(err.message, true);
-          }
+            notify('You have joined the tournament.');
+          } catch (err) { notify(err.message, true); }
         });
       });
     }
@@ -716,16 +775,23 @@
       document.getElementById('resendVerificationForm').hidden = true;
       document.getElementById('forgotPasswordForm').hidden = true;
       document.getElementById('showForgotForm').hidden = true;
+      document.getElementById('showResendForm').hidden = true;
       document.getElementById('resetPasswordForm').hidden = true;
-      document.getElementById('showLoginTab').classList.toggle('active', login);
-      document.getElementById('showRegisterTab').classList.toggle('active', !login);
-      document.getElementById('showLoginTab').setAttribute('aria-selected', String(login));
-      document.getElementById('showRegisterTab').setAttribute('aria-selected', String(!login));
     }
-    document.getElementById('showLoginTab').addEventListener('click', () => showAuthView('login'));
-    document.getElementById('showRegisterTab').addEventListener('click', () => showAuthView('register'));
-    document.getElementById('inlineRegisterLink').addEventListener('click', () => showAuthView('register'));
-    document.getElementById('inlineLoginLink').addEventListener('click', () => showAuthView('login'));
+    function setAuthPage(view, updateHistory = true) {
+      const page = view === 'register' ? 'register' : 'login';
+      document.body.classList.add('auth-page');
+      document.getElementById('authPanel').hidden = false;
+      showAuthView(page);
+      if (updateHistory) history.pushState({ zelosAuth: page }, '', page === 'register' ? '/register' : '/signin');
+    }
+    document.getElementById('inlineRegisterLink').addEventListener('click', () => setAuthPage('register'));
+    document.getElementById('inlineLoginLink').addEventListener('click', () => setAuthPage('login'));
+    window.addEventListener('popstate', () => {
+      const path = window.location.pathname;
+      if (path === '/register' || path === '/signin') setAuthPage(path === '/register' ? 'register' : 'login', false);
+      else { document.body.classList.remove('auth-page'); document.getElementById('authPanel').hidden = true; }
+    });
     document.getElementById('showForgotForm').addEventListener('click', () => {
       document.getElementById('forgotPasswordForm').hidden = false;
       document.getElementById('forgotPasswordForm').scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -741,6 +807,7 @@
     });
     const resetToken = new URLSearchParams(window.location.search).get('reset_password');
     if (resetToken) {
+      document.body.classList.add('auth-page');
       document.getElementById('authPanel').hidden = false;
       document.getElementById('loginView').hidden = true;
       document.getElementById('registerView').hidden = true;
@@ -772,12 +839,15 @@
         state.token = res.token;
         localStorage.setItem('zelos_token', res.token);
         notify(`Signed in as ${res.user.username}`);
+        document.body.classList.remove('auth-page');
+        history.replaceState({}, document.title, '/');
         await init();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         notify(err.message, true);
         if (err.message.toLowerCase().includes('invalid credentials')) document.getElementById('showForgotForm').hidden = false;
         if (err.message.toLowerCase().includes('verify')) {
+          document.getElementById('showResendForm').hidden = false;
           const resendForm = document.getElementById('resendVerificationForm');
           resendForm.hidden = false;
           resendForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -793,7 +863,7 @@
         const email = String(fd.get('email') || '');
         const res = await api('/api/auth/register', { method: 'POST', body: fd });
         notify(res.message || 'Verification email sent. Check your inbox and spam folder.');
-        showAuthView('login');
+        setAuthPage('login');
         const loginEmail = document.querySelector('#loginForm [name="identifier"]');
         if (loginEmail) loginEmail.value = email;
         e.target.reset();
@@ -817,16 +887,12 @@
     });
 
     const verificationStatus = new URLSearchParams(window.location.search).get('email_verification');
-    if (verificationStatus === 'success') notify('Email verified successfully. You can now sign in.');
+    if (verificationStatus === 'success') { setAuthPage('login', false); notify('Email verified successfully. You can now sign in.'); }
     if (verificationStatus === 'invalid') notify('This verification link is invalid, expired, or already used.', true);
     if (verificationStatus === 'error') notify('Email verification could not be completed. Please try again.', true);
     if (verificationStatus) window.history.replaceState({}, document.title, window.location.pathname);
 
-    function openAuth(view = 'login') {
-      showAuthView(view);
-      document.getElementById('authPanel').hidden = false;
-      document.getElementById('authPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    function openAuth(view = 'login') { setAuthPage(view); }
     document.getElementById('authBtn').addEventListener('click', () => {
       if (state.user) {
         state.token = '';
@@ -835,6 +901,8 @@
         document.getElementById('authBtn').textContent = 'Sign In';
         document.body.classList.add('signed-out');
         document.getElementById('authPanel').hidden = true;
+        document.body.classList.remove('auth-page');
+        history.replaceState({}, document.title, '/');
         document.getElementById('profileSetupPanel').style.display = 'none';
         notify('Signed out.');
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -843,6 +911,11 @@
       openAuth('login');
     });
 
+    document.getElementById('menuToggle').addEventListener('click', () => {
+      const panel = document.getElementById('menuPanel');
+      panel.hidden = !panel.hidden;
+      document.getElementById('menuToggle').setAttribute('aria-expanded', String(!panel.hidden));
+    });
     document.querySelectorAll('[data-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!state.user && ['createEventPanel','matchSubmitPanel'].includes(btn.dataset.target)) {
@@ -851,14 +924,17 @@
           return;
         }
         const el = document.getElementById(btn.dataset.target);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('menuPanel').hidden = true;
+        if (btn.dataset.target === 'eventsGrid') {
+          document.getElementById('tournamentTools').classList.add('is-open');
+          el?.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+        if (el) { el.classList.add('is-open'); el.scrollIntoView({ behavior: 'smooth' }); }
       });
     });
-    document.getElementById('createTournamentHeroBtn').addEventListener('click', () => {
-      if (!state.user) { openAuth('login'); notify('Sign in to create a tournament.'); return; }
-      document.getElementById('createEventPanel').scrollIntoView({ behavior: 'smooth' });
-    });
     document.getElementById('browseTournamentsBtn').addEventListener('click', () => {
+      document.getElementById('tournamentTools').classList.add('is-open');
       document.getElementById('eventsGrid').scrollIntoView({ behavior: 'smooth' });
     });
     document.getElementById('addRoundDeadline').addEventListener('click', () => {
@@ -979,6 +1055,8 @@
       } catch(err) { notify(err.message, true); }
     });
 
+    const initialPath = window.location.pathname;
+    if (initialPath === '/signin' || initialPath === '/register' || resetToken) setAuthPage(initialPath === '/register' ? 'register' : 'login', false);
     init();
   </script>
 </body>
