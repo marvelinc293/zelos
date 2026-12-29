@@ -624,7 +624,12 @@
       try {
         const res = await fetch(url, { ...options, headers });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+        if (!res.ok) {
+          const error = new Error(data.error || `Error ${res.status}`);
+          error.code = data.code;
+          error.status = res.status;
+          throw error;
+        }
         return data;
       } finally {
         pendingRequests = Math.max(0, pendingRequests - 1);
