@@ -98,6 +98,58 @@ router.patch('/me', requireAuth, async (req, res) => {
   }
 });
 
+router.post('/me/complete', requireAuth, async (req, res) => {
+  try {
+    const { username, display_name, avatar_url, gender, favorite_game_ids } = req.body || {};
+    const cleanUsername = String(username || '').trim().toLowerCase();
+    const cleanName = String(display_name || '').trim();
+    const cleanAvatar = String(avatar_url || '').trim();
+    const cleanGender = String(gender || '').trim().toLowerCase();
+    const gameIds = [...new Set((Array.isArray(favorite_game_ids) ? favorite_game_ids : [])
+      .map((id) => Number.parseInt(id, 10)).filter(Number.isInteger))].slice(0, 20);
+    if (!/^[a-z0-9_]{3,32}$/.test(cleanUsername) || !cleanName || cleanName.length > 64 ||
+        !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
+        !/^https:\/\//i.test(cleanAvatar) || gameIds.length === 0) {
+      return res.status(400).json({ error: 'Enter a unique username, name, profile image URL, gender, and at least one favourite game.' });
+    }
+    const result = await withTransaction(async (client) => {
+      const current = await client.query('SELECT onboarding_completed FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+      if (!current.rows[0]) throw new Error('USER_NOT_FOUND');
+      const games = await client.query('SELECT id FROM games WHERE id = ANY($1::int[]) AND status = \'active\'', [gameIds]);
+      if (games.rows.length !== gameIds.length) throw new Error('INVALID_GAMES');
+      const updated = await client.query(
+        `UPDATE users SET username = $1, display_name = $2, avatar_url = $3,
+           gender = $4, onboarding_completed = TRUE, updated_at = NOW()
+         WHERE id = $5 RETURNING id, username, display_name, email, avatar_url, gender, onboarding_completed, role`,
+        [cleanUsername, cleanName, cleanAvatar, cleanGender, req.user.id]
+      );
+      await client.query('DELETE FROM user_favorite_games WHERE user_id = $1', [req.user.id]);
+      for (const gameId of gameIds) {
+        await client.query('INSERT INTO user_favorite_games (user_id, game_id) VALUES ($1, $2)', [req.user.id, gameId]);
+        await client.query(
+          `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
+           VALUES ($1, $2, 0, 0, 0, 0, 1200)
+           ON CONFLICT DO NOTHING`,
+          [req.user.id, gameId]
+        );
+      }
+      if (!current.rows[0].onboarding_completed) {
+        await client.query(
+          `INSERT INTO points_transactions (user_id, delta, reason)
+           VALUES ($1, 4, 'Welcome bonus: four free tournament hosting credits')`,
+          [req.user.id]
+        );
+      }
+      return updated.rows[0];
+    });
+    return res.json({ ok: true, user: result, welcome_points: 4, message: 'Profile completed. Four ZELOS Points have been added.' });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken. Choose another.' });
+    if (err.message === 'INVALID_GAMES') return res.status(400).json({ error: 'One or more selected games are unavailable.' });
+    return res.status(500).json({ error: 'Could not complete your profile.' });
+  }
+});
+
 router.put('/me/game-ids', requireAuth, async (req, res) => {
   try {
     const { game_id, in_game_id } = req.body || {};
