@@ -9,6 +9,8 @@ if (!env.databaseUrl) {
 
 export const pool = new Pool({
   connectionString: env.databaseUrl || undefined,
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 5000,
   ssl:
     env.nodeEnv === 'production'
       ? { rejectUnauthorized: false }
