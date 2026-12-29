@@ -357,10 +357,17 @@
     .feature-carousel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
     .feature-card{position:relative;min-height:260px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border:1px solid var(--border);border-radius:18px;background:#111827;isolation:isolate}
     .feature-card:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 12%,rgba(5,8,14,.92) 100%);z-index:-1}
-    .feature-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.68}
+    .feature-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.82}
     .feature-card-content{padding:18px;display:grid;gap:8px}
-    .feature-game{display:flex;align-items:center;gap:8px;color:#fff;font-size:12px;font-weight:750}
-    .feature-game img{width:30px;height:30px;object-fit:contain;background:#101522;border:1px solid #ffffff33;border-radius:8px;padding:3px}
+    .feature-game{display:flex;align-items:center;gap:7px;color:#fff;font-size:11px;font-weight:800}
+    .feature-game-badge{position:absolute;top:13px;left:13px;z-index:3;display:inline-flex;align-items:center;gap:7px;max-width:calc(100% - 26px);padding:6px 10px 6px 6px;border:1px solid #ffffff55;border-radius:999px;background:rgba(10,14,23,.82);backdrop-filter:blur(10px);box-shadow:0 5px 18px #0006}
+    .feature-game img{width:25px;height:25px;flex:0 0 25px;object-fit:contain;background:#101522;border:1px solid #ffffff33;border-radius:50%;padding:3px}
+    .feature-game span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .live-card-media{position:relative;width:130px;min-height:112px}
+    .live-card-media>img{width:100%;height:100%;min-height:112px;object-fit:cover;border-radius:9px;display:block}
+    .live-game-badge{position:absolute;left:5px;top:5px;display:flex;align-items:center;gap:4px;max-width:calc(100% - 10px);padding:4px 6px;border-radius:999px;background:rgba(10,14,23,.86);border:1px solid #ffffff44;color:#fff;font-size:9px;font-weight:800;backdrop-filter:blur(8px)}
+    .live-game-badge img{width:17px;height:17px;object-fit:contain;border-radius:50%;background:#111;padding:2px;flex:0 0 17px}
+    .live-game-badge span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .feature-card h3{font-size:19px;color:#fff}.feature-card p{font-size:12px;color:#d7dbe5}
     .feature-card-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
     .carousel-empty{grid-column:1/-1;padding:26px;border:1px dashed var(--border);border-radius:14px;color:var(--text-secondary);text-align:center}
@@ -369,7 +376,7 @@
     .carousel-page.active{width:25px;background:var(--gold)}
     .live-carousel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .live-card{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
-    .live-card>img{width:130px;height:100%;min-height:112px;object-fit:cover;border-radius:9px}
+    .live-card-media{width:130px}.live-card-media>img{width:100%;height:100%;min-height:112px;object-fit:cover;border-radius:9px}
     .live-card h3{font-size:15px;margin:8px 0}.live-card p{font-size:12px;color:var(--text-secondary)}
     .live-label{display:inline-flex;align-items:center;gap:6px;color:#fb7185;font-size:10px;font-weight:850;letter-spacing:1px}
     .live-label:before{content:'';width:7px;height:7px;background:#ef4444;border-radius:50%;box-shadow:0 0 0 4px #ef444422}
@@ -404,7 +411,7 @@
     .event-game-heading h2{color:white}.event-game-heading p{color:#d4d9e5}
     .chat-back{display:none;border:0;background:transparent;color:var(--gold-bright);font-weight:800;cursor:pointer}
     @media(max-width:900px){.feature-carousel{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-    @media(max-width:650px){.home-section-heading{align-items:flex-start;flex-direction:column}.feature-carousel,.live-carousel{grid-template-columns:1fr}.feature-card{min-height:225px}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-card{min-height:185px}.live-card{grid-template-columns:100px minmax(0,1fr)}.live-card>img{width:100px;min-height:105px}.chat-shell{display:block;height:590px;min-height:590px}.chat-sidebar{height:100%;border:0}.chat-main{display:none;height:100%;min-height:0}.chat-shell.chat-active .chat-sidebar{display:none}.chat-shell.chat-active .chat-main{display:flex}.chat-thread{max-height:none}.chat-back{display:inline-flex}.chat-peer{gap:8px}.chat-peer .peer-name{flex:1}.conversation-list{max-height:none}.chat-compose{position:sticky;bottom:0}}
+    @media(max-width:650px){.home-section-heading{align-items:flex-start;flex-direction:column}.feature-carousel,.live-carousel{grid-template-columns:1fr}.feature-card{min-height:225px}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-card{min-height:185px}.live-card{grid-template-columns:100px minmax(0,1fr)}.live-card-media{width:100px;min-height:105px}.live-card-media>img{width:100px;min-height:105px}.chat-shell{display:block;height:590px;min-height:590px}.chat-sidebar{height:100%;border:0}.chat-main{display:none;height:100%;min-height:0}.chat-shell.chat-active .chat-sidebar{display:none}.chat-shell.chat-active .chat-main{display:flex}.chat-thread{max-height:none}.chat-back{display:inline-flex}.chat-peer{gap:8px}.chat-peer .peer-name{flex:1}.conversation-list{max-height:none}.chat-compose{position:sticky;bottom:0}}
     
     .chat-shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:470px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#0b1019}
     .chat-sidebar{border-right:1px solid var(--border);background:#0e1420}.chat-search{display:flex;gap:7px;padding:12px;border-bottom:1px solid var(--border)}
@@ -881,9 +888,9 @@
       const pageSize=3,totalPages=Math.max(1,Math.ceil(publicEvents.length/pageSize));featuredPage=Math.min(featuredPage,totalPages-1);
       const featured=publicEvents.slice(featuredPage*pageSize,(featuredPage+1)*pageSize);
       document.getElementById('featuredCarousel').innerHTML=featured.length?featured.map(ev=>{
-        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),cover=game?.cover_asset||asset;
+        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
         const reward=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' prize pool':'3 / 2 / 1 ZELOS Points';
-        return '<article class="feature-card"><img src="'+safeText(cover)+'" alt="'+safeText(ev.game_name)+' game cover" loading="lazy"><div class="feature-card-content"><div class="feature-game"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+' · '+safeText(ev.event_type)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
+        return '<article class="feature-card"><img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background" loading="lazy"><div class="feature-game feature-game-badge"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo"><span>'+safeText(ev.game_name)+'</span></div><div class="feature-card-content"><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
       }).join(''):'<div class="carousel-empty">No public tournaments or leagues have been published yet.</div>';
       document.querySelectorAll('#featuredPagination .carousel-page').forEach(x=>x.remove());
       document.getElementById('featuredPagination').innerHTML=Array.from({length:totalPages},(_,i)=>'<button type="button" class="carousel-page '+(i===featuredPage?'active':'')+'" data-page="'+i+'" aria-label="Featured page '+(i+1)+'"></button>').join('');
@@ -893,8 +900,8 @@
       const livePages=Math.max(1,Math.ceil(live.length/2));livePage=Math.min(livePage,livePages-1);
       const liveItems=live.slice(livePage*2,(livePage+1)*2);
       document.getElementById('liveCarousel').innerHTML=liveItems.length?liveItems.map(ev=>{
-        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),cover=game?.cover_asset||asset;
-        return '<article class="live-card"><img src="'+safeText(cover)+'" alt="'+safeText(ev.game_name)+' game cover"><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><div class="game-logo-row"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p>'+(ev.live_stream_url?'<a class="quiet-button" href="'+safeText(ev.live_stream_url)+'" target="_blank" rel="noopener noreferrer">Watch live stream</a>':'<button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button>')+'</div></article>';
+        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
+        return '<article class="live-card"><div class="live-card-media"><img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background"><span class="live-game-badge"><img src="'+safeText(asset)+'" alt=""> <span>'+safeText(ev.game_name)+'</span></span></div><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p>'+(ev.live_stream_url?'<a class="quiet-button" href="'+safeText(ev.live_stream_url)+'" target="_blank" rel="noopener noreferrer">Watch live stream</a>':'<button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button>')+'</div></article>';
       }).join(''):'<div class="carousel-empty">No live leagues or streams at the moment. Check back for the next match.</div>';
       document.getElementById('livePagination').innerHTML=Array.from({length:livePages},(_,i)=>'<button type="button" class="carousel-page '+(i===livePage?'active':'')+'" data-page="'+i+'" aria-label="Live page '+(i+1)+'"></button>').join('');
       document.querySelectorAll('#livePagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{livePage=Number(b.dataset.page);renderHomeCarousels();}));
