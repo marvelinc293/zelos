@@ -350,6 +350,57 @@
     .menu-panel{left:12px;right:auto}
     .zp-pill{background:linear-gradient(135deg,#292044,#111722);border:1px solid rgba(196,181,253,.55);box-shadow:0 0 18px rgba(167,139,250,.12);color:#e9ddff}
     .chat-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+    .home-feature-section,.home-live-section,.game-showcase-section{margin-bottom:34px}
+    .home-section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 16px}
+    .home-section-heading h1,.home-section-heading h2{font-size:clamp(23px,3vw,32px);margin:6px 0}
+    .home-section-heading p{font-size:13px;color:var(--text-secondary)}
+    .feature-carousel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+    .feature-card{position:relative;min-height:260px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border:1px solid var(--border);border-radius:18px;background:#111827;isolation:isolate}
+    .feature-card:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 12%,rgba(5,8,14,.92) 100%);z-index:-1}
+    .feature-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.68}
+    .feature-card-content{padding:18px;display:grid;gap:8px}
+    .feature-game{display:flex;align-items:center;gap:8px;color:#fff;font-size:12px;font-weight:750}
+    .feature-game img{width:30px;height:30px;object-fit:contain;background:#101522;border:1px solid #ffffff33;border-radius:8px;padding:3px}
+    .feature-card h3{font-size:19px;color:#fff}.feature-card p{font-size:12px;color:#d7dbe5}
+    .feature-card-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .carousel-empty{grid-column:1/-1;padding:26px;border:1px dashed var(--border);border-radius:14px;color:var(--text-secondary);text-align:center}
+    .carousel-pagination{display:flex;justify-content:center;gap:7px;margin:14px 0 0}
+    .carousel-page{width:9px;height:9px;padding:0;border:0;border-radius:20px;background:#626b7c;cursor:pointer}
+    .carousel-page.active{width:25px;background:var(--gold)}
+    .live-carousel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .live-card{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
+    .live-card>img{width:130px;height:100%;min-height:112px;object-fit:cover;border-radius:9px}
+    .live-card h3{font-size:15px;margin:8px 0}.live-card p{font-size:12px;color:var(--text-secondary)}
+    .live-label{display:inline-flex;align-items:center;gap:6px;color:#fb7185;font-size:10px;font-weight:850;letter-spacing:1px}
+    .live-label:before{content:'';width:7px;height:7px;background:#ef4444;border-radius:50%;box-shadow:0 0 0 4px #ef444422}
+    .game-showcase-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .game-showcase-card{position:relative;min-height:210px;overflow:hidden;border-radius:15px;border:1px solid var(--border);background:linear-gradient(145deg,#20283b,#10141f);display:flex;flex-direction:column;justify-content:flex-end}
+    .game-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;transition:transform .25s ease}
+    .game-showcase-card:hover .game-cover{transform:scale(1.05)}
+    .game-showcase-card:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 10%,rgba(5,8,14,.94));pointer-events:none}
+    .game-showcase-info{position:relative;z-index:1;padding:14px;display:grid;gap:8px;color:#fff}
+    .game-logo-row{display:flex;align-items:center;gap:8px;font-weight:850;font-size:14px}
+    .game-logo-row img{width:34px;height:34px;object-fit:contain;padding:3px;background:#101522;border:1px solid #ffffff44;border-radius:8px}
+    .game-showcase-info small{font-size:10px;color:#cbd5e1}
+    .game-host-button{width:100%;padding:9px 10px;border:0;border-radius:8px;background:var(--zelos-accent-gradient,linear-gradient(120deg,#a78bfa,#22c55e));color:#10131b;font-weight:850;font-size:11px;cursor:pointer}
+    .chat-shell{height:620px;min-height:620px;grid-template-columns:310px minmax(0,1fr);background:#0b141b;border-color:#25333d}
+    .chat-sidebar{display:flex;flex-direction:column;min-height:0;background:#101b24}
+    .chat-search{padding:14px;background:#101b24}.chat-search .field-input{border-radius:20px;background:#1d2a34}
+    .conversation-list{overflow-y:auto;flex:1;align-content:start;gap:2px;padding:4px}
+    .conversation-item{position:relative;min-height:70px;padding:12px 13px 12px 58px;border-radius:0;border-bottom:1px solid #ffffff0d}
+    .conversation-item:before{content:attr(data-initial);position:absolute;left:10px;top:15px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#6845a4,#246a62);color:white;font-weight:850}
+    .conversation-item strong{font-size:13px}.conversation-item small{font-size:11px}
+    .chat-main{background:#0b141b;min-height:0;height:100%}
+    .chat-peer{display:flex;align-items:center;gap:10px;min-height:66px;background:#1b2a34;border-color:#ffffff10}
+    .chat-thread{max-height:none;min-height:0;background-color:#0b141b;background-image:radial-gradient(#ffffff08 1px,transparent 1px);background-size:18px 18px}
+    .chat-bubble{max-width:min(76%,520px);padding:9px 12px;border-radius:10px;font-size:13px;box-shadow:0 1px 1px #0004}
+    .chat-bubble.mine{background:#075e54;border-bottom-right-radius:3px}.chat-bubble.theirs{background:#202c33;border-bottom-left-radius:3px}
+    .chat-compose{background:#1b2a34;border:0;align-items:center;padding:12px 15px}
+    .chat-compose .field-input{height:42px;border:0;border-radius:22px;background:#263640;padding:0 16px}
+    .chat-back{display:none;border:0;background:transparent;color:var(--gold-bright);font-weight:800;cursor:pointer}
+    @media(max-width:900px){.feature-carousel{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:650px){.home-section-heading{align-items:flex-start;flex-direction:column}.feature-carousel,.live-carousel{grid-template-columns:1fr}.feature-card{min-height:225px}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-card{min-height:185px}.live-card{grid-template-columns:100px minmax(0,1fr)}.live-card>img{width:100px;min-height:105px}.chat-shell{display:block;height:590px;min-height:590px}.chat-sidebar{height:100%;border:0}.chat-main{display:none;height:100%;min-height:0}.chat-shell.chat-active .chat-sidebar{display:none}.chat-shell.chat-active .chat-main{display:flex}.chat-thread{max-height:none}.chat-back{display:inline-flex}.chat-peer{gap:8px}.chat-peer .peer-name{flex:1}.conversation-list{max-height:none}.chat-compose{position:sticky;bottom:0}}
+    
     .chat-shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:470px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#0b1019}
     .chat-sidebar{border-right:1px solid var(--border);background:#0e1420}.chat-search{display:flex;gap:7px;padding:12px;border-bottom:1px solid var(--border)}
     .chat-search .field-input{min-width:0}.conversation-list{padding:8px;display:grid;align-content:start;gap:5px}
@@ -464,17 +515,19 @@
   <main class="container">
     <div id="toast" class="toast" role="status"></div>
 
-    <section class="hero home-hero home-page-part">
-      <div>
-        <div class="eyebrow">THE COMPETITIVE GAMING NETWORK</div>
-        <h1>Play bigger. Compete together.</h1>
-        <p>Follow the action, discover tournaments hosted by the community, and make your next move.</p>
-        <div class="home-live-line"><span class="live-dot"></span><span>Community tournaments and live updates</span></div>
-      </div>
+    <section class="home-feature-section home-page-part">
+      <div class="home-section-heading"><div><span class="eyebrow">ZELOS SPOTLIGHT</span><h1>Top public tournaments & leagues</h1><p>Discover featured competitions and join the action.</p></div><button type="button" class="quiet-button" id="browseTournamentsBtn">Explore all</button></div>
+      <div class="feature-carousel" id="featuredCarousel"><div class="carousel-empty">Loading public tournaments…</div></div>
+      <div class="carousel-pagination" id="featuredPagination" aria-label="Featured tournament pages"></div>
     </section>
-    <section class="home-feed-heading home-page-part">
-      <div><div class="eyebrow">COMMUNITY ARENA</div><h2>Ongoing tournaments</h2><p>Real competitions hosted by ZELOS members.</p></div>
-      <button type="button" class="quiet-button" id="browseTournamentsBtn">Explore all tournaments</button>
+    <section class="home-live-section home-page-part">
+      <div class="home-section-heading"><div><span class="eyebrow">LIVE NOW</span><h2>Live leagues & streams</h2><p>Watch ongoing competitions and follow live match broadcasts.</p></div><button type="button" class="quiet-button" id="browseLiveBtn">View tournaments</button></div>
+      <div class="live-carousel" id="liveCarousel"><div class="carousel-empty">No live broadcasts right now.</div></div>
+      <div class="carousel-pagination" id="livePagination" aria-label="Live league pages"></div>
+    </section>
+    <section class="game-showcase-section home-page-part">
+      <div class="home-section-heading"><div><span class="eyebrow">CHOOSE YOUR ARENA</span><h2>Play. Host. Compete.</h2><p>Pick a game and host a tournament for its community.</p></div></div>
+      <div class="game-showcase-grid" id="gameShowcaseGrid"><div class="carousel-empty">Loading game arenas…</div></div>
     </section>
     <section class="menu-section" id="tournamentTools">
     <form class="toolbar" id="filterForm">
@@ -652,7 +705,7 @@
         <form id="loadMessagesForm" class="chat-search"><input id="messageUsername" class="field-input" placeholder="Search username" required><button class="btn-gold" type="submit">Open</button></form>
         <div id="conversationList" class="conversation-list">No conversations yet.</div>
       </aside><section class="chat-main">
-        <div class="chat-peer" id="chatPeer">Select a conversation</div>
+        <div class="chat-peer" id="chatPeer"><button type="button" class="chat-back" id="chatBackButton">Back</button><span class="peer-name">Select a conversation</span></div>
         <div id="messageThread" class="chat-thread" aria-live="polite">Choose a conversation to start messaging.</div>
         <form id="sendMessageForm" class="chat-compose" style="display:none;"><input id="messageBody" class="field-input" maxlength="4000" placeholder="Message" required><button class="btn-gold" type="submit">Send</button></form>
       </section></div>
@@ -782,6 +835,47 @@
 
     let activeEventForJoin = '';
     let activeTournamentCategory = 'latest';
+    let featuredPage=0, livePage=0;
+    const safeText=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    function gameAsset(game){return game?.icon_asset||'/default-game.svg';}
+    function renderHomeCarousels(){
+      const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
+      const pageSize=3,totalPages=Math.max(1,Math.ceil(publicEvents.length/pageSize));featuredPage=Math.min(featuredPage,totalPages-1);
+      const featured=publicEvents.slice(featuredPage*pageSize,(featuredPage+1)*pageSize);
+      document.getElementById('featuredCarousel').innerHTML=featured.length?featured.map(ev=>{
+        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game);
+        const reward=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' prize pool':'3 / 2 / 1 ZELOS Points';
+        return '<article class="feature-card"><img src="'+safeText(ev.image_url||asset)+'" alt="'+safeText(ev.game_name)+' tournament cover" loading="lazy"><div class="feature-card-content"><div class="feature-game"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+' · '+safeText(ev.event_type)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
+      }).join(''):'<div class="carousel-empty">No public tournaments or leagues have been published yet.</div>';
+      document.querySelectorAll('#featuredPagination .carousel-page').forEach(x=>x.remove());
+      document.getElementById('featuredPagination').innerHTML=Array.from({length:totalPages},(_,i)=>'<button type="button" class="carousel-page '+(i===featuredPage?'active':'')+'" data-page="'+i+'" aria-label="Featured page '+(i+1)+'"></button>').join('');
+      document.querySelectorAll('#featuredPagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{featuredPage=Number(b.dataset.page);renderHomeCarousels();}));
+      document.querySelectorAll('.feature-open').forEach(b=>b.addEventListener('click',()=>openEventDetails(b.dataset.id)));
+      const live=state.events.filter(ev=>ev.status==='live'||ev.has_live_stream).sort((a,b)=>Number(Boolean(b.has_live_stream))-Number(Boolean(a.has_live_stream))||new Date(a.starts_at)-new Date(b.starts_at));
+      const livePages=Math.max(1,Math.ceil(live.length/2));livePage=Math.min(livePage,livePages-1);
+      const liveItems=live.slice(livePage*2,(livePage+1)*2);
+      document.getElementById('liveCarousel').innerHTML=liveItems.length?liveItems.map(ev=>{
+        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game);
+        return '<article class="live-card"><img src="'+safeText(ev.image_url||asset)+'" alt="'+safeText(ev.game_name)+' live event cover"><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><div class="game-logo-row"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p><button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button></div></article>';
+      }).join(''):'<div class="carousel-empty">No live leagues or streams at the moment. Check back for the next match.</div>';
+      document.getElementById('livePagination').innerHTML=Array.from({length:livePages},(_,i)=>'<button type="button" class="carousel-page '+(i===livePage?'active':'')+'" data-page="'+i+'" aria-label="Live page '+(i+1)+'"></button>').join('');
+      document.querySelectorAll('#livePagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{livePage=Number(b.dataset.page);renderHomeCarousels();}));
+      document.querySelectorAll('.live-open').forEach(b=>b.addEventListener('click',()=>openEventDetails(b.dataset.id)));
+    }
+    function renderGameShowcase(){
+      const games=state.games;
+      document.getElementById('gameShowcaseGrid').innerHTML=games.map(game=>{
+        const asset=safeText(gameAsset(game));
+        return '<article class="game-showcase-card"><img class="game-cover" src="'+asset+'" alt="'+safeText(game.name)+' cover art" loading="lazy"><div class="game-showcase-info"><div class="game-logo-row"><img src="'+asset+'" alt="'+safeText(game.name)+' logo">'+safeText(game.name)+'</div><small>'+safeText(game.category)+'</small><button type="button" class="game-host-button" data-game-id="'+game.id+'">Host a '+safeText(game.name)+' tournament today</button></div></article>';
+      }).join('')||'<div class="carousel-empty">Game arenas will appear here when the catalog is available.</div>';
+      document.querySelectorAll('.game-host-button').forEach(btn=>btn.addEventListener('click',()=>{
+        if(!state.user){openAuth('login');return;}
+        navigateMenuPage('createEventPanel');
+        document.getElementById('createGameSelect').value=btn.dataset.gameId;
+        const game=state.games.find(g=>String(g.id)===btn.dataset.gameId);
+        document.querySelector('#createEventForm [name="title"]').value=(game?.name||'Game')+' Tournament';
+      }));
+    }
     function renderEvents() {
       const grid=document.getElementById('eventsGrid');
       let list=[...state.events];
@@ -791,13 +885,13 @@
       if(activeTournamentCategory==='top') list.sort((a,b)=>(b.tier_rank||0)-(a.tier_rank||0)||(Number(b.is_featured)-Number(a.is_featured)));
       if(activeTournamentCategory==='free') list=list.filter(ev=>Number(ev.entry_fee||0)===0);
       if(!list.length){grid.innerHTML='<div class="panel" style="grid-column:1/-1;">No tournaments in this category yet.</div>';return;}
-      const safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
       grid.innerHTML=list.map(ev=>{
         const status=String(ev.status||'open').toUpperCase(), prize=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' total':'3 / 2 / 1 ZP';
-        return '<article class="card">'+(ev.image_url?'<img src="'+safe(ev.image_url)+'" alt="'+safe(ev.title)+'" loading="lazy">':'')+
-          '<div class="card-top"><span class="event-state">'+safe(status)+'</span><div class="card-meta" style="margin-top:10px;">'+safe(ev.game_name)+'</div><h3 class="card-title">'+safe(ev.title)+'</h3>'+
-          '<div class="card-meta">Hosted by @'+safe(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div></div>'+
-          '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString())+'</div><div class="card-meta">Estimated entry pool: ₦'+Number(ev.estimated_income||0).toLocaleString()+'</div></div>'+
+        const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=safeText(ev.game_icon_asset||gameAsset(game));
+        return '<article class="card">'+(ev.image_url?'<img src="'+safeText(ev.image_url)+'" alt="'+safeText(ev.title)+'" loading="lazy">':'')+
+          '<div class="card-top"><div class="game-logo-row"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><span class="event-state">'+safeText(status)+'</span><h3 class="card-title">'+safeText(ev.title)+'</h3>'+
+          '<div class="card-meta">Hosted by @'+safeText(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div></div>'+
+          '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString())+'</div></div>'+
           '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">View tournament</button></div></article>';
       }).join('');
       grid.querySelectorAll('.details-btn').forEach(btn=>btn.addEventListener('click',()=>openEventDetails(btn.dataset.id)));
@@ -863,7 +957,7 @@
           const pts = await api('/api/points/history');
           document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
         }
-        renderEvents();
+        renderEvents();renderHomeCarousels();renderGameShowcase();
       } catch (err) {
         notify(err.message, true);
       }
@@ -1115,6 +1209,7 @@
       document.querySelectorAll('[data-target]').forEach(button=>button.classList.toggle('active',button.dataset.target===target));
       document.getElementById('menuPanel').hidden=true;
       document.getElementById('menuToggle').setAttribute('aria-expanded','false');
+      if(target==='messagesPanel'&&state.user){loadConversationList();}
       window.scrollTo({top:0,behavior:'smooth'});
     }
     document.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1233,16 +1328,17 @@
       try {
         const result = await api('/api/social/messages');
         document.getElementById('conversationList').innerHTML = (result.conversations || []).map(c =>
-          '<button type="button" class="conversation-item" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong>' + c.username + '</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
+          '<button type="button" class="conversation-item" data-initial="' + (c.username||'U').charAt(0).toUpperCase() + '" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong>' + c.username + '</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
         ).join('') || '<p class="auth-note">No conversations yet. Search a username to start.</p>';
-        document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click', async () => { activeMessageUsername=btn.dataset.username; await refreshMessages(); document.getElementById('sendMessageForm').style.display='flex'; }));
+        document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click', async () => { activeMessageUsername=btn.dataset.username; await refreshMessages(); document.getElementById('sendMessageForm').style.display='flex'; document.querySelector('.chat-shell').classList.add('chat-active'); }));
       } catch(err) { notify(err.message,true); }
     }
     async function refreshMessages() {
       if (!activeMessageUsername) return;
       try {
         const result = await api('/api/social/messages/' + encodeURIComponent(activeMessageUsername));
-        document.getElementById('chatPeer').textContent = result.peer.display_name + ' · @' + result.peer.username;
+        document.querySelector('#chatPeer .peer-name').textContent = result.peer.display_name + ' · @' + result.peer.username;
+        document.querySelector('.chat-shell').classList.add('chat-active');
         document.getElementById('messageThread').innerHTML = result.messages.map(m =>
           '<div class="chat-bubble ' + (m.sender_id === state.user?.id ? 'mine' : 'theirs') + '">' +
           String(m.body).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) +
@@ -1252,6 +1348,7 @@
       } catch(err) { notify(err.message,true); }
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
+    document.getElementById('chatBackButton').addEventListener('click',()=>document.querySelector('.chat-shell').classList.remove('chat-active'));
     document.getElementById('sendMessageForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try { await api('/api/social/messages/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({body:document.getElementById('messageBody').value})});
