@@ -122,6 +122,9 @@ router.post(
         tier_rank,
         rules_text,
         round_submission_deadlines: rawRoundDeadlines,
+        prize_mode,
+        prize_details: rawPrizeDetails,
+        prize_total,
       } = req.body || {};
 
       const cleanTitle = String(title || '').trim();
@@ -141,6 +144,18 @@ router.post(
         return res.status(400).json({ error: 'Add valid, unique match-submission deadlines for each round.' });
       }
       const cleanRules = String(rules_text || '').trim();
+      let prizeDetails;
+      try { prizeDetails = typeof rawPrizeDetails === 'string' ? JSON.parse(rawPrizeDetails || '{}') : (rawPrizeDetails || {}); }
+      catch { return res.status(400).json({ error: 'Prize details must be valid JSON.' }); }
+      const normalizedPrizeMode = prize_mode === 'custom' ? 'custom' : 'zelos_points';
+      const normalizedPrizeTotal = normalizedPrizeMode === 'custom' ? Number(prize_total || 0) : 0;
+      if (!prizeDetails || typeof prizeDetails !== 'object' || !Number.isFinite(normalizedPrizeTotal) || normalizedPrizeTotal < 0 ||
+          (normalizedPrizeMode === 'custom' && [prizeDetails.first,prizeDetails.second,prizeDetails.third].some(v => !Number.isFinite(Number(v)) || Number(v) < 0))) {
+        return res.status(400).json({ error: 'Enter valid first, second and third place prizes.' });
+      }
+      if (normalizedPrizeMode === 'custom' && Math.abs(Number(prizeDetails.first)+Number(prizeDetails.second)+Number(prizeDetails.third)-normalizedPrizeTotal) > 0.01) {
+        return res.status(400).json({ error: 'Prize total does not match the three prize amounts.' });
+      }
 
       if (!cleanTitle || !cleanRules || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at || !roundDeadlines.length) {
         return res.status(400).json({ error: 'Missing required event fields.' });
@@ -200,13 +215,15 @@ router.post(
              host_id, game_id, title, event_type, visibility, access_code,
              access_code_expires_at, image_url, image_hash, max_players,
              entry_fee, guaranteed_prize_pool, escrow_funded,
+             prize_mode, prize_details, prize_total,
              registration_deadline, starts_at, ends_at, status,
              replay_saving_enabled, replay_price, tier_rank, rules_text, round_submission_deadlines
            ) VALUES (
              $1, $2, $3, $4, $5, $6,
              $7::timestamptz, $8, $9, $10,
              $11, $12, FALSE,
-             $13::timestamptz, $14::timestamptz, $15::timestamptz, 'open',
+             $13, $14::jsonb, $15,
+             $16::timestamptz, $17::timestamptz, $18::timestamptz, 'open',
              $16, $17, $18, $19, $20::jsonb
            ) RETURNING *`,
           [
@@ -222,6 +239,9 @@ router.post(
             maxPlayersNum,
             Number(entry_fee || 0),
             Number(guaranteed_prize_pool || 0),
+            normalizedPrizeMode,
+            JSON.stringify(prizeDetails),
+            normalizedPrizeTotal,
             registration_deadline,
             starts_at,
             ends_at,
@@ -334,7 +354,7 @@ router.get('/:id', async (req, res) => {
               e.image_url, e.max_players, e.entry_fee, e.guaranteed_prize_pool,
               e.escrow_funded, e.registration_deadline, e.starts_at, e.ends_at,
               e.status, e.replay_saving_enabled, e.replay_price, e.is_featured, e.tier_rank,
-              e.rules_text, e.round_submission_deadlines,
+              e.rules_text, e.round_submission_deadlines, e.prize_mode, e.prize_details, e.prize_total,
               g.name AS game_name, g.default_match_format, g.required_player_id_label,
               u.username AS host_username
        FROM events e
@@ -366,6 +386,13 @@ router.get('/:id', async (req, res) => {
       }
     }
 
+    const participantsRes = await query(
+      `SELECT er.user_id, er.team_name, er.team_logo_url, er.registered_at,
+              u.username, u.display_name, u.avatar_url
+       FROM event_registrations er JOIN users u ON u.id = er.user_id
+       WHERE er.event_id = $1 AND er.status = 'registered'
+       ORDER BY er.registered_at ASC`, [ev.id]
+    );
     const matchesRes = await query(
       `SELECT id, round_number, match_order, player_a_id, player_b_id,
               score_a, score_b, winner_id, status, spectate_url, submission_deadline
@@ -373,49 +400,41 @@ router.get('/:id', async (req, res) => {
       [ev.id]
     );
 
-    return res.json({ event: ev, matches: matchesRes.rows });
+    return res.json({ event: ev, participants: participantsRes.rows, matches: matchesRes.rows });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load event.', detail: err.message });
   }
 });
 
-router.post('/:id/register', requireAuth, async (req, res) => {
+router.post('/:id/register', requireAuth, (req, res, next) => {
+  singleImageUpload(req, res, err => err ? res.status(400).json({error:err.message}) : next());
+}, async (req, res) => {
   try {
-    const reg = await withTransaction(async (client) => {
-      const evRes = await client.query('SELECT * FROM events WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const teamName = String(req.body?.team_name || '').trim();
+    if (!teamName || teamName.length > 64) return res.status(400).json({error:'Enter a team name (maximum 64 characters).'});
+    if (!req.file?.buffer) return res.status(400).json({error:'Upload your team logo before joining.'});
+    const teamLogo = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+    const reg = await withTransaction(async client => {
+      const evRes = await client.query('SELECT * FROM events WHERE id = $1 FOR UPDATE',[req.params.id]);
       const ev = evRes.rows[0];
       if (!ev) throw new Error('NOT_FOUND');
       if (ev.status !== 'open') throw new Error('NOT_OPEN');
       if (new Date(ev.registration_deadline).getTime() < Date.now()) throw new Error('REG_CLOSED');
-
-      const countRes = await client.query(
-        "SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_id = $1 AND status = 'registered'",
-        [ev.id]
-      );
+      const countRes = await client.query("SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_id=$1 AND status='registered'",[ev.id]);
       if (countRes.rows[0].cnt >= ev.max_players) throw new Error('FULL');
-
       const inserted = await client.query(
-        `INSERT INTO event_registrations (event_id, user_id, status)
-         VALUES ($1, $2, 'registered')
-         ON CONFLICT (event_id, user_id) DO NOTHING
-         RETURNING *`,
-        [ev.id, req.user.id]
+        `INSERT INTO event_registrations (event_id,user_id,status,team_name,team_logo_url)
+         VALUES ($1,$2,'registered',$3,$4) ON CONFLICT (event_id,user_id) DO NOTHING RETURNING *`,
+        [ev.id,req.user.id,teamName,teamLogo]
       );
-      if (inserted.rows.length === 0) throw new Error('ALREADY_REGISTERED');
+      if (!inserted.rows.length) throw new Error('ALREADY_REGISTERED');
       return inserted.rows[0];
     });
-
-    return res.status(201).json({ registration: reg });
-  } catch (err) {
-    const map = {
-      NOT_FOUND: [404, 'Event not found.'],
-      NOT_OPEN: [400, 'Event is not open for registration.'],
-      REG_CLOSED: [400, 'Registration deadline has passed.'],
-      FULL: [400, 'Event has reached maximum player capacity.'],
-      ALREADY_REGISTERED: [409, 'You are already registered for this event.'],
-    };
-    const [code, msg] = map[err.message] || [400, err.message];
-    return res.status(code).json({ error: msg });
+    return res.status(201).json({registration:reg});
+  } catch(err) {
+    const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.']};
+    const [status,message]=map[err.message]||[400,err.message];
+    return res.status(status).json({error:message});
   }
 });
 
