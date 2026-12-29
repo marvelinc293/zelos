@@ -399,7 +399,7 @@ router.get('/:id', async (req, res) => {
     const evRes = await query(
       `SELECT e.id, e.host_id, e.game_id, e.title, e.event_type, e.visibility,
               e.image_url, e.max_players, e.entry_fee, e.guaranteed_prize_pool,
-              e.escrow_funded, e.registration_deadline, e.starts_at, e.ends_at,
+              e.escrow_funded, e.registration_deadline, e.starts_at, e.ends_at, e.actual_started_at, e.completed_at,
               e.status, e.replay_saving_enabled, e.replay_price, e.is_featured, e.tier_rank,
               e.rules_text, e.round_submission_deadlines, e.prize_mode, e.prize_details, e.prize_total,
               g.name AS game_name, g.default_match_format, g.required_player_id_label,
@@ -548,6 +548,7 @@ router.post('/:id/start', requireAuth, async (req, res) => {
       const ev = evRes.rows[0];
       if (!ev) throw new Error('NOT_FOUND');
       if (ev.host_id !== req.user.id && req.user.role !== 'admin') throw new Error('FORBIDDEN');
+      if (ev.status !== 'open') throw new Error('ALREADY_STARTED');
 
       if (Number(ev.guaranteed_prize_pool) > 0 && !ev.escrow_funded) {
         throw new Error('ESCROW_REQUIRED');
@@ -609,6 +610,7 @@ router.post('/:id/start', requireAuth, async (req, res) => {
     const map = {
       NOT_FOUND: [404, 'Event not found.'],
       FORBIDDEN: [403, 'Only the host or an admin can start this event.'],
+      ALREADY_STARTED: [409, 'This event has already started or is no longer open.'],
       ESCROW_REQUIRED: [400, 'Guaranteed prize pool must be funded in escrow before starting.'],
       MIN_PLAYERS: [400, 'At least 2 registered players are required to start.'],
     };
