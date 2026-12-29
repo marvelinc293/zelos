@@ -454,8 +454,8 @@ async function ensureCapacityStarted(eventId) {
 }
 
 router.get('/:id', async (req, res) => {
-    await ensureCapacityStarted(req.params.id);
   try {
+    await ensureCapacityStarted(req.params.id);
     const evRes = await query(
       `SELECT e.id, e.host_id, e.game_id, e.title, e.event_type, e.visibility,
               e.image_url, e.max_players, e.entry_fee, e.guaranteed_prize_pool,
