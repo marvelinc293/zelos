@@ -38,11 +38,3 @@ export async function sendVerificationCode(recipient, code) {
   });
 }
 
-export async function sendPasswordResetEmail(recipient, resetUrl) {
-  return sendEmail({
-    recipient,
-    subject: 'Reset your ZELOS password',
-    text: `Reset your ZELOS password using this link: ${resetUrl}\n\nThis link expires in one hour. If you did not request a reset, ignore this email.`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033"><h1>Reset your ZELOS password</h1><p>Use the button below to choose a new password.</p><p><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#a3ff12;color:#10151f;text-decoration:none;font-weight:bold;border-radius:6px">Reset password</a></p><p>This link expires in one hour. If you did not request a reset, ignore this email.</p></div>`
-  });
-}
