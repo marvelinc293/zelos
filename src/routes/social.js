@@ -69,21 +69,30 @@ router.get('/messages/:username', requireAuth, async (req, res) => {
     const peer = await query('SELECT id, username, display_name, avatar_url FROM users WHERE username = $1', [username]);
     if (!peer.rows[0]) return res.status(404).json({ error: 'User not found.' });
     const rows = await query(
-      `SELECT id, sender_id, recipient_id, body, read_at, created_at
+      `SELECT id, sender_id, recipient_id, body, delivered_at, read_at, created_at
        FROM direct_messages
        WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1)
        ORDER BY created_at ASC LIMIT 200`,
       [req.user.id, peer.rows[0].id]
     );
     await query(
-      'UPDATE direct_messages SET read_at = NOW() WHERE sender_id = $1 AND recipient_id = $2 AND read_at IS NULL',
-      [peer.rows[0].id, req.user.id]
+      'UPDATE direct_messages SET delivered_at=COALESCE(delivered_at,NOW()) WHERE sender_id=$1 AND recipient_id=$2 AND delivered_at IS NULL',
+      [req.user.id,peer.rows[0].id]
+    );
+    await query(
+      'UPDATE direct_messages SET delivered_at=COALESCE(delivered_at,NOW()),read_at=NOW() WHERE sender_id=$1 AND recipient_id=$2 AND read_at IS NULL',
+      [peer.rows[0].id,req.user.id]
     );
     await query(
       "UPDATE notifications SET read_at=NOW() WHERE user_id=$1 AND type='new_message' AND data->>'username'=$2 AND read_at IS NULL",
       [req.user.id, username]
     );
-    return res.json({ peer: peer.rows[0], messages: rows.rows });
+    const refreshed = await query(
+      `SELECT id,sender_id,recipient_id,body,delivered_at,read_at,created_at FROM direct_messages
+       WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)
+       ORDER BY created_at ASC LIMIT 200`,[req.user.id,peer.rows[0].id]
+    );
+    return res.json({ peer: peer.rows[0], messages: refreshed.rows });
   } catch {
     return res.status(500).json({ error: 'Could not load messages.' });
   }
@@ -118,6 +127,40 @@ router.post('/messages/:username', requireAuth, async (req, res) => {
   } catch {
     return res.status(500).json({ error: 'Could not send message.' });
   }
+});
+
+router.post('/presence', requireAuth, async (req,res) => {
+  try {
+    await query(`INSERT INTO user_presence(user_id,last_seen_at)
+      VALUES($1,NOW()) ON CONFLICT(user_id) DO UPDATE SET last_seen_at=NOW()`,[req.user.id]);
+    return res.json({ok:true});
+  } catch { return res.status(500).json({error:'Could not update online status.'}); }
+});
+
+router.post('/typing/:username', requireAuth, async (req,res) => {
+  try {
+    const peer=await query('SELECT id FROM users WHERE lower(username)=lower($1)',[req.params.username]);
+    if(!peer.rows[0])return res.status(404).json({error:'User not found.'});
+    await query(`INSERT INTO user_presence(user_id,last_seen_at,typing_to_user_id,typing_updated_at)
+      VALUES($1,NOW(),$2,CASE WHEN $3 THEN NOW() ELSE NULL END)
+      ON CONFLICT(user_id) DO UPDATE SET last_seen_at=NOW(),
+      typing_to_user_id=CASE WHEN $3 THEN $2 ELSE NULL END,
+      typing_updated_at=CASE WHEN $3 THEN NOW() ELSE NULL END`,
+      [req.user.id,peer.rows[0].id,Boolean(req.body?.typing)]);
+    return res.json({ok:true});
+  } catch { return res.status(500).json({error:'Could not update typing status.'}); }
+});
+
+router.get('/presence/:username', requireAuth, async (req,res) => {
+  try {
+    const peer=await query('SELECT id FROM users WHERE lower(username)=lower($1)',[req.params.username]);
+    if(!peer.rows[0])return res.status(404).json({error:'User not found.'});
+    const status=await query(`SELECT
+      COALESCE((SELECT last_seen_at>NOW()-INTERVAL '45 seconds' FROM user_presence WHERE user_id=$1),FALSE) AS online,
+      COALESCE((SELECT typing_to_user_id=$2 AND typing_updated_at>NOW()-INTERVAL '5 seconds'
+        FROM user_presence WHERE user_id=$1),FALSE) AS typing`,[peer.rows[0].id,req.user.id]);
+    return res.json(status.rows[0]);
+  } catch { return res.status(500).json({error:'Could not load user status.'}); }
 });
 
 router.get('/streams', async (req, res) => {
