@@ -3,7 +3,6 @@ import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 import {
-  canClaimFreeHostSlot,
   generateAccessCode,
   isAccessCodeValid,
   validatePlayerCapacity,
@@ -144,17 +143,22 @@ router.post(
 
       const created = await withTransaction(async (client) => {
         const hostRow = await client.query(
-          'SELECT id, free_host_slots_used, role FROM users WHERE id = $1 FOR UPDATE',
+          'SELECT id, role FROM users WHERE id = $1 FOR UPDATE',
           [req.user.id]
         );
         const host = hostRow.rows[0];
 
         if (host.role !== 'admin' && maxPlayersNum <= 16) {
-          if (!canClaimFreeHostSlot(host.free_host_slots_used)) {
+          const pointsRow = await client.query(
+            'SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1',
+            [host.id]
+          );
+          if ((pointsRow.rows[0]?.balance ?? 0) < 1) {
             throw new Error('FREE_SLOTS_EXHAUSTED');
           }
           await client.query(
-            'UPDATE users SET free_host_slots_used = free_host_slots_used + 1 WHERE id = $1',
+            `INSERT INTO points_transactions (user_id, delta, reason)
+             VALUES ($1, -1, 'Free small tournament hosting credit used')`,
             [host.id]
           );
         }
