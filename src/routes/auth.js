@@ -15,13 +15,13 @@ const verificationUrl = (token) =>
 router.post('/register', async (req, res) => {
   try {
     const { username, display_name, email, password } = req.body || {};
-    const cleanUsername = String(username || '').trim().toLowerCase();
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanDisplayName = String(display_name || username || '').trim();
+    const cleanUsername = String(username || `new_user_${crypto.randomBytes(5).toString('hex')}`).trim().toLowerCase();
+    const cleanDisplayName = String(display_name || 'New ZELOS User').trim();
 
-    if (!cleanUsername || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
         typeof password !== 'string' || password.length < 8) {
-      return res.status(400).json({ error: 'Username, valid email, and a password of at least 8 characters are required.' });
+      return res.status(400).json({ error: 'Enter a valid Gmail or email address and a password of at least 8 characters.' });
     }
 
     const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
