@@ -993,10 +993,12 @@
          const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
          const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
          const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
+         const canFinalizeEarly=state.user&&state.user.id===ev.host_id&&ev.event_type==='league'&&ev.status==='live'&&ev.prize_mode!=='custom'&&result.matches?.length>0&&result.matches.every(m=>['completed','draw'].includes(m.status));
          const timerMarkup='<div class="event-timer" id="eventTimer" data-start="'+safe(ev.actual_started_at||'')+'" data-end="'+safe(ev.ends_at||'')+'" data-status="'+safe(ev.status)+'" data-capacity="'+Number(ev.max_players||0)+'" data-joined="'+result.participants.length+'"></div>';
         document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by @'+safe(ev.host_username)+'</p></div></div></div><h3>Winner prizes</h3>'+prize+timerMarkup+
           '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+')</h3>'+
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small>@'+safe(p.username)+'</small></span></div>').join('')+'</div>'+
+           (canFinalizeEarly?'<button type="button" class="btn-gold" id="finalizeEarlyLeagueButton" style="margin:14px 0;">Finalize completed league and award ZELOS Points</button>':'')+
            (canDelete?'<button type="button" class="delete-event-button" id="deleteEventButton">Delete tournament</button>':'');
         activeEventForJoin=id;
         if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);
@@ -1013,7 +1015,17 @@
           }
         };
         updateEventTimer();window.zelosEventTimer=setInterval(updateEventTimer,1000);
-         if(canDelete)document.getElementById('deleteEventButton').addEventListener('click',async()=>{
+         if(canFinalizeEarly)document.getElementById('finalizeEarlyLeagueButton').addEventListener('click',async()=>{
+          try{
+            const table=await api('/api/events/'+encodeURIComponent(id)+'/standings');
+            const placements=(table.standings||[]).map(row=>({user_id:row.user_id,position:row.rank}));
+            if(!placements.length)throw new Error('No completed league standings are available yet.');
+            await api('/api/events/'+encodeURIComponent(id)+'/placements',{method:'POST',body:JSON.stringify({placements})});
+            notify('League completed. ZELOS Points rewards have been issued.');
+            await openEventDetails(id);await init();
+          }catch(err){notify(err.message,true);}
+        });
+        if(canDelete)document.getElementById('deleteEventButton').addEventListener('click',async()=>{
            if(!confirm('Delete this tournament? This is only allowed when no money has entered it.'))return;
            try{await api('/api/events/'+encodeURIComponent(id),{method:'DELETE'});notify('Tournament deleted.');document.getElementById('eventDetailsPanel').classList.remove('is-open');await init();navigateMenuPage('home');}
            catch(err){notify(err.message,'error');}
