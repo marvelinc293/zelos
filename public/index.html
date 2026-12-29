@@ -506,6 +506,13 @@
       .chat-peer .peer-name{flex:1}
       .conversation-list{max-height:none}
     }
+    .register-game-option{display:flex!important;align-items:center;gap:10px;padding:9px!important}
+    .register-game-option img{width:28px;height:28px;object-fit:contain;border-radius:6px;background:#172033;padding:2px}
+    .selected-game-preview{display:flex;align-items:center;gap:12px;grid-column:1/-1;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg-card)}
+    .selected-game-cover{width:110px;height:66px;overflow:hidden;border-radius:7px}
+    .selected-game-cover img{width:100%;height:100%;object-fit:cover}
+    .selected-game-logo{display:flex;align-items:center;gap:9px}
+    .selected-game-logo img{width:38px;height:38px;object-fit:contain;background:#101522;border:1px solid var(--border);border-radius:8px;padding:3px}
   </style>
 </head>
 <body>
@@ -552,7 +559,7 @@
       <div class="carousel-pagination" id="featuredPagination" aria-label="Featured tournament pages"></div>
     </section>
     <section class="home-live-section home-page-part">
-      <div class="home-section-heading"><div><span class="eyebrow">LIVE NOW</span><h2>Live leagues & streams</h2><p>Watch ongoing competitions and follow live match broadcasts.</p></div><button type="button" class="quiet-button" id="browseLiveBtn">View tournaments</button></div>
+      <div class="home-section-heading"><div><span class="eyebrow">LIVE NOW</span><h2>Live leagues & streams</h2><p>Watch ongoing competitions and follow live match broadcasts.</p></div><button type="button" class="quiet-button" id="browseLiveBtn">View live events</button></div>
       <div class="live-carousel" id="liveCarousel"><div class="carousel-empty">No live broadcasts right now.</div></div>
       <div class="carousel-pagination" id="livePagination" aria-label="Live league pages"></div>
     </section>
@@ -599,7 +606,7 @@
       <form id="createEventForm" enctype="multipart/form-data">
         <div class="form-grid">
           <input name="title" class="field-input" type="text" placeholder="Event title" required />
-          <select name="game_id" id="createGameSelect" class="field-select" required></select>
+          <select name="game_id" id="createGameSelect" class="field-select" required></select><div id="selectedGamePreview" class="selected-game-preview" hidden></div>
           <select name="event_type" class="field-select">
             <option value="tournament">Tournament</option>
             <option value="league">League</option>
@@ -893,6 +900,14 @@
       document.querySelectorAll('#livePagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{livePage=Number(b.dataset.page);renderHomeCarousels();}));
       document.querySelectorAll('.live-open').forEach(b=>b.addEventListener('click',()=>openEventDetails(b.dataset.id)));
     }
+    function renderSelectedGamePreview(){
+      const select=document.getElementById('createGameSelect'),box=document.getElementById('selectedGamePreview');
+      const game=state.games.find(g=>String(g.id)===String(select.value));
+      if(!game){box.hidden=true;box.innerHTML='';return;}
+      box.hidden=false;
+      box.innerHTML='<div class="selected-game-cover"><img src="'+safeText(game.cover_asset||game.icon_asset)+'" alt="'+safeText(game.name)+' cover"></div><div class="selected-game-logo"><img src="'+safeText(game.icon_asset||'/default-game.svg')+'" alt="'+safeText(game.name)+' logo"><strong>'+safeText(game.name)+'</strong></div>';
+    }
+    document.getElementById('createGameSelect').addEventListener('change',renderSelectedGamePreview);
     function renderGameShowcase(){
       const games=state.games;
       document.getElementById('gameShowcaseGrid').innerHTML=games.map(game=>{
@@ -915,6 +930,7 @@
       if(activeTournamentCategory==='income') list.sort((a,b)=>(b.estimated_income||0)-(a.estimated_income||0));
       if(activeTournamentCategory==='top') list.sort((a,b)=>(b.tier_rank||0)-(a.tier_rank||0)||(Number(b.is_featured)-Number(a.is_featured)));
       if(activeTournamentCategory==='free') list=list.filter(ev=>Number(ev.entry_fee||0)===0);
+      if(activeTournamentCategory==='live') list=list.filter(ev=>ev.status==='live'||ev.has_live_stream);
       if(!list.length){grid.innerHTML='<div class="panel" style="grid-column:1/-1;">No tournaments in this category yet.</div>';return;}
       grid.innerHTML=list.map(ev=>{
         const status=String(ev.status||'open').toUpperCase(), prize=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' total':'3 / 2 / 1 ZP';
@@ -970,7 +986,7 @@
         const opts = state.games.map((g) => `<option value="${g.id}">${g.name}</option>`).join('');
         document.getElementById('gameSelect').innerHTML = '<option value="">All Games</option>' + opts;
         document.getElementById('createGameSelect').innerHTML = opts;
-
+        renderSelectedGamePreview();
         fillFavoriteGames();
         if (state.token) {
           const me = await api('/api/auth/me');
@@ -1250,7 +1266,10 @@
       navigateMenuPage(btn.dataset.target);
     }));
     document.getElementById('browseTournamentsBtn').addEventListener('click', () => {
-      navigateMenuPage('eventsGrid');
+      activeTournamentCategory='latest';renderEvents();navigateMenuPage('eventsGrid');
+    });
+    document.getElementById('browseLiveBtn').addEventListener('click',()=>{
+      activeTournamentCategory='live';document.querySelectorAll('.category-tab').forEach(b=>b.classList.toggle('active',b.dataset.category==='live'));renderEvents();navigateMenuPage('eventsGrid');
     });
     document.getElementById('prizeMode').addEventListener('change',e=>{const c=e.target.value==='custom';document.getElementById('customPrizeFields').hidden=!c;document.getElementById('defaultPrizeNote').hidden=c;});
     function updatePrizeTotal(){const t=['prizeFirst','prizeSecond','prizeThird'].reduce((s,id)=>s+Math.max(0,Number(document.getElementById(id).value)||0),0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
@@ -1317,7 +1336,7 @@
       const registerGames = document.getElementById('registerFavoriteGames');
       if (registerGames) {
         registerGames.innerHTML = options;
-        document.getElementById('registerGamesMenu').innerHTML = state.games.map(g => '<label><input type="checkbox" value="' + g.id + '"> ' + String(g.name).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])) + '</label>').join('');
+        document.getElementById('registerGamesMenu').innerHTML = state.games.map(g => '<label class="register-game-option"><input type="checkbox" value="' + g.id + '"><img src="'+safeText(g.icon_asset||'/default-game.svg')+'" alt=""><span>' + safeText(g.name) + '</span></label>').join('');
         syncRegisterGamePicker();
       }
       document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
