@@ -248,6 +248,7 @@
     .auth-field .field-input:focus { border-color:#8b5cf6; outline:2px solid rgba(139,92,246,.16); }
     .auth-submit { min-height:46px; margin-top:4px; border:0; border-radius:8px; background:#a3ff12; color:#18200a; font-size:14px; font-weight:850; cursor:pointer; }
     .auth-submit:hover { filter:brightness(.96); }
+    .otp-input{text-align:center!important;font-size:30px!important;font-weight:850!important;letter-spacing:12px!important;padding-left:22px!important;}
     .auth-text-button,.auth-switch button { border:0; background:none; color:#6d28d9; font-weight:750; cursor:pointer; }
     .auth-text-button { display:block; margin:16px auto 0; font-size:12px; }
     .auth-switch { text-align:center; margin-top:20px; color:#62586d; font-size:13px; }
@@ -313,6 +314,8 @@
     body.auth-page #authPanel[hidden]{display:block!important}
     body.auth-page .auth-brand{margin-bottom:22px}
     body.auth-page .auth-tabs{display:none}
+    body.auth-page #verifyEmailView{padding:18px 28px 26px}
+    body.auth-page #verifyEmailView[hidden]{display:none!important}
     body.auth-page .auth-card{border-radius:16px}
     body.auth-page .auth-shell{box-shadow:0 28px 90px #0009}
     @media(max-width:650px){.home-hero{padding:30px 22px;min-height:220px}.home-feed-heading{align-items:flex-start;flex-direction:column}.menu-panel{right:14px}body.auth-page .container{padding:18px 12px}body.auth-page .auth-shell{margin:0;padding:20px 12px}}
@@ -442,8 +445,8 @@
             <label class="auth-field"><span>Password</span><input name="password" class="field-input" type="password" autocomplete="current-password" placeholder="Password" required /></label>
             <button type="submit" class="auth-submit">Sign In</button>
           </form>
-          <button type="button" class="auth-text-button" id="showForgotForm" hidden>Forgot your password?</button>
-          <button type="button" class="auth-text-button" id="showResendForm" hidden>Resend verification email</button>
+          
+          
           <p class="auth-switch">Don't have an account yet? <button type="button" id="inlineRegisterLink">Register</button></p>
         </div>
         <div id="registerView" hidden>
@@ -461,18 +464,15 @@
           </form>
           <p class="auth-switch">Already have an account? <button type="button" id="inlineLoginLink">Sign In</button></p>
         </div>
-        <form id="forgotPasswordForm" class="auth-form resend-form" hidden>
-          <label class="auth-field"><span>Email address</span><input name="email" type="email" class="field-input" placeholder="you@gmail.com" required /></label>
-          <button type="submit" class="auth-submit">Send Password Reset Link</button>
-        </form>
-        <form id="resetPasswordForm" class="auth-form resend-form" hidden>
-          <label class="auth-field"><span>New password</span><input name="new_password" type="password" class="field-input" minlength="8" placeholder="At least 8 characters" required /></label>
-          <button type="submit" class="auth-submit">Update Password</button>
-        </form>
-        <form id="resendVerificationForm" class="auth-form resend-form" hidden>
-          <label class="auth-field"><span>Email address</span><input name="email" class="field-input" type="email" placeholder="you@gmail.com" required /></label>
-          <button type="submit" class="auth-submit">Resend Verification Email</button>
-        </form>
+        <div id="verifyEmailView" hidden>
+          <h2>Check your email</h2>
+          <p class="auth-subtitle">Enter the six-digit code we sent to <strong id="verificationEmailLabel"></strong>. The code expires in 15 minutes.</p>
+          <form id="verifyEmailForm" class="auth-form">
+            <label class="auth-field"><span>Verification code</span><input name="code" class="field-input otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required /></label>
+            <button type="submit" class="auth-submit">Verify email</button>
+          </form>
+          <p class="auth-switch">Already verified? <button type="button" id="verifiedBackToLogin">Sign In</button></p>
+        </div>
       </div>
     </section>
 
@@ -771,66 +771,26 @@
 
 
     function showAuthView(view) {
-      const login = view === 'login';
-      document.getElementById('loginView').hidden = !login;
-      document.getElementById('registerView').hidden = login;
-      document.getElementById('resendVerificationForm').hidden = true;
-      document.getElementById('forgotPasswordForm').hidden = true;
-      document.getElementById('showForgotForm').hidden = true;
-      document.getElementById('showResendForm').hidden = true;
-      document.getElementById('resetPasswordForm').hidden = true;
+      document.getElementById('loginView').hidden = view !== 'login';
+      document.getElementById('registerView').hidden = view !== 'register';
+      document.getElementById('verifyEmailView').hidden = view !== 'verify';
     }
     function setAuthPage(view, updateHistory = true) {
-      const page = view === 'register' ? 'register' : 'login';
+      const page = view === 'register' ? 'register' : view === 'verify' ? 'verify' : 'login';
       document.body.classList.add('auth-page');
       document.getElementById('authPanel').hidden = false;
       showAuthView(page);
-      if (updateHistory) history.pushState({ zelosAuth: page }, '', page === 'register' ? '/register' : '/signin');
+      if (updateHistory) history.pushState({ zelosAuth: page }, '', page === 'register' ? '/register' : page === 'verify' ? '/verify-email' : '/signin');
     }
     document.getElementById('inlineRegisterLink').addEventListener('click', () => setAuthPage('register'));
     document.getElementById('inlineLoginLink').addEventListener('click', () => setAuthPage('login'));
+    document.getElementById('verifiedBackToLogin').addEventListener('click', () => setAuthPage('login'));
+
     window.addEventListener('popstate', () => {
       const path = window.location.pathname;
       if (path === '/register' || path === '/signin') setAuthPage(path === '/register' ? 'register' : 'login', false);
       else { document.body.classList.remove('auth-page'); document.getElementById('authPanel').hidden = true; }
     });
-    document.getElementById('showForgotForm').addEventListener('click', () => {
-      document.getElementById('forgotPasswordForm').hidden = false;
-      document.getElementById('forgotPasswordForm').scrollIntoView({behavior:'smooth',block:'nearest'});
-    });
-    document.getElementById('forgotPasswordForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const email = String(new FormData(e.target).get('email') || '').trim();
-        const result = await api('/api/auth/forgot-password', {method:'POST',body:JSON.stringify({email})});
-        notify(result.message || 'If the account exists, a reset email has been sent.');
-        e.target.reset();
-      } catch(err) { notify(err.message, true); }
-    });
-    const resetToken = new URLSearchParams(window.location.search).get('reset_password');
-    if (resetToken) {
-      document.body.classList.add('auth-page');
-      document.getElementById('authPanel').hidden = false;
-      document.getElementById('loginView').hidden = true;
-      document.getElementById('registerView').hidden = true;
-      document.getElementById('resetPasswordForm').hidden = false;
-      document.getElementById('resetPasswordForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-          const new_password = String(new FormData(e.target).get('new_password') || '');
-          const result = await api('/api/auth/reset-password', {method:'POST',body:JSON.stringify({token:resetToken,new_password})});
-          notify(result.message || 'Password updated. Sign in with your new password.');
-          window.history.replaceState({}, document.title, window.location.pathname);
-          document.getElementById('resetPasswordForm').hidden = true;
-          showAuthView('login');
-        } catch(err) { notify(err.message, true); }
-      });
-    }
-    document.getElementById('showResendForm').addEventListener('click', () => {
-      document.getElementById('resendVerificationForm').hidden = false;
-      document.getElementById('resendVerificationForm').scrollIntoView({behavior:'smooth',block:'nearest'});
-    });
-
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -847,52 +807,47 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         notify(err.message, true);
-        if (err.message.toLowerCase().includes('invalid credentials')) document.getElementById('showForgotForm').hidden = false;
-        if (err.message.toLowerCase().includes('verify')) {
-          document.getElementById('showResendForm').hidden = false;
-          const resendForm = document.getElementById('resendVerificationForm');
-          resendForm.hidden = false;
-          resendForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
+
       }
     });
 
+    let pendingVerificationEmail = '';
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submit = e.target.querySelector('button[type="submit"]');
+      submit.disabled = true;
       try {
         const fd = new FormData(e.target);
         fd.set('favorite_game_ids', JSON.stringify(Array.from(document.getElementById('registerFavoriteGames').selectedOptions).map(o => Number(o.value))));
-        const email = String(fd.get('email') || '');
+        pendingVerificationEmail = String(fd.get('email') || '').trim().toLowerCase();
         const res = await api('/api/auth/register', { method: 'POST', body: fd });
-        notify(res.message || 'Verification email sent. Check your inbox and spam folder.');
+        document.getElementById('verificationEmailLabel').textContent = pendingVerificationEmail;
+        setAuthPage('verify');
+        document.querySelector('#verifyEmailForm [name="code"]').focus();
+        notify(res.message || 'Enter the six-digit code sent to your email.');
+        e.target.reset();
+      } catch (err) { notify(err.message, true); }
+      finally { submit.disabled = false; }
+    });
+
+    document.getElementById('verifyEmailForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submit = e.target.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const code = String(new FormData(e.target).get('code') || '').trim();
+        const res = await api('/api/auth/verify-email-code', {
+          method: 'POST', body: JSON.stringify({ email: pendingVerificationEmail, code })
+        });
+        notify(res.message || 'Email verified. You can now sign in.');
         setAuthPage('login');
         const loginEmail = document.querySelector('#loginForm [name="identifier"]');
-        if (loginEmail) loginEmail.value = email;
+        if (loginEmail) loginEmail.value = pendingVerificationEmail;
         e.target.reset();
-      } catch (err) {
-        notify(err.message, true);
-      }
+      } catch (err) { notify(err.message, true); }
+      finally { submit.disabled = false; }
     });
 
-    document.getElementById('resendVerificationForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const email = String(new FormData(e.target).get('email') || '').trim();
-        const res = await api('/api/auth/resend-verification', {
-          method: 'POST',
-          body: JSON.stringify({ email }),
-        });
-        notify(res.message || 'If verification is needed, an email will be sent.');
-      } catch (err) {
-        notify(err.message, true);
-      }
-    });
-
-    const verificationStatus = new URLSearchParams(window.location.search).get('email_verification');
-    if (verificationStatus === 'success') { setAuthPage('login', false); notify('Email verified successfully. You can now sign in.'); }
-    if (verificationStatus === 'invalid') notify('This verification link is invalid, expired, or already used.', true);
-    if (verificationStatus === 'error') notify('Email verification could not be completed. Please try again.', true);
-    if (verificationStatus) window.history.replaceState({}, document.title, window.location.pathname);
 
     function openAuth(view = 'login') { setAuthPage(view); }
     document.getElementById('authBtn').addEventListener('click', () => {
@@ -1058,7 +1013,7 @@
     });
 
     const initialPath = window.location.pathname;
-    if (initialPath === '/signin' || initialPath === '/register') setAuthPage(initialPath === '/register' ? 'register' : 'login', false);
+    if (initialPath === '/signin' || initialPath === '/register' || initialPath === '/verify-email') setAuthPage(initialPath === '/register' ? 'register' : initialPath === '/verify-email' ? 'verify' : 'login', false);
     init();
   </script>
 </body>
