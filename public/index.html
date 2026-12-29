@@ -665,7 +665,14 @@
       e.preventDefault();
       try {
         const fd = new FormData(e.target);
-        const deadlines = Array.from(document.querySelectorAll('[data-round-deadline]')).map((row) => ({ round_number: Number(row.dataset.roundDeadline), deadline_at: row.querySelector('input').value }));
+        for (const field of ['registration_deadline','starts_at','ends_at']) {
+          const value = fd.get(field);
+          if (value) fd.set(field, new Date(String(value)).toISOString());
+        }
+        const deadlines = Array.from(document.querySelectorAll('[data-round-deadline]')).map((row) => ({
+          round_number: Number(row.dataset.roundDeadline),
+          deadline_at: new Date(row.querySelector('input').value).toISOString(),
+        }));
         fd.set('round_submission_deadlines', JSON.stringify(deadlines));
         const res = await api('/api/events', { method: 'POST', body: fd });
         notify(`Created event: ${res.event.title}`);
@@ -757,6 +764,7 @@
         localStorage.setItem('zelos_token', res.token);
         notify(`Signed in as ${res.user.username}`);
         await init();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         notify(err.message, true);
         if (err.message.toLowerCase().includes('invalid credentials')) document.getElementById('showForgotForm').hidden = false;
