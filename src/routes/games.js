@@ -108,7 +108,7 @@ router.get('/', async (req, res) => {
       params
     );
 
-    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover'}));
+    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo&v=2',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover&v=2'}));
     return res.json({ games, count: games.length });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load games catalog.', detail: err.message });
