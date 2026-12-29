@@ -296,6 +296,7 @@
     .notification-item p{color:var(--text-secondary);font-size:13px;margin-top:5px;line-height:1.5}
     .notification-item small{color:var(--text-muted);font-size:10px}
     .notification-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}
+    .event-timer{margin:16px 0;padding:13px 15px;border:1px solid rgba(167,139,250,.32);border-radius:10px;background:rgba(22,18,39,.72);color:#e9ddff;font-size:13px;font-weight:750;font-variant-numeric:tabular-nums}
     .menu-panel{position:absolute;right:24px;top:60px;z-index:80;width:min(280px,calc(100vw - 32px));padding:10px;background:#10131d;border:1px solid rgba(167,139,250,.28);border-radius:14px;box-shadow:0 22px 60px #0009}
     .menu-panel[hidden]{display:none}
     .menu-panel button{display:block;width:100%;text-align:left;padding:13px 14px;border:0;border-radius:8px;background:transparent;color:#e9e5f5;font-weight:650;cursor:pointer}
@@ -992,11 +993,26 @@
          const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
          const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
          const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
+         const timerMarkup='<div class="event-timer" id="eventTimer" data-start="'+safe(ev.actual_started_at||'')+'" data-end="'+safe(ev.ends_at||'')+'" data-status="'+safe(ev.status)+'" data-capacity="'+Number(ev.max_players||0)+'" data-joined="'+result.participants.length+'"></div>';
         document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by @'+safe(ev.host_username)+'</p></div></div></div><h3>Winner prizes</h3>'+prize+
           '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+')</h3>'+
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small>@'+safe(p.username)+'</small></span></div>').join('')+'</div>'+
            (canDelete?'<button type="button" class="delete-event-button" id="deleteEventButton">Delete tournament</button>':'');
         activeEventForJoin=id;
+        if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);
+        const updateEventTimer=()=>{
+          const el=document.getElementById('eventTimer');if(!el)return;
+          const status=el.dataset.status,start=new Date(el.dataset.start).getTime(),end=new Date(el.dataset.end).getTime(),now=Date.now();
+          const fmt=ms=>{const n=Math.max(0,Math.floor(ms/1000));return [Math.floor(n/3600),Math.floor((n%3600)/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');};
+          if(status==='completed'){el.textContent='Tournament completed.';return;}
+          if(status==='live'&&Number.isFinite(start)){
+            const remaining=Number.isFinite(end)?Math.max(0,end-now):0;
+            el.textContent='Tournament timer · '+fmt(now-start)+' elapsed · '+fmt(remaining)+' remaining';
+          }else{
+            el.textContent='Registration · '+el.dataset.joined+' / '+el.dataset.capacity+' players. The tournament starts automatically when capacity is reached.';
+          }
+        };
+        updateEventTimer();window.zelosEventTimer=setInterval(updateEventTimer,1000);
          if(canDelete)document.getElementById('deleteEventButton').addEventListener('click',async()=>{
            if(!confirm('Delete this tournament? This is only allowed when no money has entered it.'))return;
            try{await api('/api/events/'+encodeURIComponent(id),{method:'DELETE'});notify('Tournament deleted.');document.getElementById('eventDetailsPanel').classList.remove('is-open');await init();navigateMenuPage('home');}
