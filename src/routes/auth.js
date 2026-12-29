@@ -144,6 +144,73 @@ router.post('/logout', requireAuth, (_req, res) =>
 );
 
 
+
+router.post('/verify-email-code', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Enter the six-digit code sent to your email.' });
+    }
+    const verified = await withTransaction(async (client) => {
+      const found = await client.query(
+        `SELECT t.id, t.user_id, t.attempts, t.expires_at, t.used_at
+         FROM auth_tokens t JOIN users u ON u.id = t.user_id
+         WHERE u.email = $1 AND t.purpose = 'verify_email' AND t.token_hash = $2
+         ORDER BY t.created_at DESC LIMIT 1 FOR UPDATE OF t`,
+        [email, hashToken(`${email}:${code}`)]
+      );
+      const token = found.rows[0];
+      if (!token) {
+        await client.query(
+          `UPDATE auth_tokens t SET attempts = attempts + 1
+           FROM users u WHERE t.user_id = u.id AND u.email = $1
+             AND t.purpose = 'verify_email' AND t.used_at IS NULL
+             AND t.expires_at > NOW() AND t.attempts < 5`, [email]
+        );
+        return { ok: false, reason: 'invalid' };
+      }
+      if (token.used_at || new Date(token.expires_at).getTime() <= Date.now()) return { ok: false, reason: 'expired' };
+      if (token.attempts >= 5) return { ok: false, reason: 'locked' };
+      await client.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [token.id]);
+      await client.query('UPDATE users SET email_verified = TRUE, updated_at = NOW() WHERE id = $1', [token.user_id]);
+      return { ok: true };
+    });
+    if (!verified.ok) {
+      const message = verified.reason === 'expired' ? 'That code has expired. Request a new code.' :
+        verified.reason === 'locked' ? 'Too many incorrect attempts. Request a new code.' :
+        'The verification code is incorrect.';
+      return res.status(400).json({ error: message });
+    }
+    return res.json({ ok: true, message: 'Email verified. You can now sign in.' });
+  } catch {
+    return res.status(500).json({ error: 'Email verification failed. Please try again.' });
+  }
+});
+
+router.post('/resend-verification-code', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!email) return res.status(400).json({ error: 'Email is required.' });
+    const found = await query('SELECT id, email, email_verified FROM users WHERE email = $1', [email]);
+    const user = found.rows[0];
+    if (!user || user.email_verified) return res.json({ ok: true, message: 'If verification is needed, a new code will be sent.' });
+    const code = String(crypto.randomInt(100000, 1000000));
+    await withTransaction(async (client) => {
+      await client.query(`UPDATE auth_tokens SET used_at = NOW() WHERE user_id = $1 AND purpose = 'verify_email' AND used_at IS NULL`, [user.id]);
+      await client.query(
+        `INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at, attempts)
+         VALUES ($1, $2, 'verify_email', NOW() + INTERVAL '15 minutes', 0)`,
+        [user.id, hashToken(`${email}:${code}`)]
+      );
+    });
+    await sendVerificationCode(user.email, code);
+    return res.json({ ok: true, message: 'A new verification code has been sent.' });
+  } catch {
+    return res.status(503).json({ error: 'Could not send a new code. Please try again.' });
+  }
+});
+
 router.get('/me', requireAuth, async (req, res) => res.json({ user: req.user }));
 
 export default router;
