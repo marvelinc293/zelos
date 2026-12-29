@@ -12,10 +12,10 @@
       --bg-card-hover: #171e2b;
       --bg-navy: #142038;
       --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(212, 175, 95, 0.35);
-      --gold: #d4af5f;
-      --gold-bright: #ecd08b;
-      --gold-soft: rgba(212, 175, 95, 0.12);
+      --border-strong: rgba(167, 139, 250, 0.42);
+      --gold: #a78bfa;
+      --gold-bright: #c4b5fd;
+      --gold-soft: rgba(167, 139, 250, 0.15);
       --text-primary: #f3f5f9;
       --text-secondary: #98a2b3;
       --text-muted: #667085;
@@ -36,7 +36,7 @@
 
     body {
       background-image:
-        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(212, 175, 95, 0.12), transparent),
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(167, 139, 250, 0.18), transparent),
         linear-gradient(180deg, #090c12 0%, #07090d 100%);
     }
 
@@ -121,6 +121,17 @@
       border: 1px solid var(--border-strong);
       font-size: 13px;
       display: none;
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(560px, calc(100% - 28px));
+      margin: 0;
+      padding: 14px 18px;
+      z-index: 1000;
+      box-shadow: 0 16px 48px rgba(0,0,0,.48);
+      backdrop-filter: blur(16px);
+      line-height: 1.5;
     }
 
     .hero {
@@ -179,8 +190,8 @@
       padding: 0 16px;
       border-radius: var(--radius-sm);
       border: none;
-      background: linear-gradient(135deg, #ecd08b 0%, #c0943f 100%);
-      color: #090c12;
+      background: linear-gradient(120deg, #8b5cf6 0%, #a78bfa 58%, #34d399 100%);
+      color: #080b10;
       font-size: 12px;
       font-weight: 800;
       cursor: pointer;
@@ -327,9 +338,60 @@
     const toast = document.getElementById('toast');
     function notify(msg, isErr = false) {
       toast.style.display = 'block';
-      toast.style.borderColor = isErr ? '#ef4444' : 'rgba(212, 175, 95, 0.5)';
+      toast.style.borderColor = isErr ? '#f87171' : 'rgba(52, 211, 153, 0.55)';
+      toast.style.background = isErr ? 'rgba(69, 18, 30, .96)' : 'rgba(24, 22, 43, .96)';
+      toast.style.color = isErr ? '#fecdd3' : '#ecfdf5';
+      toast.setAttribute('role', isErr ? 'alert' : 'status');
       toast.textContent = msg;
+      clearTimeout(toast.hideTimer);
+      toast.hideTimer = setTimeout(() => { toast.style.display = 'none'; }, 6500);
     }
+
+    const busyButtons = new Set();
+    let pendingRequests = 0;
+    let loadingReleaseTimer;
+    function setButtonLoading(button, loading) {
+      if (!button) return;
+      if (loading) {
+        if (!busyButtons.has(button)) button.dataset.originalHtml = button.innerHTML;
+        busyButtons.add(button);
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        button.innerHTML = '<span class="button-loading-label">Please wait</span><span class="loading-dots" aria-label="Loading"><i></i><i></i><i></i></span>';
+      } else if (busyButtons.has(button)) {
+        button.innerHTML = button.dataset.originalHtml || button.innerHTML;
+        delete button.dataset.originalHtml;
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        busyButtons.delete(button);
+      }
+    }
+    function releaseBusyButtons() {
+      if (pendingRequests > 0) return;
+      busyButtons.forEach((button) => setButtonLoading(button, false));
+    }
+    document.addEventListener('submit', (event) => {
+      if (event.submitter) setButtonLoading(event.submitter, true);
+    }, true);
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (button && !button.disabled && button.type !== 'submit') {
+        setButtonLoading(button, true);
+        clearTimeout(loadingReleaseTimer);
+        loadingReleaseTimer = setTimeout(releaseBusyButtons, 850);
+      }
+    }, true);
+    const loadingStyle = document.createElement('style');
+    loadingStyle.textContent = `
+      .loading-dots { display:inline-flex; align-items:center; gap:4px; margin-left:8px; vertical-align:middle; }
+      .loading-dots i { width:5px; height:5px; border-radius:50%; background:currentColor; animation: zelos-dot 1s infinite ease-in-out; }
+      .loading-dots i:nth-child(2) { animation-delay:.16s; }
+      .loading-dots i:nth-child(3) { animation-delay:.32s; }
+      @keyframes zelos-dot { 0%, 80%, 100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-4px); } }
+      button[aria-busy="true"] { opacity:.82; cursor:wait; }
+      .btn-gold:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #34d399; outline-offset:2px; }
+    `;
+    document.head.appendChild(loadingStyle);
 
     async function api(url, options = {}) {
       const headers = { ...(options.headers || {}) };
@@ -337,10 +399,17 @@
       if (!(options.body instanceof FormData) && !headers['Content-Type']) {
         headers['Content-Type'] = 'application/json';
       }
-      const res = await fetch(url, { ...options, headers });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
-      return data;
+      pendingRequests += 1;
+      clearTimeout(loadingReleaseTimer);
+      try {
+        const res = await fetch(url, { ...options, headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+        return data;
+      } finally {
+        pendingRequests = Math.max(0, pendingRequests - 1);
+        if (pendingRequests === 0) loadingReleaseTimer = setTimeout(releaseBusyButtons, 350);
+      }
     }
 
     function renderEvents() {
