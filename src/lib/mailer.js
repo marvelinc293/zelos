@@ -29,12 +29,12 @@ async function sendEmail({ recipient, subject, text, html }) {
   return result;
 }
 
-export async function sendVerificationEmail(recipient, verificationUrl) {
+export async function sendVerificationCode(recipient, code) {
   return sendEmail({
     recipient,
-    subject: 'Verify your ZELOS account',
-    text: `Welcome to ZELOS. Verify your email address using this link: ${verificationUrl}\n\nThis link expires in 24 hours.`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#172033"><h1>Welcome to ZELOS</h1><p>Verify your email address to activate your account.</p><p><a href="${verificationUrl}" style="display:inline-block;padding:12px 20px;background:#a78bfa;color:#10151f;text-decoration:none;font-weight:bold;border-radius:6px">Verify email</a></p><p>This link expires in 24 hours. If you did not create this account, you can ignore this email.</p></div>`
+    subject: `${code} is your ZELOS verification code`,
+    text: `Your ZELOS verification code is ${code}. Enter this six-digit code in ZELOS to verify your email address. It expires in 15 minutes. If you did not create a ZELOS account, you can ignore this email.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:28px;color:#172033"><div style="font-size:13px;font-weight:800;letter-spacing:3px;color:#7650d8">ZELOS</div><h1 style="font-size:25px;margin:22px 0 8px">Verify your email</h1><p style="color:#526071">Enter this code in ZELOS to finish creating your account.</p><div style="margin:28px 0;padding:20px;text-align:center;background:#f2efff;border:1px solid #ddd5ff;border-radius:12px;font-size:36px;font-weight:800;letter-spacing:10px;color:#28165e">${code}</div><p>This code expires in <strong>15 minutes</strong>.</p><p style="font-size:12px;color:#758094">If you did not create a ZELOS account, you can safely ignore this email.</p></div>`
   });
 }
 
