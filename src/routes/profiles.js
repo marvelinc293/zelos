@@ -118,7 +118,11 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
     const cleanName = String(display_name || '').trim();
     const cleanAvatar = req.file ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}` : String(avatar_url || '').trim();
     const cleanGender = String(gender || '').trim().toLowerCase();
-    const gameIds = [...new Set((Array.isArray(favorite_game_ids) ? favorite_game_ids : [])
+    let submittedGameIds = favorite_game_ids;
+    if (typeof submittedGameIds === 'string') {
+      try { submittedGameIds = JSON.parse(submittedGameIds); } catch { submittedGameIds = []; }
+    }
+    const gameIds = [...new Set((Array.isArray(submittedGameIds) ? submittedGameIds : [])
       .map((id) => Number.parseInt(id, 10)).filter(Number.isInteger))].slice(0, 20);
     if (!/^[a-z0-9_]{3,32}$/.test(cleanUsername) || !cleanName || cleanName.length > 64 ||
         !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
