@@ -1082,12 +1082,10 @@
           document.body.classList.remove('auth-page','signed-out');
           document.getElementById('profileSetupPanel').style.display = state.user.onboarding_completed ? 'none' : 'block';
           document.getElementById('authPanel').hidden = true;
-          const authButton = document.getElementById('authBtn');
-          authButton.textContent = state.user.username || 'My account';
-          const profileAvatar = document.createElement('img');
-          profileAvatar.src = state.user.avatar_url || '/default-avatar.svg';
-          profileAvatar.alt = '';
-          authButton.prepend(profileAvatar);
+          const authButton=document.getElementById('authBtn');
+          authButton.innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username||'My profile');
+          document.getElementById('profileMenu').hidden=true;
+          if(!window.zelosPresenceHeartbeat){const beat=()=>api('/api/social/presence',{method:'POST'}).catch(()=>{});beat();window.zelosPresenceHeartbeat=setInterval(beat,15000);}
           const pts = await api('/api/points/history');
           document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
           await refreshNotifications();
@@ -1265,12 +1263,15 @@
         fd.set('favorite_game_ids', JSON.stringify(Array.from(document.getElementById('registerFavoriteGames').selectedOptions).map(o => Number(o.value))));
         pendingVerificationEmail = String(fd.get('email') || '').trim().toLowerCase();
         const res = await api('/api/auth/register', { method: 'POST', body: fd });
-        document.getElementById('verificationEmailLabel').textContent = pendingVerificationEmail;
-        setAuthPage('verify');
-        document.querySelector('#verifyEmailForm [name="code"]').focus();
-        notify(res.message || 'Enter the six-digit code sent to your email.');
-        e.target.reset();
-        showRegisterStep(0);
+        state.token=res.token;
+        localStorage.setItem('zelos_token',res.token);
+        notify(res.message || 'Your account is ready. You are signed in.');
+        if(res.verification_email_pending)notify('You are signed in. Email verification can be completed later.');
+        document.body.classList.remove('auth-page');
+        history.replaceState({},document.title,'/');
+        e.target.reset();showRegisterStep(0);
+        await init();
+        window.scrollTo({top:0,behavior:'smooth'});
       } catch (err) {
         notify(err.message, 'error');
         if (err.code === 'VERIFICATION_EMAIL_FAILED') {
@@ -1303,22 +1304,38 @@
 
 
     function openAuth(view = 'login') { setAuthPage(view); }
-    document.getElementById('authBtn').addEventListener('click', () => {
-      if (state.user) {
-        state.token = '';
-        state.user = null;
-        localStorage.removeItem('zelos_token');
-        document.getElementById('authBtn').textContent = 'Sign In';
-        document.body.classList.add('signed-out');
-        document.getElementById('authPanel').hidden = true;
-        document.body.classList.remove('auth-page');
-        history.replaceState({}, document.title, '/');
-        document.getElementById('profileSetupPanel').style.display = 'none';
-        notify('Signed out.');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      openAuth('login');
+    document.getElementById('authBtn').addEventListener('click',()=>{
+      if(!state.user){openAuth('login');return;}
+      const menu=document.getElementById('profileMenu');menu.hidden=!menu.hidden;
+    });
+    document.getElementById('logoutButton').addEventListener('click',()=>{
+      state.token='';state.user=null;localStorage.removeItem('zelos_token');
+      document.getElementById('profileMenu').hidden=true;
+      document.getElementById('authBtn').textContent='Sign In';
+      document.body.classList.add('signed-out');document.getElementById('authPanel').hidden=true;
+      document.body.classList.remove('auth-page');history.replaceState({},document.title,'/');
+      document.getElementById('profileSetupPanel').style.display='none';
+      notify('Signed out.');window.scrollTo({top:0,behavior:'smooth'});
+    });
+    document.getElementById('openMyProfile').addEventListener('click',async()=>{
+      document.getElementById('profileMenu').hidden=true;
+      await openMyProfile();navigateMenuPage('myProfilePanel');
+    });
+    document.getElementById('editMyProfile').addEventListener('click',async()=>{
+      document.getElementById('profileMenu').hidden=true;
+      await openMyProfile();navigateMenuPage('myProfilePanel');
+      const form=document.getElementById('editMyProfileForm');form.hidden=false;
+      form.elements.display_name.value=state.user?.display_name||'';
+      form.elements.avatar_url.value=state.user?.avatar_url||'';
+    });
+    document.getElementById('deleteMyAccount').addEventListener('click',async()=>{
+      document.getElementById('profileMenu').hidden=true;
+      const password=prompt('Enter your password to confirm account deletion. Accounts with unsettled tournament or financial records cannot be deleted.');
+      if(password===null)return;
+      try{await api('/api/profiles/me',{method:'DELETE',body:JSON.stringify({password})});
+        state.token='';state.user=null;localStorage.removeItem('zelos_token');notify('Your account has been deleted.');
+        document.body.classList.add('signed-out');history.replaceState({},document.title,'/');await init();
+      }catch(err){notify(err.message,true);}
     });
 
     document.getElementById('menuToggle').addEventListener('click', () => {
@@ -1411,12 +1428,13 @@
         const p = result.profile;
         const safe = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
         document.getElementById('publicProfileResults').innerHTML =
-          '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;">' +
-          '<img src="' + safe(p.avatar_url || '/default-avatar.svg') + '" alt="Profile image" width="64" height="64" style="border-radius:50%;object-fit:cover;">' +
-          '<div><strong>' + safe(p.display_name) + '</strong><div>@' + safe(p.username) + '</div></div></div>' +
-          '<h4>Favourite games</h4><p>' + (result.favorite_games || []).map(g => safe(g.name)).join(' · ') + '</p>' +
-          '<h4>Game statistics</h4><ul>' + (result.rankings || []).map(s => '<li>' + safe(s.game_name || 'Overall') + ': ' + safe(s.points) + ' points, ' + safe(s.wins) + ' wins, ' + safe(s.losses) + ' losses, ' + safe(s.elo_rating) + ' rating</li>').join('') + '</ul>' +
-          '<h4>Recent tournaments</h4><ul>' + (result.history || []).map(h => '<li>' + safe(h.title) + ' — ' + safe(h.status) + (h.final_position ? ', place ' + safe(h.final_position) : '') + '</li>').join('') + '</ul>';
+          '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;"><img src="'+safe(p.avatar_url||'/default-avatar.svg')+'" alt="Profile image" width="64" height="64" style="border-radius:50%;object-fit:cover;">'+
+          '<div><strong>'+safe(p.display_name)+'</strong><div>@'+safe(p.username)+'</div></div></div>'+
+          '<h4>Leaderboard profile</h4><p>'+safe(result.overall?.points||0)+' points · '+safe(result.overall?.wins||0)+' wins · '+safe(result.overall?.losses||0)+' losses · '+safe(result.overall?.elo_rating||1200)+' rating</p>'+
+          '<h4>Individual game leaderboard stats</h4><ul>'+(result.rankings||[]).map(s=>'<li>'+safe(s.game_name||'Game')+': '+safe(s.points)+' points, '+safe(s.wins)+' wins, '+safe(s.losses)+' losses, '+safe(s.draws)+' draws, '+safe(s.elo_rating)+' rating</li>').join('')+'</ul>'+
+          '<div class="toolbar"><button type="button" class="btn-gold" id="messageProfileUser">Message @'+safe(p.username)+'</button><button type="button" class="quiet-button" id="shareViewedProfile">Share profile</button></div>';
+        document.getElementById('messageProfileUser').addEventListener('click',()=>openChatWith(p.username));
+        document.getElementById('shareViewedProfile').addEventListener('click',()=>shareProfile(p.username));
       } catch(err) { notify(err.message, true); }
     });
 
@@ -1437,7 +1455,7 @@
       const overall = !document.getElementById('leaderboardGame').value;
       const list = overall ? (data.overall || []) : rows;
       document.getElementById('leaderboardResults').innerHTML = list.length
-        ? '<ol>' + list.map((u,i) => `<li>${i+1}. <strong>${u.display_name || u.username}</strong> (@${u.username}) — ${u.points || 0} points, ${u.wins || 0} wins, ${u.elo_rating || 1200} rating</li>`).join('') + '</ol>'
+        ? '<ol>' + list.map((u,i) => `<li>${i+1}. <button type="button" class="username-link" data-profile-username="${safeText(u.username)}">${safeText(u.display_name || u.username)}</button> (@${safeText(u.username)}) — ${u.points || 0} points, ${u.wins || 0} wins, ${u.elo_rating || 1200} rating</li>`).join('') + '</ol>'
         : 'No ranked players yet.';
     }
     document.getElementById('profileSetupForm').addEventListener('submit', async (e) => {
