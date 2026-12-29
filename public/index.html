@@ -833,8 +833,13 @@
         document.querySelector('#verifyEmailForm [name="code"]').focus();
         notify(res.message || 'Enter the six-digit code sent to your email.');
         e.target.reset();
-      } catch (err) { notify(err.message, true); }
-      finally { submit.disabled = false; }
+      } catch (err) {
+        notify(err.message, true);
+        if (err.code === 'VERIFICATION_EMAIL_FAILED') {
+          document.getElementById('verificationEmailLabel').textContent = pendingVerificationEmail;
+          setAuthPage('verify');
+        }
+      } finally { submit.disabled = false; }
     });
 
     document.getElementById('verifyEmailForm').addEventListener('submit', async (e) => {
