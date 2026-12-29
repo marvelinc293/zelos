@@ -174,7 +174,12 @@ router.post('/verify-email-code', async (req, res) => {
       if (token.attempts >= 5) return { ok: false, reason: 'locked' };
       await client.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [token.id]);
       await client.query('UPDATE users SET email_verified = TRUE, updated_at = NOW() WHERE id = $1', [token.user_id]);
-      return { ok: true };
+      const account = await client.query(
+        `SELECT id, username, display_name, email, role, unique_player_id, email_verified,
+                free_host_slots_used, suspended_until, onboarding_completed, gender, avatar_url
+         FROM users WHERE id = $1`, [token.user_id]
+      );
+      return { ok: true, user: account.rows[0] };
     });
     if (!verified.ok) {
       const message = verified.reason === 'expired' ? 'That code has expired. Request a new code.' :
@@ -182,7 +187,7 @@ router.post('/verify-email-code', async (req, res) => {
         'The verification code is incorrect.';
       return res.status(400).json({ error: message });
     }
-    return res.json({ ok: true, message: 'Email verified. You can now sign in.' });
+    return res.json({ ok: true, message: 'Email verified. You are signed in.', user: verified.user, token: signAuthToken(verified.user) });
   } catch {
     return res.status(500).json({ error: 'Email verification failed. Please try again.' });
   }
