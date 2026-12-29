@@ -36,13 +36,20 @@ router.get('/', async (req, res) => {
       clauses.push(`(e.title ILIKE $${params.length} OR g.name ILIKE $${params.length})`);
     }
 
+    if (q && String(q).trim()) {
+      await query(`UPDATE events SET search_count = search_count + 1
+        WHERE visibility='public' AND (title ILIKE $1 OR game_id IN (SELECT id FROM games WHERE name ILIKE $1))`,
+        [`%${String(q).trim()}%`]);
+    }
     const rows = await query(
       `SELECT e.id, e.title, e.event_type, e.visibility, e.image_url, e.max_players,
               e.entry_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
               e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank, e.rules_text, e.round_submission_deadlines,
+              e.prize_mode, e.prize_details, e.prize_total, e.search_count, e.created_at,
               g.id AS game_id, g.name AS game_name, g.category AS game_category,
               u.username AS host_username,
-              (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_id = e.id AND er.status = 'registered') AS registered_count
+              (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_id = e.id AND er.status = 'registered') AS registered_count,
+              (e.entry_fee * (SELECT COUNT(*) FROM event_registrations er2 WHERE er2.event_id=e.id AND er2.status='registered')) AS estimated_income
        FROM events e
        JOIN games g ON g.id = e.game_id
        JOIN users u ON u.id = e.host_id
@@ -224,7 +231,7 @@ router.post(
              $11, $12, FALSE,
              $13, $14::jsonb, $15,
              $16::timestamptz, $17::timestamptz, $18::timestamptz, 'open',
-             $16, $17, $18, $19, $20::jsonb
+             $19, $20, $21, $22, $23::jsonb
            ) RETURNING *`,
           [
             host.id,
@@ -305,7 +312,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
           [item.position, event.id, item.user_id]
         );
         if (!reg.rows[0]) throw new Error('INVALID_PARTICIPANT');
-        const award = item.position === 1 ? 3 : item.position === 2 ? 2 : item.position === 3 ? 3 : 1;
+        const award = item.position === 1 ? 3 : item.position === 2 ? 2 : item.position === 3 ? 1 : 1;
         await client.query(
           `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
            VALUES ($1, $2, 0, 0, 0, 0, 1200) ON CONFLICT DO NOTHING`,
@@ -333,7 +340,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
       await client.query("UPDATE events SET status = 'completed', updated_at = NOW() WHERE id = $1", [event.id]);
       return normalized.length;
     });
-    return res.json({ ok: true, participants_awarded: result, scoring: { first: 3, second: 2, third: 3, fourth_and_below: 1 } });
+    return res.json({ ok: true, participants_awarded: result, scoring: { first: 3, second: 2, third: 1, fourth_and_below: 1 } });
   } catch (err) {
     const map = {
       NOT_FOUND: [404, 'Event not found.'],
