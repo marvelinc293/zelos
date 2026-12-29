@@ -15,3 +15,5 @@ ALTER TABLE public.events
 ALTER TABLE public.event_registrations
   ADD COLUMN IF NOT EXISTS team_name VARCHAR(64),
   ADD COLUMN IF NOT EXISTS team_logo_url TEXT;
+
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS search_count INTEGER NOT NULL DEFAULT 0 CHECK (search_count >= 0);
