@@ -4,23 +4,83 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
+const GOOGLE_PLAY_PACKAGES = {
+  'efootball':'jp.konami.pesam',
+  'ea-sports-fc':'com.ea.gp.fifamobile',
+  'dream-league-soccer':'com.firsttouchgames.dls7',
+  'nba-2k':'com.catdaddy.nba2km',
+  'rocket-league':'com.Psyonix.RL2D',
+  'tennis-clash':'com.tfgco.games.sports.free.tennis.clash',
+  'pubg-mobile':'com.tencent.ig',
+  'call-of-duty-mobile':'com.activision.callofduty.shooter',
+  'free-fire':'com.dts.freefireth',
+  'mobile-legends':'com.mobile.legends',
+  'wild-rift':'com.riotgames.league.wildrift',
+  'honor-of-kings':'com.levelinfinite.sgameGlobal',
+  'clash-royale':'com.supercell.clashroyale',
+  'brawl-stars':'com.supercell.brawlstars',
+  'teamfight-tactics':'com.riotgames.league.teamfighttactics',
+  'asphalt-legends-unite':'com.gameloft.android.ANMP.GloftA9HM',
+  'chess-com':'com.chess',
+  'lichess':'org.lichess.mobileapp',
+  'ludo-king':'com.ludo.king',
+  '8-ball-pool':'com.miniclip.eightballpool',
+  'hearthstone':'com.blizzard.wtcg.hearthstone',
+  'marvel-snap':'com.nvsgames.snap',
+  'uno-mobile':'com.matteljv.uno',
+  'carrom-pool':'com.miniclip.carrom'
+};
+const playStoreArtworkCache = new Map();
+
+async function getPlayStoreArtwork(slug) {
+  if (playStoreArtworkCache.has(slug)) return playStoreArtworkCache.get(slug);
+  const packageId = GOOGLE_PLAY_PACKAGES[slug];
+  if (!packageId) return null;
+  const promise = (async () => {
+    const response = await fetch('https://play.google.com/store/apps/details?id=' + encodeURIComponent(packageId) + '&hl=en&gl=NG', {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZELOSGameArtwork/1.0)' },
+      signal: AbortSignal.timeout(9000)
+    });
+    if (!response.ok) return null;
+    const html = await response.text();
+    const decode = value => value.replace(/&amp;/g, '&').replace(/\\u003d/g, '=').replace(/\\u0026/g, '&');
+    const iconMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    const icon = iconMatch ? decode(iconMatch[1]) : null;
+    const images = [...new Set((html.match(/https:\/\/play-lh\.googleusercontent\.com\/[A-Za-z0-9_\-=]+/g) || []).map(decode))];
+    const landscape = images.map(url => {
+      const size = url.match(/=w(\d+)-h(\d+)/);
+      return { url, ratio: size ? Number(size[1]) / Number(size[2]) : 0 };
+    }).filter(item => item.ratio >= 1.45 && item.ratio <= 2.5 && item.url !== icon)
+      .sort((a,b) => Math.abs(a.ratio - 1.9) - Math.abs(b.ratio - 1.9));
+    const cover = landscape[0]?.url || images.find(url => url !== icon) || icon;
+    return { icon, cover };
+  })().catch(() => null);
+  playStoreArtworkCache.set(slug, promise);
+  const result = await promise;
+  if (!result) playStoreArtworkCache.delete(slug);
+  return result;
+}
+
 router.get('/art/:slug', async (req, res) => {
   try {
     const found = await query('SELECT name, category, slug FROM games WHERE slug=$1 AND status=\'active\'',[req.params.slug]);
-    const game=found.rows[0];
-    if(!game)return res.status(404).type('text/plain').send('Game artwork not found');
-    const esc=value=>String(value||'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
-    const logo=req.query.type==='logo';
-    const football=game.slug==='ea-sports-fc'||game.slug==='efootball'||game.slug==='dream-league-soccer';
-    const bg=football?'#081b30':game.category.includes('Battle')?'#29151c':game.category.includes('MOBA')?'#17152d':game.category.includes('Racing')?'#15251f':'#182033';
-    const accent=football?'#25d9a0':game.category.includes('Battle')?'#ff654f':game.category.includes('MOBA')?'#a78bfa':game.category.includes('Racing')?'#eab308':'#7dd3fc';
-    const title=esc(game.name),slug=esc(game.slug.toUpperCase());
-    const player=football&&!logo?'<g transform="translate(355 78)"><path d="M-55 70 Q0 38 55 70 L74 205 Q0 232 -74 205Z" fill="#102f52" stroke="#d9eaff" stroke-width="5"/><path d="M-55 70 Q-30 18 0 22 Q30 18 55 70" fill="#f1c6a0"/><path d="M-28 105 L28 105" stroke="#25d9a0" stroke-width="6"/><text x="0" y="166" text-anchor="middle" font-size="56" font-weight="900" fill="#fff">10</text><text x="0" y="194" text-anchor="middle" font-size="15" font-weight="800" letter-spacing="2" fill="#d7eaff">MBAPPÉ</text></g>':'';
-    const svg=logo
-      ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="'+accent+'"/><stop offset="1" stop-color="'+bg+'"/></linearGradient></defs><rect width="220" height="220" rx="36" fill="'+bg+'"/><circle cx="110" cy="94" r="66" fill="url(#g)" opacity=".95"/><circle cx="110" cy="94" r="48" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="3"/><text x="110" y="108" text-anchor="middle" font-size="'+(title.length>14?'23':'34')+'" font-weight="900" fill="#fff">'+title.replace(/&amp;/g,'&amp;')+'</text><text x="110" y="185" text-anchor="middle" font-size="12" letter-spacing="3" font-weight="800" fill="'+accent+'">ZELOS ARENA</text></svg>'
-      : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="'+bg+'"/><stop offset="1" stop-color="#070a12"/></linearGradient><radialGradient id="glow"><stop stop-color="'+accent+'" stop-opacity=".6"/><stop offset="1" stop-color="'+accent+'" stop-opacity="0"/></radialGradient></defs><rect width="720" height="420" fill="url(#bg)"/><circle cx="540" cy="145" r="230" fill="url(#glow)"/><path d="M0 290 Q180 200 360 285 T720 265 V420 H0Z" fill="#050912" opacity=".85"/><path d="M0 320 Q180 245 360 320 T720 300" stroke="'+accent+'" stroke-width="2" opacity=".55" fill="none"/>'+player+'<text x="34" y="54" font-size="13" font-weight="800" letter-spacing="5" fill="'+accent+'">ZELOS GAME ARENA</text><text x="34" y="350" font-size="36" font-weight="900" fill="#fff">'+title+'</text><text x="36" y="380" font-size="12" letter-spacing="4" fill="#d4d9e5">'+slug+'</text></svg>';
-    res.set('Cache-Control','public, max-age=86400').type('image/svg+xml').send(svg);
-  } catch(err) { res.status(500).type('text/plain').send('Artwork unavailable'); }
+    const game = found.rows[0];
+    if (!game) return res.status(404).type('text/plain').send('Game artwork not found');
+    const artwork = await getPlayStoreArtwork(game.slug);
+    const isLogo = req.query.type === 'logo';
+    const storeImage = isLogo ? artwork?.icon : artwork?.cover;
+    if (storeImage && /^https:\/\/play-lh\.googleusercontent\.com\//.test(storeImage)) {
+      res.set('Cache-Control', 'public, max-age=86400').redirect(302, storeImage);
+      return;
+    }
+    const esc = value => String(value || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+    const title = esc(game.name);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420"><rect width="720" height="420" fill="#101722"/><path d="M0 300L720 170V420H0Z" fill="#1c2940"/><text x="40" y="190" font-size="34" font-weight="800" fill="#fff">' + title + '</text><text x="42" y="225" font-size="14" fill="#aab6c8">OFFICIAL GAME ARTWORK NOT AVAILABLE ON GOOGLE PLAY</text></svg>';
+    res.set('Cache-Control', 'public, max-age=3600').type('image/svg+xml').send(svg);
+  } catch (err) {
+    res.status(500).type('text/plain').send('Artwork unavailable');
+  }
 });
 
 router.get('/', async (req, res) => {
