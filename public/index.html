@@ -372,6 +372,7 @@
             <label class="auth-field"><span>Password</span><input name="password" class="field-input" type="password" autocomplete="current-password" placeholder="Password" required /></label>
             <button type="submit" class="auth-submit">Sign In</button>
           </form>
+          <button type="button" class="auth-text-button" id="showForgotForm">Forgot your password?</button>
           <button type="button" class="auth-text-button" id="showResendForm">Resend verification email</button>
           <p class="auth-switch">Don't have an account? <button type="button" id="inlineRegisterLink">Sign Up</button></p>
         </div>
@@ -385,6 +386,14 @@
           </form>
           <p class="auth-switch">Already have an account? <button type="button" id="inlineLoginLink">Sign In</button></p>
         </div>
+        <form id="forgotPasswordForm" class="auth-form resend-form" hidden>
+          <label class="auth-field"><span>Email address</span><input name="email" type="email" class="field-input" placeholder="you@gmail.com" required /></label>
+          <button type="submit" class="auth-submit">Send Password Reset Link</button>
+        </form>
+        <form id="resetPasswordForm" class="auth-form resend-form" hidden>
+          <label class="auth-field"><span>New password</span><input name="new_password" type="password" class="field-input" minlength="8" placeholder="At least 8 characters" required /></label>
+          <button type="submit" class="auth-submit">Update Password</button>
+        </form>
         <form id="resendVerificationForm" class="auth-form resend-form" hidden>
           <label class="auth-field"><span>Email address</span><input name="email" class="field-input" type="email" placeholder="you@gmail.com" required /></label>
           <button type="submit" class="auth-submit">Resend Verification Email</button>
@@ -670,6 +679,8 @@
       document.getElementById('loginView').hidden = !login;
       document.getElementById('registerView').hidden = login;
       document.getElementById('resendVerificationForm').hidden = true;
+      document.getElementById('forgotPasswordForm').hidden = true;
+      document.getElementById('resetPasswordForm').hidden = true;
       document.getElementById('showLoginTab').classList.toggle('active', login);
       document.getElementById('showRegisterTab').classList.toggle('active', !login);
       document.getElementById('showLoginTab').setAttribute('aria-selected', String(login));
@@ -679,6 +690,36 @@
     document.getElementById('showRegisterTab').addEventListener('click', () => showAuthView('register'));
     document.getElementById('inlineRegisterLink').addEventListener('click', () => showAuthView('register'));
     document.getElementById('inlineLoginLink').addEventListener('click', () => showAuthView('login'));
+    document.getElementById('showForgotForm').addEventListener('click', () => {
+      document.getElementById('forgotPasswordForm').hidden = false;
+      document.getElementById('forgotPasswordForm').scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
+    document.getElementById('forgotPasswordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const email = String(new FormData(e.target).get('email') || '').trim();
+        const result = await api('/api/auth/forgot-password', {method:'POST',body:JSON.stringify({email})});
+        notify(result.message || 'If the account exists, a reset email has been sent.');
+        e.target.reset();
+      } catch(err) { notify(err.message, true); }
+    });
+    const resetToken = new URLSearchParams(window.location.search).get('reset_password');
+    if (resetToken) {
+      document.getElementById('loginView').hidden = true;
+      document.getElementById('registerView').hidden = true;
+      document.getElementById('resetPasswordForm').hidden = false;
+      document.getElementById('resetPasswordForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const new_password = String(new FormData(e.target).get('new_password') || '');
+          const result = await api('/api/auth/reset-password', {method:'POST',body:JSON.stringify({token:resetToken,new_password})});
+          notify(result.message || 'Password updated. Sign in with your new password.');
+          window.history.replaceState({}, document.title, window.location.pathname);
+          document.getElementById('resetPasswordForm').hidden = true;
+          showAuthView('login');
+        } catch(err) { notify(err.message, true); }
+      });
+    }
     document.getElementById('showResendForm').addEventListener('click', () => {
       document.getElementById('resendVerificationForm').hidden = false;
       document.getElementById('resendVerificationForm').scrollIntoView({behavior:'smooth',block:'nearest'});
