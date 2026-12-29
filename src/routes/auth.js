@@ -10,7 +10,7 @@ const router = express.Router();
 const hashToken = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
 const makePlayerId = () => `ZLS-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 const verificationUrl = (token) =>
-  `${env.appUrl.replace(/\\/+$/, '')}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
+  `${env.appUrl.replace(/\/+$/, '')}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
 
 router.post('/register', async (req, res) => {
   try {
@@ -19,7 +19,7 @@ router.post('/register', async (req, res) => {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanDisplayName = String(display_name || username || '').trim();
 
-    if (!cleanUsername || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail) ||
+    if (!cleanUsername || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
         typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'Username, valid email, and a password of at least 8 characters are required.' });
     }
@@ -124,9 +124,9 @@ async function consumeVerificationToken(rawToken) {
 router.get('/verify-email', async (req, res) => {
   try {
     const ok = await consumeVerificationToken(req.query.token);
-    return res.redirect(`${env.appUrl.replace(/\\/+$/, '')}/?email_verification=${ok ? 'success' : 'invalid'}`);
+    return res.redirect(`${env.appUrl.replace(/\/+$/, '')}/?email_verification=${ok ? 'success' : 'invalid'}`);
   } catch {
-    return res.redirect(`${env.appUrl.replace(/\\/+$/, '')}/?email_verification=error`);
+    return res.redirect(`${env.appUrl.replace(/\/+$/, '')}/?email_verification=error`);
   }
 });
 
