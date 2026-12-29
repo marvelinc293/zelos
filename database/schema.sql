@@ -180,6 +180,7 @@ CREATE TABLE IF NOT EXISTS events (
   prize_mode VARCHAR(24) NOT NULL DEFAULT 'zelos_points' CHECK (prize_mode IN ('zelos_points','custom')),
   prize_details JSONB NOT NULL DEFAULT '{"first":3,"second":2,"third":1,"unit":"ZP"}'::jsonb,
   prize_total NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (prize_total >= 0),
+  search_count INTEGER NOT NULL DEFAULT 0 CHECK (search_count >= 0),
   escrow_funded BOOLEAN NOT NULL DEFAULT FALSE,
   registration_deadline TIMESTAMPTZ NOT NULL,
   starts_at TIMESTAMPTZ NOT NULL,
