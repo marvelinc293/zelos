@@ -33,7 +33,26 @@ router.get('/:username', async (req, res) => {
               COALESCE(ROUND(AVG(elo_rating)),1200)::int AS elo_rating
        FROM player_stats WHERE user_id=$1`,[user.id]
     );
-    return res.json({profile:user,rankings:statsRes.rows,overall:overallRes.rows[0]});
+    const medalsRes = await query(
+      `SELECT
+         COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
+         COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
+         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+       FROM event_registrations er JOIN events e ON e.id=er.event_id
+       WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[user.id]
+    );
+    const gameMedalsRes = await query(
+      `SELECT e.game_id,
+         COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
+         COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
+         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+       FROM event_registrations er JOIN events e ON e.id=er.event_id
+       WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3
+       GROUP BY e.game_id`,[user.id]
+    );
+    const medalMap = new Map(gameMedalsRes.rows.map(row=>[Number(row.game_id),row]));
+    const rankings = statsRes.rows.map(row=>({...row,medals:medalMap.get(Number(row.game_id))||{gold:0,silver:0,bronze:0}}));
+    return res.json({profile:user,rankings,overall:{...overallRes.rows[0],medals:medalsRes.rows[0]||{gold:0,silver:0,bronze:0}}});
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load profile.' });
   }
