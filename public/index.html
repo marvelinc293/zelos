@@ -581,6 +581,7 @@
           const me = await api('/api/auth/me');
           state.user = me.user;
           document.getElementById('profileSetupPanel').style.display = state.user.onboarding_completed ? 'none' : 'block';
+          document.getElementById('authPanel').style.display = 'none';
           document.getElementById('authBtn').textContent = state.user.username;
           const pts = await api('/api/points/history');
           document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
@@ -648,6 +649,26 @@
       }
     });
 
+
+    function showAuthView(view) {
+      const login = view === 'login';
+      document.getElementById('loginView').hidden = !login;
+      document.getElementById('registerView').hidden = login;
+      document.getElementById('resendVerificationForm').hidden = true;
+      document.getElementById('showLoginTab').classList.toggle('active', login);
+      document.getElementById('showRegisterTab').classList.toggle('active', !login);
+      document.getElementById('showLoginTab').setAttribute('aria-selected', String(login));
+      document.getElementById('showRegisterTab').setAttribute('aria-selected', String(!login));
+    }
+    document.getElementById('showLoginTab').addEventListener('click', () => showAuthView('login'));
+    document.getElementById('showRegisterTab').addEventListener('click', () => showAuthView('register'));
+    document.getElementById('inlineRegisterLink').addEventListener('click', () => showAuthView('register'));
+    document.getElementById('inlineLoginLink').addEventListener('click', () => showAuthView('login'));
+    document.getElementById('showResendForm').addEventListener('click', () => {
+      document.getElementById('resendVerificationForm').hidden = false;
+      document.getElementById('resendVerificationForm').scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
+
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -674,7 +695,10 @@
           method: 'POST',
           body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
         });
-        notify(res.message || 'Account created. Check your email and verify your address before signing in.');
+        notify(res.message || 'Verification email sent. Check your inbox and spam folder.');
+        showAuthView('login');
+        const loginEmail = document.querySelector('#loginForm [name="identifier"]');
+        if (loginEmail) loginEmail.value = new FormData(e.target).get('email') || '';
       } catch (err) {
         notify(err.message, true);
       }
@@ -706,6 +730,8 @@
         state.user = null;
         localStorage.removeItem('zelos_token');
         document.getElementById('authBtn').textContent = 'Sign In';
+        document.getElementById('authPanel').style.display = 'block';
+        document.getElementById('profileSetupPanel').style.display = 'none';
         notify('Signed out.');
         return;
       }
