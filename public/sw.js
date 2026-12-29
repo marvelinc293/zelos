@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zelos-pwa-v4';
+const CACHE_NAME = 'zelos-pwa-v5';
 const STATIC_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', event => {
