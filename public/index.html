@@ -138,6 +138,23 @@
       line-height: 1.5;
     }
 
+    .toast { top:16px; bottom:auto; transform:translate(-50%,-18px); opacity:0; transition:opacity .22s ease,transform .22s ease; border:1px solid transparent; }
+    .toast.toast-visible { opacity:1; transform:translate(-50%,0); }
+    .toast.toast-success { background:rgba(20,105,61,.97)!important;border-color:#34d399!important;color:#ecfdf5!important; }
+    .toast.toast-error { background:rgba(153,27,48,.97)!important;border-color:#fb7185!important;color:#fff1f2!important; }
+    .toast.toast-pending { background:rgba(194,105,20,.97)!important;border-color:#fdba74!important;color:#fff7ed!important; }
+    .register-step[hidden],.register-step-actions [hidden]{display:none!important}
+    .register-step-actions{display:flex;gap:10px}
+    .register-step-actions button{flex:1}
+    .game-picker{position:relative}
+    .game-picker-toggle{width:100%;min-height:46px;text-align:left;cursor:pointer}
+    .game-picker-toggle:after{content:'▾';float:right;color:#a3ff12}
+    .game-picker-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;max-height:220px;overflow:auto;padding:8px;background:#0c111b;border:1px solid #424052;border-radius:9px;box-shadow:0 15px 35px #0009}
+    .game-picker-menu label{display:flex;align-items:center;gap:9px;padding:9px;border-radius:6px;color:#eef0f6;font-size:13px}
+    .game-picker-menu label:hover{background:#201b31}
+    .game-picker-menu input{accent-color:#a3ff12}
+    .register-progress{height:4px;background:#292638;border-radius:9px;overflow:hidden;margin:0 28px 18px}
+    .register-progress span{display:block;height:100%;width:14.28%;background:linear-gradient(90deg,#8b5cf6,#a3ff12);transition:width .2s}
     .hero {
       display: flex;
       justify-content: space-between;
@@ -449,18 +466,19 @@
           
           <p class="auth-switch">Don't have an account yet? <button type="button" id="inlineRegisterLink">Register</button></p>
         </div>
+        <div class="register-progress" aria-label="Registration progress"><span id="registerProgressBar"></span></div>
         <div id="registerView" hidden>
           <h2>Create Your ZELOS Account</h2>
           <p class="auth-subtitle">Enter your account details below. A profile photo is optional.</p>
           <form id="registerForm" class="auth-form" enctype="multipart/form-data">
-            <label class="auth-field"><span>Full name</span><input name="display_name" class="field-input" type="text" maxlength="64" autocomplete="name" placeholder="Your full name" required /></label>
-            <label class="auth-field"><span>Unique username</span><input name="username" class="field-input" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="Choose a username" required /></label>
-            <label class="auth-field"><span>Email address</span><input name="email" class="field-input" type="email" autocomplete="email" placeholder="you@gmail.com" required /></label>
-            <label class="auth-field"><span>Create password</span><input name="password" class="field-input" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required /></label>
-            <label class="auth-field"><span>Gender</span><select name="gender" class="field-input" required><option value="">Select gender</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option></select></label>
-            <label class="auth-field"><span>Favourite games</span><select id="registerFavoriteGames" name="favorite_game_ids" class="field-input" multiple size="5" required></select><span class="auth-note">Select one or more games.</span></label>
-            <label class="auth-field"><span>Profile image (optional)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" /></label>
-            <button type="submit" class="auth-submit">Create Account</button>
+            <div class="register-step"><label class="auth-field"><span>Full name</span><input name="display_name" class="field-input" type="text" maxlength="64" autocomplete="name" placeholder="Your full name" required /></label></div>
+            <div class="register-step" hidden><label class="auth-field"><span>Unique username</span><input name="username" class="field-input" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="Choose a username" required /></label></div>
+            <div class="register-step" hidden><label class="auth-field"><span>Email address</span><input name="email" class="field-input" type="email" autocomplete="email" placeholder="you@gmail.com" required /></label></div>
+            <div class="register-step" hidden><label class="auth-field"><span>Create password</span><input name="password" class="field-input" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required /></label></div>
+            <div class="register-step" hidden><label class="auth-field"><span>Gender</span><select name="gender" class="field-input" required><option value="">Select gender</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option></select></label></div>
+            <div class="register-step" hidden><div class="auth-field"><span>Favourite games</span><div class="game-picker"><button type="button" id="registerGamesToggle" class="field-input game-picker-toggle" aria-expanded="false">Choose favourite games</button><div id="registerGamesMenu" class="game-picker-menu" hidden></div><span class="auth-note">Select at least one game. You can choose several.</span></div><select id="registerFavoriteGames" name="favorite_game_ids" class="field-input" multiple required hidden></select></div></div>
+            <div class="register-step" hidden><label class="auth-field"><span>Profile image (optional)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" /></label></div>
+            <div class="register-step-actions"><button type="button" id="registerNext" class="auth-submit">Continue</button><button type="submit" id="registerCreate" class="auth-submit" hidden>Create Account</button></div>
           </form>
           <p class="auth-switch">Already have an account? <button type="button" id="inlineLoginLink">Sign In</button></p>
         </div>
@@ -555,15 +573,14 @@
     if (!state.token) document.body.classList.add('signed-out');
 
     const toast = document.getElementById('toast');
-    function notify(msg, isErr = false) {
+    function notify(msg, kind = 'success') {
+      if (typeof kind === 'boolean') kind = kind ? 'error' : 'success';
       toast.style.display = 'block';
-      toast.style.borderColor = isErr ? '#f87171' : 'rgba(52, 211, 153, 0.55)';
-      toast.style.background = isErr ? 'rgba(69, 18, 30, .96)' : 'rgba(24, 22, 43, .96)';
-      toast.style.color = isErr ? '#fecdd3' : '#ecfdf5';
-      toast.setAttribute('role', isErr ? 'alert' : 'status');
+      toast.className = 'toast toast-visible toast-' + (['success','error','pending'].includes(kind) ? kind : 'success');
+      toast.setAttribute('role', kind === 'error' ? 'alert' : 'status');
       toast.textContent = msg;
       clearTimeout(toast.hideTimer);
-      toast.hideTimer = setTimeout(() => { toast.style.display = 'none'; }, 6500);
+      toast.hideTimer = setTimeout(() => { toast.classList.remove('toast-visible'); setTimeout(() => { toast.style.display = 'none'; }, 240); }, 5200);
     }
 
     const busyButtons = new Set();
@@ -823,6 +840,46 @@
       }
     });
 
+    const registerSteps = Array.from(document.querySelectorAll('#registerForm .register-step'));
+    let registerStepIndex = 0;
+    function showRegisterStep(index) {
+      registerStepIndex = Math.max(0, Math.min(index, registerSteps.length - 1));
+      registerSteps.forEach((step, i) => step.hidden = i !== registerStepIndex);
+      document.getElementById('registerNext').hidden = registerStepIndex === registerSteps.length - 1;
+      document.getElementById('registerCreate').hidden = registerStepIndex !== registerSteps.length - 1;
+      document.getElementById('registerProgressBar').style.width = ((registerStepIndex + 1) / registerSteps.length * 100) + '%';
+    }
+    document.getElementById('registerNext').addEventListener('click', () => {
+      const control = registerSteps[registerStepIndex].querySelector('input,select');
+      if (control && !control.checkValidity()) { control.reportValidity(); return; }
+      if (registerStepIndex === 5 && !document.getElementById('registerFavoriteGames').selectedOptions.length) {
+        notify('Choose at least one favourite game to continue.', 'error'); return;
+      }
+      showRegisterStep(registerStepIndex + 1);
+      registerSteps[registerStepIndex].querySelector('input,select,button')?.focus();
+    });
+    document.getElementById('registerGamesToggle').addEventListener('click', () => {
+      const menu = document.getElementById('registerGamesMenu');
+      menu.hidden = !menu.hidden;
+      document.getElementById('registerGamesToggle').setAttribute('aria-expanded', String(!menu.hidden));
+    });
+    function syncRegisterGamePicker() {
+      const select = document.getElementById('registerFavoriteGames');
+      const chosen = Array.from(select.selectedOptions).map(o => o.textContent);
+      document.getElementById('registerGamesToggle').textContent = chosen.length ? chosen.join(', ') : 'Choose favourite games';
+      document.querySelectorAll('#registerGamesMenu input[type=checkbox]').forEach(box => {
+        box.checked = Array.from(select.options).some(o => o.value === box.value && o.selected);
+      });
+    }
+    document.getElementById('registerGamesMenu').addEventListener('change', event => {
+      if (event.target.matches('input[type=checkbox]')) {
+        const option = Array.from(document.getElementById('registerFavoriteGames').options).find(o => o.value === event.target.value);
+        if (option) option.selected = event.target.checked;
+        syncRegisterGamePicker();
+      }
+    });
+    showRegisterStep(0);
+
     let pendingVerificationEmail = '';
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -838,8 +895,9 @@
         document.querySelector('#verifyEmailForm [name="code"]').focus();
         notify(res.message || 'Enter the six-digit code sent to your email.');
         e.target.reset();
+        showRegisterStep(0);
       } catch (err) {
-        notify(err.message, true);
+        notify(err.message, 'error');
         if (err.code === 'VERIFICATION_EMAIL_FAILED') {
           document.getElementById('verificationEmailLabel').textContent = pendingVerificationEmail;
           setAuthPage('verify');
@@ -955,7 +1013,11 @@
       const options = state.games.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
       document.getElementById('favoriteGamesSelect').innerHTML = options;
       const registerGames = document.getElementById('registerFavoriteGames');
-      if (registerGames) registerGames.innerHTML = options;
+      if (registerGames) {
+        registerGames.innerHTML = options;
+        document.getElementById('registerGamesMenu').innerHTML = state.games.map(g => '<label><input type="checkbox" value="' + g.id + '"> ' + String(g.name).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])) + '</label>').join('');
+        syncRegisterGamePicker();
+      }
       document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
     }
     function renderLeaderboard(data) {
