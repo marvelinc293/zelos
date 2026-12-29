@@ -45,6 +45,22 @@ router.get('/leaderboards', async (req, res) => {
   }
 });
 
+router.get('/messages', requireAuth, async (req,res) => {
+  try {
+    const rows = await query(
+      `SELECT peer.id, peer.username, peer.display_name, latest.body AS last_message, latest.created_at
+       FROM (
+         SELECT DISTINCT ON (peer_id) peer_id, body, created_at FROM (
+           SELECT CASE WHEN sender_id=$1 THEN recipient_id ELSE sender_id END AS peer_id, body, created_at
+           FROM direct_messages WHERE sender_id=$1 OR recipient_id=$1
+         ) messages ORDER BY peer_id, created_at DESC
+       ) latest JOIN users peer ON peer.id=latest.peer_id
+       ORDER BY latest.created_at DESC LIMIT 100`, [req.user.id]
+    );
+    return res.json({conversations:rows.rows});
+  } catch { return res.status(500).json({error:'Could not load conversations.'}); }
+});
+
 router.get('/messages/:username', requireAuth, async (req, res) => {
   try {
     const username = String(req.params.username || '').trim().toLowerCase();
