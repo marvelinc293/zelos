@@ -779,7 +779,7 @@
         return '<article class="card">'+(ev.image_url?'<img src="'+safe(ev.image_url)+'" alt="'+safe(ev.title)+'" loading="lazy">':'')+
           '<div class="card-top"><span class="event-state">'+safe(status)+'</span><div class="card-meta" style="margin-top:10px;">'+safe(ev.game_name)+'</div><h3 class="card-title">'+safe(ev.title)+'</h3>'+
           '<div class="card-meta">Hosted by @'+safe(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div></div>'+
-          '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString())+'</div></div>'+
+          '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString())+'</div><div class="card-meta">Estimated entry pool: ₦'+Number(ev.estimated_income||0).toLocaleString()+'</div></div>'+
           '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">View tournament</button></div></article>';
       }).join('');
       grid.querySelectorAll('.details-btn').forEach(btn=>btn.addEventListener('click',()=>openEventDetails(btn.dataset.id)));
