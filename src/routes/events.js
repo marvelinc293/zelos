@@ -39,7 +39,7 @@ router.get('/', async (req, res) => {
     const rows = await query(
       `SELECT e.id, e.title, e.event_type, e.visibility, e.image_url, e.max_players,
               e.entry_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
-              e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank,
+              e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank, e.rules_text, e.round_submission_deadlines,
               g.id AS game_id, g.name AS game_name, g.category AS game_category,
               u.username AS host_username,
               (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_id = e.id AND er.status = 'registered') AS registered_count
@@ -120,6 +120,8 @@ router.post(
         replay_saving_enabled,
         replay_price,
         tier_rank,
+        rules_text,
+        round_submission_deadlines: rawRoundDeadlines,
       } = req.body || {};
 
       const cleanTitle = String(title || '').trim();
@@ -127,8 +129,20 @@ router.post(
       const maxPlayersNum = Number.parseInt(max_players, 10);
       const tierNum = Number.parseInt(tier_rank || '1', 10);
       const normalizedType = event_type === 'league' ? 'league' : 'tournament';
+      let roundDeadlines = [];
+      try {
+        roundDeadlines = typeof rawRoundDeadlines === 'string' ? JSON.parse(rawRoundDeadlines || '[]') : (rawRoundDeadlines || []);
+      } catch {
+        return res.status(400).json({ error: 'Round deadlines must be valid.' });
+      }
+      if (!Array.isArray(roundDeadlines) || roundDeadlines.length > 32 ||
+          roundDeadlines.some((item) => !Number.isInteger(Number(item.round_number)) || Number(item.round_number) < 1 || !item.deadline_at || !Number.isFinite(new Date(item.deadline_at).getTime())) ||
+          new Set(roundDeadlines.map((item) => Number(item.round_number))).size !== roundDeadlines.length) {
+        return res.status(400).json({ error: 'Add valid, unique match-submission deadlines for each round.' });
+      }
+      const cleanRules = String(rules_text || '').trim();
 
-      if (!cleanTitle || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at) {
+      if (!cleanTitle || !cleanRules || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at || !roundDeadlines.length) {
         return res.status(400).json({ error: 'Missing required event fields.' });
       }
 
@@ -179,7 +193,7 @@ router.post(
              access_code_expires_at, image_url, image_hash, max_players,
              entry_fee, guaranteed_prize_pool, escrow_funded,
              registration_deadline, starts_at, ends_at, status,
-             replay_saving_enabled, replay_price, tier_rank
+             replay_saving_enabled, replay_price, tier_rank, rules_text, round_submission_deadlines
            ) VALUES (
              $1, $2, $3, $4, $5, $6,
              $7::timestamptz, $8, $9, $10,
@@ -206,6 +220,8 @@ router.post(
             Boolean(replay_saving_enabled === true || replay_saving_enabled === 'true'),
             finalReplayPrice,
             tierNum,
+            cleanRules,
+            JSON.stringify(roundDeadlines.map((item) => ({ round_number: Number(item.round_number), deadline_at: new Date(item.deadline_at).toISOString() }))),
           ]
         );
 
@@ -310,6 +326,7 @@ router.get('/:id', async (req, res) => {
               e.image_url, e.max_players, e.entry_fee, e.guaranteed_prize_pool,
               e.escrow_funded, e.registration_deadline, e.starts_at, e.ends_at,
               e.status, e.replay_saving_enabled, e.replay_price, e.is_featured, e.tier_rank,
+              e.rules_text, e.round_submission_deadlines,
               g.name AS game_name, g.default_match_format, g.required_player_id_label,
               u.username AS host_username
        FROM events e
@@ -417,6 +434,8 @@ router.post('/:id/start', requireAuth, async (req, res) => {
         ev.event_type === 'league'
           ? generateLeagueFixtures(playerIds)
           : generateKnockoutBracket(playerIds).fixtures;
+      const roundDeadlines = new Map((Array.isArray(ev.round_submission_deadlines) ? ev.round_submission_deadlines : [])
+        .map((item) => [Number(item.round_number), item.deadline_at]));
 
       for (const fx of fixtures) {
         await client.query(
@@ -432,7 +451,7 @@ router.post('/:id/start', requireAuth, async (req, res) => {
             fx.player_b_id,
             fx.winner_id || null,
             fx.status,
-            fx.submission_deadline,
+            roundDeadlines.get(Number(fx.round_number)) || fx.submission_deadline || null,
           ]
         );
       }
