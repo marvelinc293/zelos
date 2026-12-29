@@ -1,0 +1,154 @@
+import express from 'express';
+import { query, withTransaction } from '../config/db.js';
+import { requireAuth } from '../middleware/auth.js';
+
+const router = express.Router();
+
+router.get('/leaderboards', async (req, res) => {
+  try {
+    const gameId = req.query.game_id ? Number.parseInt(req.query.game_id, 10) : null;
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+    if (req.query.game_id && !Number.isInteger(gameId)) {
+      return res.status(400).json({ error: 'Invalid game_id.' });
+    }
+    const params = gameId ? [gameId, limit] : [limit];
+    const where = gameId ? 'WHERE ps.game_id = $1' : 'WHERE ps.game_id IS NOT NULL';
+    const limitParam = gameId ? '$2' : '$1';
+    const rows = await query(
+      `SELECT u.id, u.username, u.display_name, u.avatar_url,
+              g.id AS game_id, g.name AS game_name,
+              SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
+              SUM(ps.draws)::int AS draws, SUM(ps.points)::int AS points,
+              ROUND(AVG(ps.elo_rating))::int AS elo_rating
+       FROM player_stats ps
+       JOIN users u ON u.id = ps.user_id
+       LEFT JOIN games g ON g.id = ps.game_id
+       ${where}
+       GROUP BY u.id, u.username, u.display_name, u.avatar_url, g.id, g.name
+       ORDER BY points DESC, elo_rating DESC, wins DESC
+       LIMIT ${limitParam}`,
+      params
+    );
+    const overall = await query(
+      `SELECT u.id, u.username, u.display_name, u.avatar_url,
+              SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
+              SUM(ps.draws)::int AS draws, SUM(ps.points)::int AS points,
+              ROUND(AVG(ps.elo_rating))::int AS elo_rating
+       FROM player_stats ps JOIN users u ON u.id = ps.user_id
+       GROUP BY u.id, u.username, u.display_name, u.avatar_url
+       ORDER BY points DESC, elo_rating DESC, wins DESC LIMIT $1`,
+      [limit]
+    );
+    return res.json({ leaderboard: rows.rows, overall: overall.rows });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not load leaderboards.' });
+  }
+});
+
+router.get('/messages/:username', requireAuth, async (req, res) => {
+  try {
+    const username = String(req.params.username || '').trim().toLowerCase();
+    const peer = await query('SELECT id, username, display_name, avatar_url FROM users WHERE username = $1', [username]);
+    if (!peer.rows[0]) return res.status(404).json({ error: 'User not found.' });
+    const rows = await query(
+      `SELECT id, sender_id, recipient_id, body, read_at, created_at
+       FROM direct_messages
+       WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1)
+       ORDER BY created_at ASC LIMIT 200`,
+      [req.user.id, peer.rows[0].id]
+    );
+    await query(
+      'UPDATE direct_messages SET read_at = NOW() WHERE sender_id = $1 AND recipient_id = $2 AND read_at IS NULL',
+      [peer.rows[0].id, req.user.id]
+    );
+    return res.json({ peer: peer.rows[0], messages: rows.rows });
+  } catch {
+    return res.status(500).json({ error: 'Could not load messages.' });
+  }
+});
+
+router.post('/messages/:username', requireAuth, async (req, res) => {
+  try {
+    const username = String(req.params.username || '').trim().toLowerCase();
+    const body = String(req.body?.body || '').trim();
+    if (!body || body.length > 4000) return res.status(400).json({ error: 'Message must be between 1 and 4000 characters.' });
+    const peer = await query('SELECT id FROM users WHERE username = $1', [username]);
+    if (!peer.rows[0]) return res.status(404).json({ error: 'User not found.' });
+    if (peer.rows[0].id === req.user.id) return res.status(400).json({ error: 'You cannot message yourself.' });
+    const saved = await query(
+      'INSERT INTO direct_messages (sender_id, recipient_id, body) VALUES ($1, $2, $3) RETURNING id, sender_id, recipient_id, body, created_at',
+      [req.user.id, peer.rows[0].id, body]
+    );
+    return res.status(201).json({ message: saved.rows[0] });
+  } catch {
+    return res.status(500).json({ error: 'Could not send message.' });
+  }
+});
+
+router.get('/streams', async (req, res) => {
+  try {
+    const eventId = String(req.query.event_id || '');
+    if (!eventId) return res.status(400).json({ error: 'event_id is required.' });
+    const rows = await query(
+      `SELECT s.id, s.event_id, s.match_id, s.provider, s.stream_url, s.title, s.is_live,
+              s.created_at, u.username AS streamer_username
+       FROM event_streams s JOIN users u ON u.id = s.owner_id
+       JOIN events e ON e.id = s.event_id
+       WHERE s.event_id = $1 AND s.is_live = TRUE AND e.visibility = 'public'
+       ORDER BY s.created_at DESC`,
+      [eventId]
+    );
+    return res.json({ streams: rows.rows });
+  } catch {
+    return res.status(500).json({ error: 'Could not load live streams.' });
+  }
+});
+
+router.post('/streams', requireAuth, async (req, res) => {
+  try {
+    const { event_id, match_id, provider, stream_url, title } = req.body || {};
+    const allowedProviders = ['youtube', 'twitch', 'kick', 'custom'];
+    const url = new URL(String(stream_url || ''));
+    if (!event_id || !allowedProviders.includes(provider) || url.protocol !== 'https:') {
+      return res.status(400).json({ error: 'Provide an event, supported streaming provider, and HTTPS stream URL.' });
+    }
+    const host = await query('SELECT host_id FROM events WHERE id = $1', [event_id]);
+    if (!host.rows[0]) return res.status(404).json({ error: 'Event not found.' });
+    if (host.rows[0].host_id !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only the event owner can publish its stream.' });
+    }
+    if (match_id) {
+      const match = await query('SELECT id FROM matches WHERE id = $1 AND event_id = $2', [match_id, event_id]);
+      if (!match.rows[0]) return res.status(400).json({ error: 'Match does not belong to this event.' });
+    }
+    const saved = await query(
+      `INSERT INTO event_streams (event_id, match_id, owner_id, provider, stream_url, title)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (match_id) WHERE match_id IS NOT NULL
+       DO UPDATE SET provider = EXCLUDED.provider, stream_url = EXCLUDED.stream_url,
+         title = EXCLUDED.title, is_live = TRUE, updated_at = NOW()
+       RETURNING id, event_id, match_id, provider, stream_url, title, is_live`,
+      [event_id, match_id || null, req.user.id, provider, url.toString(), String(title || 'Live match').slice(0, 160)]
+    );
+    return res.status(201).json({ stream: saved.rows[0] });
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'A live stream already exists for this match.' });
+    return res.status(400).json({ error: 'Could not publish stream. Check the stream URL.' });
+  }
+});
+
+router.patch('/streams/:id/stop', requireAuth, async (req, res) => {
+  try {
+    const stopped = await query(
+      `UPDATE event_streams SET is_live = FALSE, updated_at = NOW()
+       WHERE id = $1 AND (owner_id = $2 OR $3 = 'admin') RETURNING id, is_live`,
+      [req.params.id, req.user.id, req.user.role]
+    );
+    if (!stopped.rows[0]) return res.status(404).json({ error: 'Stream not found or not owned by you.' });
+    return res.json({ stream: stopped.rows[0] });
+  } catch {
+    return res.status(500).json({ error: 'Could not stop stream.' });
+  }
+});
+
+export default router;
