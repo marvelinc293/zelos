@@ -79,6 +79,10 @@ router.get('/messages/:username', requireAuth, async (req, res) => {
       'UPDATE direct_messages SET read_at = NOW() WHERE sender_id = $1 AND recipient_id = $2 AND read_at IS NULL',
       [peer.rows[0].id, req.user.id]
     );
+    await query(
+      "UPDATE notifications SET read_at=NOW() WHERE user_id=$1 AND type='new_message' AND data->>'username'=$2 AND read_at IS NULL",
+      [req.user.id, username]
+    );
     return res.json({ peer: peer.rows[0], messages: rows.rows });
   } catch {
     return res.status(500).json({ error: 'Could not load messages.' });
