@@ -109,6 +109,31 @@ router.patch('/me', requireAuth, async (req, res) => {
   }
 });
 
+router.delete('/me', requireAuth, async (req,res) => {
+  try {
+    const password=String(req.body?.password||'');
+    if(!password)return res.status(400).json({error:'Enter your password to confirm account deletion.'});
+    const account=await query('SELECT password_hash FROM users WHERE id=$1',[req.user.id]);
+    if(!account.rows[0]||!(await bcrypt.compare(password,account.rows[0].password_hash)))
+      return res.status(401).json({error:'Password is incorrect.'});
+    const blocked=await query(`SELECT
+      EXISTS(SELECT 1 FROM events WHERE host_id=$1) AS has_hosted_events,
+      EXISTS(SELECT 1 FROM withdrawals WHERE user_id=$1 AND status IN ('pending','approved','flagged')) AS has_open_withdrawals,
+      EXISTS(SELECT 1 FROM ledger_accounts la JOIN ledger_transactions lt
+        ON lt.debit_account_id=la.id OR lt.credit_account_id=la.id
+        WHERE la.owner_id=$1) AS has_ledger_history,
+      COALESCE((SELECT SUM(balance) FROM ledger_accounts WHERE owner_id=$1 AND account_type='user_wallet'),0)>0 AS has_balance`,[req.user.id]);
+    const b=blocked.rows[0];
+    if(b.has_hosted_events||b.has_open_withdrawals||b.has_ledger_history||b.has_balance)
+      return res.status(409).json({error:'This account has tournament or financial records that must be safely settled before deletion. Contact ZELOS support.'});
+    await withTransaction(async client=>{
+      await client.query('DELETE FROM ledger_accounts WHERE owner_id=$1 AND account_type=\'user_wallet\'',[req.user.id]);
+      await client.query('DELETE FROM users WHERE id=$1',[req.user.id]);
+    });
+    return res.json({ok:true,message:'Your account has been deleted.'});
+  } catch(err) { return res.status(500).json({error:'Could not delete account.'}); }
+});
+
 router.post('/me/complete', requireAuth, (req, res, next) => {
   singleImageUpload(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message });
