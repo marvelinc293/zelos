@@ -307,11 +307,11 @@
         <input name="display_name" class="field-input" type="text" placeholder="Display name" required />
         <input name="email" class="field-input" type="email" placeholder="Email" required />
         <input name="password" class="field-input" type="password" placeholder="Password (8+ chars)" required />
-        <select name="role" class="field-select">
-          <option value="player">Player</option>
-          <option value="host">Host</option>
-        </select>
         <button type="submit" class="btn-gold">Register</button>
+      </form>
+      <form id="resendVerificationForm" class="form-grid">
+        <input name="email" class="field-input" type="email" placeholder="Email for verification resend" required />
+        <button type="submit" class="btn-gold">Resend Verification Email</button>
       </form>
     </section>
   </main>
@@ -469,6 +469,9 @@
         await init();
       } catch (err) {
         notify(err.message, true);
+        if (err.message.toLowerCase().includes('verify')) {
+          document.getElementById('resendVerificationForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       }
     });
 
@@ -479,14 +482,31 @@
           method: 'POST',
           body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
         });
-        state.token = res.token;
-        localStorage.setItem('zelos_token', res.token);
-        notify(`Registered as ${res.user.username}`);
-        await init();
+        notify(res.message || 'Account created. Check your email and verify your address before signing in.');
       } catch (err) {
         notify(err.message, true);
       }
     });
+
+    document.getElementById('resendVerificationForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const email = String(new FormData(e.target).get('email') || '').trim();
+        const res = await api('/api/auth/resend-verification', {
+          method: 'POST',
+          body: JSON.stringify({ email }),
+        });
+        notify(res.message || 'If verification is needed, an email will be sent.');
+      } catch (err) {
+        notify(err.message, true);
+      }
+    });
+
+    const verificationStatus = new URLSearchParams(window.location.search).get('email_verification');
+    if (verificationStatus === 'success') notify('Email verified successfully. You can now sign in.');
+    if (verificationStatus === 'invalid') notify('This verification link is invalid, expired, or already used.', true);
+    if (verificationStatus === 'error') notify('Email verification could not be completed. Please try again.', true);
+    if (verificationStatus) window.history.replaceState({}, document.title, window.location.pathname);
 
     document.getElementById('authBtn').addEventListener('click', () => {
       if (state.user) {
