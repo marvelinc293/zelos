@@ -123,12 +123,6 @@ router.post('/login', async (req, res) => {
     if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
       return res.status(401).json({ error: 'Invalid credentials.' });
     }
-    if (!user.email_verified) {
-      return res.status(403).json({
-        error: 'Please verify your email before signing in.',
-        code: 'EMAIL_NOT_VERIFIED'
-      });
-    }
     if (user.suspended_until && new Date(user.suspended_until).getTime() > Date.now()) {
       return res.status(403).json({ error: 'Account is temporarily suspended.', suspended_until: user.suspended_until });
     }
