@@ -102,6 +102,7 @@
     }
 
     .profile-chip {
+      display:flex; align-items:center; gap:8px;
       height: 36px;
       padding: 0 12px;
       border-radius: 999px;
@@ -112,6 +113,7 @@
       font-weight: 800;
       cursor: pointer;
     }
+    .profile-chip img { width:24px; height:24px; border-radius:50%; object-fit:cover; }
 
     .container { max-width: 1280px; margin: 0 auto; padding: 32px 24px 96px; }
 
@@ -624,7 +626,12 @@
           document.body.classList.remove('signed-out');
           document.getElementById('profileSetupPanel').style.display = state.user.onboarding_completed ? 'none' : 'block';
           document.getElementById('authPanel').hidden = true;
-          document.getElementById('authBtn').textContent = state.user.username;
+          const authButton = document.getElementById('authBtn');
+          authButton.textContent = state.user.username;
+          const profileAvatar = document.createElement('img');
+          profileAvatar.src = state.user.avatar_url || '/default-avatar.svg';
+          profileAvatar.alt = '';
+          authButton.prepend(profileAvatar);
           const pts = await api('/api/points/history');
           document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
         }
