@@ -91,9 +91,12 @@ router.post('/register', (req, res, next) => {
       await sendVerificationCode(user.email, verificationCode);
     } catch (mailError) {
       console.error('ZELOS verification email failed:', mailError?.message || 'Unknown email delivery error');
-      return res.status(503).json({
-        error: 'Your account was created, but the verification code could not be sent. Please try again later or contact support.',
-        code: 'VERIFICATION_EMAIL_FAILED'
+      return res.status(201).json({
+        ok:true,
+        message:'Your account is ready and you are signed in. Email verification can be completed later from account settings.',
+        verification_email_pending:true,
+        user:{id:user.id,username:user.username,display_name:user.display_name,email:user.email},
+        token:signAuthToken(user)
       });
     }
 
