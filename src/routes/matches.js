@@ -51,8 +51,14 @@ router.post(
          FROM matches m
          JOIN events e ON e.id = m.event_id
          JOIN games g ON g.id = e.game_id
-         WHERE m.id = $1`,
-        [req.params.id]
+         WHERE m.id = $1
+           AND EXISTS (
+             SELECT 1 FROM event_registrations er
+             WHERE er.event_id = e.id
+               AND er.user_id = $2
+               AND er.status = 'registered'
+           )`,
+        [req.params.id, req.user.id]
       );
       const match = matchRow.rows[0];
       if (!match) {
@@ -64,7 +70,7 @@ router.post(
         return res.status(403).json({ error: 'Only participating players may submit results for this match.' });
       }
 
-      const hashesRes = await query('SELECT screenshot_hash FROM match_submissions');
+      const hashesRes = await query('SELECT screenshot_hash FROM match_submissions WHERE match_id <> $1 AND screenshot_hash IS NOT NULL', [match.id]);
       const seenHashes = new Set(hashesRes.rows.map((r) => r.screenshot_hash));
 
       const det = runDeterministicChecks({
@@ -154,10 +160,11 @@ router.post(
           : null;
         const matchUpdate = await client.query(
           `UPDATE matches SET status=$1, score_a=$2, score_b=$3, winner_id=$4,
-             resolved_at=CASE WHEN $1 IN ('completed','draw') THEN NOW() ELSE resolved_at END
+             resolved_at=CASE WHEN $6 THEN NOW() ELSE resolved_at END
            WHERE id=$5 RETURNING *`,
           [nextStatus,nextStatus==='completed'||nextStatus==='draw'?scoreA:null,
-            nextStatus==='completed'||nextStatus==='draw'?scoreB:null,winnerId,match.id]
+            nextStatus==='completed'||nextStatus==='draw'?scoreB:null,winnerId,match.id,
+            nextStatus==='completed'||nextStatus==='draw']
         );
 
         await client.query(
