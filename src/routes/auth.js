@@ -61,7 +61,7 @@ router.post('/register', async (req, res) => {
 
     return res.status(201).json({
       ok: true,
-      message: 'Account created. Check your email and verify your address before signing in.',
+      message: 'Verification email sent successfully. Check your inbox and spam folder, then verify your email before signing in.',
       user: { id: user.id, username: user.username, display_name: user.display_name, email: user.email }
     });
   } catch (err) {
