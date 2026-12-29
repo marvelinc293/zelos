@@ -29,6 +29,7 @@ router.post('/register', (req, res, next) => {
     try {
       const rawGames = req.body?.favorite_game_ids || '[]';
       const parsed = Array.isArray(rawGames) ? rawGames : JSON.parse(rawGames);
+      if (!Array.isArray(parsed)) throw new Error('INVALID_GAME_LIST');
       gameIds = [...new Set(parsed.map((id) => Number.parseInt(id, 10)).filter(Number.isInteger))].slice(0, 20);
     } catch {
       return res.status(400).json({ error: 'Choose at least one valid favourite game.' });
