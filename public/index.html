@@ -520,6 +520,8 @@
             <option value="tournament">Tournament</option>
             <option value="league">League</option>
           </select>
+          <label class="auth-field"><span>Tournament visibility</span><select name="visibility" id="eventVisibility" class="field-select"><option value="public">Public — visible to everyone</option><option value="private">Private — requires an access code</option></select></label>
+          <label class="auth-field"><span>Private access code (optional)</span><input name="access_code" id="customAccessCode" class="field-input" type="text" minlength="4" maxlength="32" pattern="[A-Za-z0-9-]+" placeholder="Leave blank to generate a secure code"><small class="auth-note">Only used for private tournaments. Share the code or code link with invited players.</small></label>
           <input name="max_players" class="field-input" type="number" min="2" max="256" value="8" required />
           <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
@@ -800,9 +802,9 @@
       }).join('');
       grid.querySelectorAll('.details-btn').forEach(btn=>btn.addEventListener('click',()=>openEventDetails(btn.dataset.id)));
     }
-    async function openEventDetails(id) {
+    async function openEventDetails(id, accessCode = '') {
       try {
-        const result=await api('/api/events/'+encodeURIComponent(id));
+        const result=await api('/api/events/'+encodeURIComponent(id)+(accessCode?'?access_code='+encodeURIComponent(accessCode):''));
         const ev=result.event, safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
          const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[3,2,1];
          const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
@@ -884,14 +886,11 @@
       e.preventDefault();
       try {
         const code = document.getElementById('codeInput').value.trim();
-        const res = await api('/api/events/lookup-code', {
-          method: 'POST',
-          body: JSON.stringify({ access_code: code }),
-        });
+        const res = await api('/api/events/lookup-code', {method:'POST',body:JSON.stringify({access_code:code})});
         notify(`Unlocked: ${res.event.title}`);
-      } catch (err) {
-        notify(err.message, true);
-      }
+        await openEventDetails(res.event.id,code);
+        document.getElementById('codeInput').value='';
+      } catch (err) { notify(err.message, true); }
     });
 
     document.getElementById('createEventForm').addEventListener('submit', async (e) => {
