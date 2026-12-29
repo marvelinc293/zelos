@@ -15,6 +15,17 @@ const router = express.Router();
 // Public discovery: never returns private events unless matched by valid non-expired access code
 router.get('/', async (req, res) => {
   try {
+    const fullEvents = await query(
+      `SELECT e.id FROM events e
+       WHERE e.visibility='public' AND e.status='open'
+         AND (SELECT COUNT(*) FROM event_registrations r WHERE r.event_id=e.id AND r.status='registered') >= e.max_players
+         AND (e.guaranteed_prize_pool=0 OR e.escrow_funded)
+       ORDER BY e.created_at DESC LIMIT 25`
+    );
+    for (const event of fullEvents.rows) {
+      try { await ensureCapacityStarted(event.id); }
+      catch (error) { console.error('Could not auto-start full event', event.id, error?.message || error); }
+    }
     const { q, game_id, status } = req.query || {};
     const clauses = ["e.visibility = 'public'"];
     const params = [];
