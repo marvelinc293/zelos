@@ -100,7 +100,8 @@ router.post('/register', (req, res, next) => {
     return res.status(201).json({
       ok: true,
       message: 'Account created. Enter the six-digit verification code sent to your email. It expires in 15 minutes.',
-      user: { id: user.id, username: user.username, display_name: user.display_name, email: user.email }
+      user: { id: user.id, username: user.username, display_name: user.display_name, email: user.email },
+      token: signAuthToken(user)
     });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Username or email is already registered.' });
