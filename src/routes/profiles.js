@@ -7,52 +7,54 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Public profile endpoint: strictly excludes email, wallet balance, and private account details
+// Public profiles expose only leaderboard identity and competitive statistics.
 router.get('/:username', async (req, res) => {
   try {
     const cleanUsername = String(req.params.username || '').trim().toLowerCase();
     const userRes = await query(
-      `SELECT id, username, display_name, role, avatar_url, gender, onboarding_completed, unique_player_id, created_at
+      `SELECT id, username, display_name, avatar_url
        FROM users WHERE lower(username) = $1`,
       [cleanUsername]
     );
     const user = userRes.rows[0];
-    if (!user) {
-      return res.status(404).json({ error: 'Player profile not found.' });
-    }
-
+    if (!user) return res.status(404).json({ error: 'Player profile not found.' });
     const statsRes = await query(
-      `SELECT ps.game_id, g.name AS game_name, ps.wins, ps.losses, ps.draws, ps.points, ps.elo_rating
-       FROM player_stats ps
-       LEFT JOIN games g ON g.id = ps.game_id
-       WHERE ps.user_id = $1`,
+      `SELECT ps.game_id, g.name AS game_name, ps.wins, ps.losses, ps.draws,
+              ps.points, ps.elo_rating
+       FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id
+       WHERE ps.user_id=$1 ORDER BY ps.points DESC,ps.elo_rating DESC`,
       [user.id]
     );
-
-    const favoritesRes = await query(
-      `SELECT g.id, g.name, g.category, g.icon_asset FROM user_favorite_games ufg
-       JOIN games g ON g.id = ufg.game_id WHERE ufg.user_id = $1 ORDER BY g.name`,
-      [user.id]
+    const overallRes = await query(
+      `SELECT COALESCE(SUM(wins),0)::int AS wins,
+              COALESCE(SUM(losses),0)::int AS losses,
+              COALESCE(SUM(draws),0)::int AS draws,
+              COALESCE(SUM(points),0)::int AS points,
+              COALESCE(ROUND(AVG(elo_rating)),1200)::int AS elo_rating
+       FROM player_stats WHERE user_id=$1`,[user.id]
     );
-
-    const historyRes = await query(
-      `SELECT e.id AS event_id, e.title, e.event_type, e.status, er.final_position, er.registered_at
-       FROM event_registrations er
-       JOIN events e ON e.id = er.event_id
-       WHERE er.user_id = $1 AND e.visibility = 'public'
-       ORDER BY er.registered_at DESC
-       LIMIT 25`,
-      [user.id]
-    );
-
-    return res.json({
-      profile: user,
-      favorite_games: favoritesRes.rows,
-      rankings: statsRes.rows,
-      history: historyRes.rows,
-    });
+    return res.json({profile:user,rankings:statsRes.rows,overall:overallRes.rows[0]});
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to load profile.', detail: err.message });
+    return res.status(500).json({ error: 'Failed to load profile.' });
+  }
+});
+
+router.get('/me/dashboard', requireAuth, async (req,res) => {
+  try {
+    const [user,stats,points,wallet,income] = await Promise.all([
+      query('SELECT id,username,display_name,email,avatar_url,gender,created_at FROM users WHERE id=$1',[req.user.id]),
+      query(`SELECT ps.game_id,g.name AS game_name,ps.wins,ps.losses,ps.draws,ps.points,ps.elo_rating
+             FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id WHERE ps.user_id=$1
+             ORDER BY ps.points DESC,ps.elo_rating DESC`,[req.user.id]),
+      query('SELECT COALESCE(SUM(delta),0)::int AS zelos_points FROM points_transactions WHERE user_id=$1',[req.user.id]),
+      query("SELECT COALESCE(SUM(balance),0)::numeric(18,2) AS balance FROM ledger_accounts WHERE owner_id=$1 AND account_type='user_wallet'",[req.user.id]),
+      query(`SELECT COALESCE(SUM(delta),0)::numeric(18,2) AS game_income
+             FROM wallet_transactions WHERE user_id=$1 AND delta>0`,[req.user.id])
+    ]);
+    return res.json({profile:user.rows[0],rankings:stats.rows,zelos_points:points.rows[0]?.zelos_points||0,
+      wallet_balance:wallet.rows[0]?.balance||'0.00',game_income:income.rows[0]?.game_income||'0.00'});
+  } catch (err) {
+    return res.status(500).json({error:'Could not load your profile dashboard.'});
   }
 });
 
