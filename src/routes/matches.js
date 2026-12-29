@@ -59,6 +59,7 @@ router.post(
         return res.status(404).json({ error: 'Match not found.' });
       }
 
+      if (['completed','draw'].includes(match.status)) return res.status(409).json({error:'This match result has already been confirmed.'});
       if (![match.player_a_id, match.player_b_id].includes(req.user.id)) {
         return res.status(403).json({ error: 'Only participating players may submit results for this match.' });
       }
@@ -121,10 +122,25 @@ router.post(
           ]
         );
 
-        const nextStatus = aiVerdict.status === 'disputed' ? 'disputed' : 'awaiting_verification';
-        await client.query(
-          'UPDATE matches SET status = $1 WHERE id = $2',
-          [nextStatus, match.id]
+        const scoresAgree = Boolean(otherSub) &&
+          Number(otherSub.claimed_score_a) === scoreA &&
+          Number(otherSub.claimed_score_b) === scoreB;
+        const bothApproved = Boolean(otherSub) &&
+          otherSub.ai_status === 'approved' && aiVerdict.status === 'approved';
+        const conflict = Boolean(otherSub) && !scoresAgree;
+        const nextStatus = conflict || aiVerdict.status === 'disputed' || otherSub?.ai_status === 'disputed'
+          ? 'disputed'
+          : scoresAgree && bothApproved ? (scoreA === scoreB ? 'draw' : 'completed')
+          : 'awaiting_verification';
+        const winnerId = nextStatus === 'completed'
+          ? (scoreA > scoreB ? match.player_a_id : match.player_b_id)
+          : null;
+        const matchUpdate = await client.query(
+          `UPDATE matches SET status=$1, score_a=$2, score_b=$3, winner_id=$4,
+             resolved_at=CASE WHEN $1 IN ('completed','draw') THEN NOW() ELSE resolved_at END
+           WHERE id=$5 RETURNING *`,
+          [nextStatus,nextStatus==='completed'||nextStatus==='draw'?scoreA:null,
+            nextStatus==='completed'||nextStatus==='draw'?scoreB:null,winnerId,match.id]
         );
 
         await client.query(
@@ -134,20 +150,24 @@ router.post(
             match.id,
             req.user.id,
             JSON.stringify({ status: match.status }),
-            JSON.stringify({ status: nextStatus, ai_status: aiVerdict.status, scoreA, scoreB }),
+            JSON.stringify({ status: nextStatus, ai_status: aiVerdict.status, scoreA, scoreB, winner_id:winnerId }),
             aiVerdict.reason,
           ]
         );
 
-        return subIns.rows[0];
+        return { submission:subIns.rows[0], match:matchUpdate.rows[0] };
       });
 
       const opponentId = match.player_a_id === req.user.id ? match.player_b_id : match.player_a_id;
       if (opponentId) {
-        const title = aiVerdict.status === 'disputed' ? 'Match result needs review' : 'New match result submitted';
-        const body = aiVerdict.status === 'disputed'
-          ? 'A result was submitted for your match and has been flagged for review.'
-          : 'Your opponent submitted a match result. Open the match to review it.';
+        const title = ['completed','draw'].includes(saved.match.status)
+          ? 'Match result confirmed'
+          : saved.match.status === 'disputed' ? 'Match result needs review' : 'New match result submitted';
+        const body = ['completed','draw'].includes(saved.match.status)
+          ? 'Both players submitted matching results and the AI referee approved the evidence.'
+          : saved.match.status === 'disputed'
+            ? 'A result was submitted for your match and has been flagged for review.'
+            : 'Your opponent submitted a match result. Open the match to review it.';
         await query(
           `INSERT INTO notifications (user_id,type,title,message,body,data)
            VALUES ($1,'match_result',$2,$3,$3,$4::jsonb)`,
@@ -155,7 +175,28 @@ router.post(
         );
         await deliverPush(opponentId,{title,body,url:'/?match='+match.id,tag:'match-'+match.id}).catch(()=>null);
       }
-      return res.status(201).json({ submission: saved, ai_verdict: aiVerdict });
+      if (['completed','draw'].includes(saved.match.status)) {
+        const eventInfo = await query('SELECT host_id,event_type,title,prize_mode FROM events WHERE id=$1',[match.event_id]);
+        const event = eventInfo.rows[0];
+        if (event?.event_type === 'league') {
+          const progress = await query(
+            `SELECT COUNT(*)::int AS total,
+                    COUNT(*) FILTER (WHERE status NOT IN ('completed','draw'))::int AS pending
+             FROM matches WHERE event_id=$1`,[match.event_id]
+          );
+          if (Number(progress.rows[0]?.total||0)>0 && Number(progress.rows[0]?.pending||0)===0) {
+            const bodyReady='All league matches in '+event.title+' are complete. Final standings and rewards can now be issued.';
+            const ready = await query(
+              `INSERT INTO notifications (user_id,type,title,message,body,data,dedupe_key)
+               VALUES ($1,'league_ready','League ready for final results',$2,$2,$3::jsonb,$4)
+               ON CONFLICT (user_id,dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING id`,
+              [event.host_id,bodyReady,JSON.stringify({event_id:match.event_id}), 'league-ready:'+match.event_id]
+            );
+            if (ready.rows.length) await deliverPush(event.host_id,{title:'League ready for final results',body:bodyReady,url:'/?event='+match.event_id,tag:'league-ready-'+match.event_id}).catch(()=>null);
+          }
+        }
+      }
+      return res.status(201).json({ submission: saved.submission, match:saved.match, ai_verdict: aiVerdict });
     } catch (err) {
       return res.status(500).json({ error: 'Match result submission failed.', detail: err.message });
     }
