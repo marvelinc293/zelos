@@ -1,6 +1,7 @@
 import express from 'express';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 
@@ -48,7 +49,8 @@ router.get('/leaderboards', async (req, res) => {
 router.get('/messages', requireAuth, async (req,res) => {
   try {
     const rows = await query(
-      `SELECT peer.id, peer.username, peer.display_name, latest.body AS last_message, latest.created_at
+      `SELECT peer.id, peer.username, peer.display_name, latest.body AS last_message, latest.created_at,
+              (SELECT COUNT(*)::int FROM direct_messages dm WHERE dm.sender_id=peer.id AND dm.recipient_id=$1 AND dm.read_at IS NULL) AS unread_count
        FROM (
          SELECT DISTINCT ON (peer_id) peer_id, body, created_at FROM (
            SELECT CASE WHEN sender_id=$1 THEN recipient_id ELSE sender_id END AS peer_id, body, created_at
@@ -95,6 +97,19 @@ router.post('/messages/:username', requireAuth, async (req, res) => {
       'INSERT INTO direct_messages (sender_id, recipient_id, body) VALUES ($1, $2, $3) RETURNING id, sender_id, recipient_id, body, created_at',
       [req.user.id, peer.rows[0].id, body]
     );
+    const sender = await query('SELECT username, display_name FROM users WHERE id=$1',[req.user.id]);
+    const senderName = sender.rows[0]?.display_name || sender.rows[0]?.username || 'A ZELOS user';
+    await query(
+      `INSERT INTO notifications (user_id,type,title,message,body,data)
+       VALUES ($1,'new_message',$2,$3,$3,$4::jsonb)`,
+      [peer.rows[0].id,'New message from '+senderName,body.slice(0,240),JSON.stringify({username:sender.rows[0]?.username || username})]
+    );
+    await deliverPush(peer.rows[0].id,{
+      title:'New message from '+senderName,
+      body:body.slice(0,180),
+      url:'/?chat='+encodeURIComponent(sender.rows[0]?.username || username),
+      tag:'chat-'+req.user.id
+    }).catch(()=>null);
     return res.status(201).json({ message: saved.rows[0] });
   } catch {
     return res.status(500).json({ error: 'Could not send message.' });
