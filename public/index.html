@@ -325,6 +325,63 @@
         <button type="submit" class="btn-gold">Resend Verification Email</button>
       </form>
     </section>
+
+    <section class="panel" id="profileSetupPanel" style="display:none;">
+      <h3>Complete Your ZELOS Profile</h3>
+      <p>Choose your public identity and favourite games. Your four welcome Z points are added once this step is complete.</p>
+      <form id="profileSetupForm" class="form-grid">
+        <input name="display_name" class="field-input" placeholder="Full name" required maxlength="64" />
+        <input name="username" class="field-input" placeholder="Unique username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" />
+        <input name="avatar_url" class="field-input" type="url" placeholder="Profile image HTTPS URL" required />
+        <select name="gender" class="field-select" required>
+          <option value="">Select gender</option><option value="female">Female</option><option value="male">Male</option>
+          <option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
+        </select>
+        <label style="grid-column:1/-1;">Favourite games (select one or more)</label>
+        <select id="favoriteGamesSelect" name="favorite_game_ids" class="field-select" multiple size="7" required style="min-height:150px;"></select>
+        <button type="submit" class="btn-gold">Save Profile and Claim 4 Z Points</button>
+      </form>
+    </section>
+
+    <section class="panel" id="leaderboardsPanel">
+      <h3>Player Leaderboards</h3>
+      <div class="toolbar">
+        <select id="leaderboardGame" class="field-select"><option value="">Overall leaderboard</option></select>
+        <button type="button" id="loadLeaderboard" class="btn-gold">Load rankings</button>
+      </div>
+      <div id="leaderboardResults" class="card-meta">Select a game or view overall rankings.</div>
+    </section>
+
+    <section class="panel" id="messagesPanel">
+      <h3>Private Messages</h3>
+      <form id="loadMessagesForm" class="toolbar">
+        <input id="messageUsername" class="field-input" placeholder="User's unique username" required />
+        <button class="btn-gold" type="submit">Open conversation</button>
+      </form>
+      <div id="messageThread" class="card-meta" aria-live="polite"></div>
+      <form id="sendMessageForm" class="toolbar" style="display:none;">
+        <input id="messageBody" class="field-input" maxlength="4000" placeholder="Write a private message" required />
+        <button class="btn-gold" type="submit">Send</button>
+      </form>
+    </section>
+
+    <section class="panel" id="streamsPanel">
+      <h3>Live Match Streaming</h3>
+      <p>Hosts can publish a live broadcast link from YouTube, Twitch, Kick, or another HTTPS streaming provider.</p>
+      <form id="publishStreamForm" class="form-grid">
+        <input name="event_id" class="field-input" placeholder="Event ID" required />
+        <input name="match_id" class="field-input" placeholder="Match ID (optional)" />
+        <select name="provider" class="field-select"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="custom">Other HTTPS provider</option></select>
+        <input name="stream_url" class="field-input" type="url" placeholder="Live stream URL (https://...)" required />
+        <input name="title" class="field-input" placeholder="Stream title" maxlength="160" />
+        <button type="submit" class="btn-gold">Publish Live Link</button>
+      </form>
+      <form id="loadStreamsForm" class="toolbar">
+        <input id="streamEventId" class="field-input" placeholder="Event ID to view streams" required />
+        <button class="btn-gold" type="submit">View live streams</button>
+      </form>
+      <div id="streamResults" class="card-meta"></div>
+    </section>
   </main>
 
   <script>
@@ -456,9 +513,11 @@
         document.getElementById('gameSelect').innerHTML = '<option value="">All Games</option>' + opts;
         document.getElementById('createGameSelect').innerHTML = opts;
 
+        fillFavoriteGames();
         if (state.token) {
           const me = await api('/api/auth/me');
           state.user = me.user;
+          document.getElementById('profileSetupPanel').style.display = state.user.onboarding_completed ? 'none' : 'block';
           document.getElementById('authBtn').textContent = state.user.username;
           const pts = await api('/api/points/history');
           document.getElementById('zpText').textContent = `${pts.balance || 0} ZP`;
@@ -595,6 +654,87 @@
         const el = document.getElementById(btn.dataset.target);
         if (el) el.scrollIntoView({ behavior: 'smooth' });
       });
+    });
+
+
+    let activeMessageUsername = '';
+    function fillFavoriteGames() {
+      const options = state.games.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+      document.getElementById('favoriteGamesSelect').innerHTML = options;
+      document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
+    }
+    function renderLeaderboard(data) {
+      const rows = data.leaderboard || [];
+      const overall = !document.getElementById('leaderboardGame').value;
+      const list = overall ? (data.overall || []) : rows;
+      document.getElementById('leaderboardResults').innerHTML = list.length
+        ? '<ol>' + list.map((u,i) => `<li>${i+1}. <strong>${u.display_name || u.username}</strong> (@${u.username}) — ${u.points || 0} points, ${u.wins || 0} wins, ${u.elo_rating || 1200} rating</li>`).join('') + '</ol>'
+        : 'No ranked players yet.';
+    }
+    document.getElementById('profileSetupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const fd = new FormData(e.target);
+        const favorite_game_ids = Array.from(document.getElementById('favoriteGamesSelect').selectedOptions).map(o => Number(o.value));
+        const payload = Object.fromEntries(fd);
+        payload.favorite_game_ids = favorite_game_ids;
+        const result = await api('/api/profiles/me/complete', { method:'POST', body:JSON.stringify(payload) });
+        notify(result.message || 'Profile completed.');
+        document.getElementById('profileSetupPanel').style.display = 'none';
+        await init();
+      } catch(err) { notify(err.message, true); }
+    });
+    document.getElementById('loadLeaderboard').addEventListener('click', async () => {
+      try {
+        const gid = document.getElementById('leaderboardGame').value;
+        const result = await api('/api/social/leaderboards' + (gid ? '?game_id=' + encodeURIComponent(gid) : ''));
+        renderLeaderboard(result);
+      } catch(err) { notify(err.message, true); }
+    });
+    document.getElementById('loadMessagesForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      activeMessageUsername = document.getElementById('messageUsername').value.trim();
+      await refreshMessages();
+      document.getElementById('sendMessageForm').style.display = 'flex';
+    });
+    async function refreshMessages() {
+      if (!activeMessageUsername) return;
+      try {
+        const result = await api('/api/social/messages/' + encodeURIComponent(activeMessageUsername));
+        document.getElementById('messageThread').innerHTML = result.messages.map(m =>
+          `<p><strong>${m.sender_id === state.user?.id ? 'You' : result.peer.username}:</strong> ${String(m.body).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</p>`
+        ).join('') || 'No messages yet.';
+      } catch(err) { notify(err.message, true); }
+    }
+    document.getElementById('sendMessageForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/social/messages/' + encodeURIComponent(activeMessageUsername), {
+          method:'POST', body:JSON.stringify({body:document.getElementById('messageBody').value})
+        });
+        document.getElementById('messageBody').value = '';
+        await refreshMessages();
+      } catch(err) { notify(err.message, true); }
+    });
+    document.getElementById('publishStreamForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const payload = Object.fromEntries(new FormData(e.target));
+        if (!payload.match_id) delete payload.match_id;
+        const result = await api('/api/social/streams', {method:'POST', body:JSON.stringify(payload)});
+        notify('Live stream link published.');
+        e.target.reset();
+      } catch(err) { notify(err.message, true); }
+    });
+    document.getElementById('loadStreamsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const id = document.getElementById('streamEventId').value.trim();
+        const result = await api('/api/social/streams?event_id=' + encodeURIComponent(id));
+        document.getElementById('streamResults').innerHTML = result.streams.length
+          ? result.streams.map(s => `<p><strong>${s.title}</strong> — ${s.provider} — <a href="${s.stream_url}" target="_blank" rel="noopener noreferrer">Watch live</a></p>`).join('')
+          : 'No live streams are published for this event.';
+      } catch(err) { notify(err.message, true); }
     });
 
     init();
