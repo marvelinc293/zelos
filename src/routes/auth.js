@@ -78,7 +78,7 @@ router.post('/login', async (req, res) => {
 
     const found = await query(
       `SELECT id, username, display_name, email, password_hash, role, unique_player_id,
-              email_verified, free_host_slots_used, suspended_until
+              email_verified, free_host_slots_used, suspended_until, onboarding_completed, gender, avatar_url
        FROM users WHERE username = $1 OR email = $1`, [cleanId]
     );
     const user = found.rows[0];
