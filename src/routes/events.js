@@ -199,7 +199,7 @@ router.post(
              $7::timestamptz, $8, $9, $10,
              $11, $12, FALSE,
              $13::timestamptz, $14::timestamptz, $15::timestamptz, 'open',
-             $16, $17, $18
+             $16, $17, $18, $19, $20::jsonb
            ) RETURNING *`,
           [
             host.id,
