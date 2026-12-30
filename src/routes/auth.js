@@ -139,8 +139,9 @@ router.post('/login', async (req, res) => {
     }
     const { password_hash: _ignored, ...safeUser } = user;
     return res.json({ user: safeUser, token: signAuthToken(safeUser) });
-  } catch {
-    return res.status(500).json({ error: 'Sign in failed.' });
+  } catch (err) {
+    console.error('ZELOS password sign-in failed:', err.code || err.message || 'LOGIN_ERROR');
+    return res.status(500).json({ error: 'Sign in is temporarily unavailable. Please try again.' });
   }
 });
 
