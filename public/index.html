@@ -1033,7 +1033,8 @@
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=safeText(ev.game_icon_asset||gameAsset(game));
         return '<article class="card">'+(ev.image_url?'<img src="'+safeText(ev.image_url)+'" alt="'+safeText(ev.title)+'" loading="lazy">':'')+
           '<div class="card-top"><div class="game-logo-row"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><span class="event-state">'+safeText(status)+'</span><h3 class="card-title">'+safeText(ev.title)+'</h3>'+
-          '<div class="card-meta">Hosted by @'+safeText(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div></div>'+
+          '<div class="card-meta">Hosted by @'+safeText(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div>'+
+          '<div class="card-meta">'+safeText(ev.competition_format?.label||'Competition format pending')+'</div></div>'+
           '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString())+'</div></div>'+
           '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">View tournament</button></div></article>';
       }).join('');
