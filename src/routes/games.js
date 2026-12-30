@@ -74,7 +74,10 @@ async function getOnlineGameArtwork(name, slug) {
       const appId = googlePlayApps[slug];
       if (appId) {
         const details = await gplay.app({ appId, country: 'ng', lang: 'en' });
-        const cover = details.headerImage || details.screenshots?.[0] || details.icon;
+        const actualTitle = normalizeGameTitle(details.title || '');
+        const expectedTitle = normalizeGameTitle(name);
+        const isMatchingGame = actualTitle && (actualTitle.includes(expectedTitle) || expectedTitle.includes(actualTitle));
+        const cover = isMatchingGame ? (details.headerImage || details.screenshots?.[0] || details.icon) : null;
         if (cover && /^https:\/\//i.test(cover)) {
           return { cover, icon: details.icon || cover, source: details.url || appId };
         }
@@ -131,7 +134,7 @@ async function getOnlineGameArtwork(name, slug) {
       // For games without a verified store identifier, only accept an exact title
       // match. Never substitute a similarly named game or a random screenshot.
       const search = await gplay.search({ term: String(name), num: 12, country: 'ng', lang: 'en' });
-      const exact = (search || []).find(item => item.appId && normalizeGameTitle(item.title) === normalizeGameTitle(name));
+      const exact = (search || []).find(item => item.appId && (normalizeGameTitle(item.title).includes(normalizeGameTitle(name)) || normalizeGameTitle(name).includes(normalizeGameTitle(item.title))));
       if (exact) {
         const details = await gplay.app({ appId: exact.appId, country: 'ng', lang: 'en' });
         if (details.headerImage && /^https:\/\//i.test(details.headerImage)) {
@@ -209,7 +212,7 @@ router.get('/', async (req, res) => {
       params
     );
 
-    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo&v=7',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover&v=7'}));
+    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo&v=8',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover&v=8'}));
     return res.json({ games, count: games.length });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load games catalog.', detail: err.message });
