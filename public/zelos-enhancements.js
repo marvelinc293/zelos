@@ -117,7 +117,7 @@
     if (!window.zelosTranslateLoading) {
       window.zelosTranslateLoading = true;
       window.googleTranslateElementInit = () => {
-        new google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: 'en,ha,yo,ig,fr,es,pt,ar', autoDisplay: false }, 'google_translate_element');
+        new google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: 'en,ar,bn,zh-CN,zh-TW,nl,fr,de,ha,hi,ig,id,it,ja,ko,pl,pt,ru,sw,es,th,tr,ur,vi,yo', autoDisplay: false }, 'google_translate_element');
         const select = document.querySelector('.goog-te-combo');
         if (select) { select.value = language; select.dispatchEvent(new Event('change')); }
       };
