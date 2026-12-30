@@ -97,18 +97,18 @@ router.post('/register', (req, res, next) => {
       console.error('ZELOS verification email failed:', mailError?.message || 'Unknown email delivery error');
       return res.status(201).json({
         ok:true,
-        message:'Your account is ready and you are signed in. Verification email delivery failed; contact ZELOS support if you need help verifying your address.',
+        message:'Your account has been created. Email verification is required before you can sign in.',
+        verification_required:true,
         verification_email_pending:true,
-        user:{id:user.id,username:user.username,display_name:user.display_name,email:user.email},
-        token:signAuthToken(user)
+        user:{id:user.id,username:user.username,display_name:user.display_name,email:user.email}
       });
     }
 
     return res.status(201).json({
       ok: true,
-      message: 'Account created successfully. You are signed in and can start using ZELOS now.',
-      user: { id: user.id, username: user.username, display_name: user.display_name, email: user.email },
-      token: signAuthToken(user)
+      message: 'Account created. Check your email and enter the six-digit verification code to activate your account.',
+      verification_required: true,
+      user: { id: user.id, username: user.username, display_name: user.display_name, email: user.email }
     });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Username or email is already registered.' });
