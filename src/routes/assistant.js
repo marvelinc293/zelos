@@ -22,7 +22,7 @@ function allowRequest(key) {
 }
 
 function localHelpAnswer(message) {
-  const q = message.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+  const q = message.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   if (/^(hi|hello|hey|good morning|good afternoon|good evening)$/.test(q)) {
     return 'Hello! Welcome to ZELOS. I can help with tournaments, joining matches, registration, ZP and rewards. What would you like to know?';
   }
@@ -74,7 +74,7 @@ router.post('/chat', async (req, res) => {
       try {
         const { response, data } = await requestModel(model, message);
         if (response.ok) {
-          const reply = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('\\n').trim();
+          const reply = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('\n').trim();
           if (reply) return res.json({ reply });
           console.error('ZELOS AI provider returned an empty response:', model);
           break;
