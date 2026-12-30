@@ -12,7 +12,7 @@ router.get('/:username', async (req, res) => {
   try {
     const cleanUsername = String(req.params.username || '').trim().toLowerCase();
     const userRes = await query(
-      `SELECT id, username, display_name, avatar_url
+      `SELECT id, username, display_name, avatar_url, username_color
        FROM users WHERE lower(username) = $1`,
       [cleanUsername]
     );
