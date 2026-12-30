@@ -163,7 +163,7 @@ router.post('/google', async (req, res) => {
       return res.status(401).json({ error: 'Google did not provide a verified account.' });
     }
     const account = await withTransaction(async client => {
-      let found = await client.query('SELECT id, username, display_name, email, role, unique_player_id, email_verified, onboarding_completed, google_sub FROM users WHERE google_sub = $1 OR lower(email) = lower($2) FOR UPDATE', [payload.sub, payload.email]);
+      let found = await client.query('SELECT id, username, display_name, email, role, unique_player_id, email_verified, onboarding_completed, google_sub, country, phone_number, whatsapp_number FROM users WHERE google_sub = $1 OR lower(email) = lower($2) FOR UPDATE', [payload.sub, payload.email]);
       let user = found.rows.find(row => row.google_sub === payload.sub) || found.rows.find(row => row.email.toLowerCase() === payload.email.toLowerCase());
       if (user) {
         if (user.google_sub && user.google_sub !== payload.sub) throw new Error('GOOGLE_ACCOUNT_CONFLICT');
@@ -188,7 +188,7 @@ router.post('/google', async (req, res) => {
       const profile = await query('SELECT country, phone_number, whatsapp_number FROM users WHERE id = $1', [account.id]);
       account.contact_details_complete = Boolean(profile.rows[0]?.country && profile.rows[0]?.phone_number && profile.rows[0]?.whatsapp_number);
     }
-    return res.json({ ok: true, user: account, token: signAuthToken(account), is_new_user: !account.contact_details_complete && !account.country });
+    return res.json({ ok: true, user: account, token: signAuthToken(account), is_new_user: !account.country || !account.phone_number || !account.whatsapp_number });
   } catch (err) {
     if (err.message === 'GOOGLE_ACCOUNT_CONFLICT') return res.status(409).json({ error: 'This email is linked to a different Google account. Sign in using your original method.' });
     console.error('ZELOS Google sign-in failed:', err.message);
