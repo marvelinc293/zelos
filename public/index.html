@@ -990,6 +990,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <label style="grid-column:1/-1;">Favourite games (select one or more)</label>
         <select id="favoriteGamesSelect" name="favorite_game_ids" class="field-select" multiple size="7" required style="min-height:150px;"></select>
         <button type="submit" class="btn-gold">Save Profile and Claim 5 ZP</button>
+        <p id="profileSetupError" class="auth-note" role="alert" aria-live="assertive" hidden></p>
       </form>
     </section>
 
@@ -2061,10 +2062,15 @@ installGameImageFallbacks(document);
       if (profileCompletionInFlight) return;
       const form = e.currentTarget;
       if (!form.reportValidity()) return;
-      const submit = form.querySelector('button[type="submit"]');
+      const submit = form.querySelector('button[type="submit"], button:not([type])');
+      const errorPanel = document.getElementById('profileSetupError');
+      if (errorPanel) { errorPanel.hidden = true; errorPanel.textContent = ''; }
       profileCompletionInFlight = true;
-      submit.disabled = true;
-      submit.textContent = 'Saving your profile…';
+      if (submit) {
+        submit.disabled = true;
+        submit.setAttribute('aria-busy', 'true');
+        submit.textContent = 'Saving your profile…';
+      }
       try {
         const fd = new FormData(form);
         fd.set('favorite_game_ids', JSON.stringify(Array.from(document.getElementById('favoriteGamesSelect').selectedOptions).map(o => Number(o.value))));
@@ -2082,11 +2088,19 @@ installGameImageFallbacks(document);
         // Refresh secondary homepage data without delaying entry into the site.
         Promise.allSettled([init(), window.zelosRefreshNameColour?.()]);
       } catch(err) {
-        notify(err.message || 'We could not save your profile. Please try again.', true);
+        const message = err?.message || 'We could not save your profile. Please try again.';
+        if (errorPanel) {
+          errorPanel.textContent = message + ' Your information has not been confirmed as saved. Correct the issue shown and try again.';
+          errorPanel.hidden = false;
+        }
+        notify(message, true);
       } finally {
         profileCompletionInFlight = false;
-        submit.disabled = false;
-        submit.textContent = 'Save Profile and Claim 5 ZP';
+        if (submit) {
+          submit.disabled = false;
+          submit.removeAttribute('aria-busy');
+          submit.textContent = 'Save Profile and Claim 5 ZP';
+        }
       }
     });
     document.getElementById('loadLeaderboard').addEventListener('click', async () => {
