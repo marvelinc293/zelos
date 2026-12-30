@@ -1471,8 +1471,15 @@ function installGameImageFallbacks(root){
         await init();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
+        if (String(err.message || '').toLowerCase().includes('verify your email')) {
+          const identifier = String(new FormData(e.target).get('identifier') || '').trim();
+          if (identifier.includes('@')) {
+            pendingVerificationEmail = identifier.toLowerCase();
+            document.getElementById('verificationEmailLabel').textContent = pendingVerificationEmail;
+            setAuthPage('verify');
+          }
+        }
         notify(err.message, true);
-
       }
     });
 
