@@ -77,7 +77,7 @@ router.post('/register', (req, res, next) => {
         );
       }
       await client.query(
-        "INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, 4, 'Welcome bonus: four free tournament hosting credits')",
+        "INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, 5, 'Welcome bonus: 5 ZP')",
         [u.id]
       );
       await client.query(
