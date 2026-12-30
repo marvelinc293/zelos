@@ -15,6 +15,7 @@ function normalizeGameTitle(value) {
 // from silently supplying artwork for the wrong game.
 const googlePlayApps = {
   'efootball': 'jp.konami.pesam',
+  'blood-strike': 'com.netease.newspike',
   'ea-sports-fc': 'com.ea.gp.fifamobile',
   'dream-league-soccer': 'com.firsttouchgames.dls7',
   'pubg-mobile': 'com.tencent.ig',
@@ -79,6 +80,23 @@ async function getOnlineGameArtwork(name, slug) {
       // The page title is checked against the requested game before accepting its image.
       const wikipediaTitles = {
         'ea-sports-fc': 'EA Sports FC',
+        'blood-strike': 'Blood Strike',
+        'tennis-clash': 'Tennis Clash',
+        'nba-2k': 'NBA 2K',
+        'mlb-the-show': 'MLB The Show',
+        'madden-nfl': 'Madden NFL',
+        'rocket-league': 'Rocket League',
+        'pubg-mobile': 'PUBG Mobile',
+        'call-of-duty-mobile': 'Call of Duty: Mobile',
+        'free-fire': 'Garena Free Fire',
+        'mobile-legends': 'Mobile Legends: Bang Bang',
+        'honor-of-kings': 'Honor of Kings',
+        'clash-royale': 'Clash Royale',
+        'brawl-stars': 'Brawl Stars',
+        'asphalt-legends-unite': 'Asphalt Legends Unite',
+        'chess-com': 'Chess.com',
+        'ludo-king': 'Ludo King',
+        '8-ball-pool': '8 Ball Pool',
         'nba-2k': 'NBA 2K',
         'mlb-the-show': 'MLB The Show',
         'madden-nfl': 'Madden NFL',
