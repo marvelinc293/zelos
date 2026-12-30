@@ -12,7 +12,7 @@ export class PaymentGatewayAdapter {
     return this.provider === 'paystack' && Boolean(this.secretKey);
   }
 
-  async createPaymentIntent({ amount, currency = 'NGN', email, callbackUrl, metadata = {} }) {
+  async createPaymentIntent({ amount, currency = 'NGN', email, callbackUrl, metadata = {}, reference: suppliedReference }) {
     const numericAmount = Number(amount);
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       throw new Error('Payment amount must be greater than zero.');
@@ -20,7 +20,7 @@ export class PaymentGatewayAdapter {
     if (!this.isConfigured()) throw new Error('Paystack is not configured. Live checkout is unavailable.');
     if (currency !== 'NGN' || !email) throw new Error('A valid Nigerian payment and customer email are required.');
 
-    const reference = `zelos_${crypto.randomUUID().replaceAll('-', '')}`;
+    const reference = suppliedReference || `zelos_${crypto.randomUUID().replaceAll('-', '')}`;
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
       headers: {
