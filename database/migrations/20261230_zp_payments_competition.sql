@@ -7,6 +7,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_transactions_gateway_reference
 
 ALTER TABLE events
   ADD COLUMN IF NOT EXISTS reward_type VARCHAR(24) NOT NULL DEFAULT 'non_monetary',
+  ADD COLUMN IF NOT EXISTS entry_zp_fee INTEGER NOT NULL DEFAULT 0 CHECK (entry_zp_fee >= 0),
   ADD COLUMN IF NOT EXISTS competition_format JSONB NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS hosting_cost_zp INTEGER NOT NULL DEFAULT 0 CHECK (hosting_cost_zp >= 0),
   ADD COLUMN IF NOT EXISTS promoted_until TIMESTAMPTZ;
