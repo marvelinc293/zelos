@@ -61,7 +61,7 @@ router.get('/:username', async (req, res) => {
 router.get('/me/dashboard', requireAuth, async (req,res) => {
   try {
     const [user,stats,points,wallet,income] = await Promise.all([
-      query('SELECT id,username,display_name,email,avatar_url,gender,created_at FROM users WHERE id=$1',[req.user.id]),
+      query('SELECT id,username,display_name,email,avatar_url,gender,country,phone_number,whatsapp_number,username_color,created_at FROM users WHERE id=$1',[req.user.id]),
       query(`SELECT ps.game_id,g.name AS game_name,ps.wins,ps.losses,ps.draws,ps.points,ps.elo_rating
              FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id WHERE ps.user_id=$1
              ORDER BY ps.points DESC,ps.elo_rating DESC`,[req.user.id]),
@@ -160,7 +160,7 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
   });
 }, async (req, res) => {
   try {
-    const { username, display_name, avatar_url, gender, favorite_game_ids } = req.body || {};
+    const { username, display_name, avatar_url, gender, favorite_game_ids, country, phone_number, whatsapp_number } = req.body || {};
     const cleanUsername = String(username || '').trim();
     const cleanName = String(display_name || '').trim();
     const cleanAvatar = req.file ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}` : String(avatar_url || '').trim();
@@ -174,7 +174,8 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
     if (!/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername) || !cleanName || cleanName.length > 64 ||
         !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
         (cleanAvatar && !/^https:\/\//i.test(cleanAvatar) && !/^data:image\/(png|jpeg|webp);base64,/i.test(cleanAvatar)) ||
-        gameIds.length === 0) {
+        !String(country || '').trim() || !/^\+?[0-9 ()-]{7,24}$/.test(String(phone_number || '').trim()) ||
+        !/^\+?[0-9 ()-]{7,24}$/.test(String(whatsapp_number || '').trim()) || gameIds.length === 0) {
       return res.status(400).json({ error: 'Enter a unique username, name, gender, and at least one favourite game. Profile image is optional.' });
     }
     const result = await withTransaction(async (client) => {
@@ -184,9 +185,10 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
       if (games.rows.length !== gameIds.length) throw new Error('INVALID_GAMES');
       const updated = await client.query(
         `UPDATE users SET username = $1, display_name = $2, avatar_url = $3,
-           gender = $4, onboarding_completed = TRUE, updated_at = NOW()
-         WHERE id = $5 RETURNING id, username, display_name, email, avatar_url, gender, onboarding_completed, role`,
-        [cleanUsername, cleanName, cleanAvatar, cleanGender, req.user.id]
+           gender = $4, country = $5, phone_number = $6, whatsapp_number = $7,
+           onboarding_completed = TRUE, updated_at = NOW()
+         WHERE id = $8 RETURNING id, username, display_name, email, avatar_url, gender, country, phone_number, whatsapp_number, username_color, onboarding_completed, role`,
+        [cleanUsername, cleanName, cleanAvatar, cleanGender, String(country).trim(), String(phone_number).trim(), String(whatsapp_number).trim(), req.user.id]
       );
       await client.query('DELETE FROM user_favorite_games WHERE user_id = $1', [req.user.id]);
       for (const gameId of gameIds) {
