@@ -46,11 +46,8 @@ const steamApps = {
 };
 
 async function getOnlineGameArtwork(name, slug) {
-  // Official First Touch Games DLS 27 trailer artwork featuring the current cover stars.
-  if (slug === 'dream-league-soccer') {
-    const cover = 'https://i.ytimg.com/vi/Vt8z4bYP0Zo/maxresdefault.jpg';
-    return { cover, icon: cover, source: 'First Touch Games DLS 27 official trailer' };
-  }
+  // Use First Touch Games' current Google Play listing artwork for DLS 2027.
+  // The listing's verified package ID is also used below for its icon and cover.
   const key = normalizeGameTitle(slug || name);
   if (onlineArtworkCache.has(key)) return onlineArtworkCache.get(key);
   const promise = (async () => {
