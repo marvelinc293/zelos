@@ -594,7 +594,7 @@
         <div class="menu-panel" id="menuPanel" hidden>
           <button type="button" data-target="home" data-icon="⌂" class="active">Home</button>
           <button type="button" data-target="eventsGrid" data-icon="▦">Discover tournaments</button>
-          <button type="button" data-target="createEventPanel" data-icon="+">Create tournament</button>
+          <button type="button" data-target="createEventPanel" data-icon="+">Create tournament</button><button type="button" data-target="walletPanel" data-icon="₦">Wallet and ZP</button>
           <button type="button" data-target="leaderboardsPanel" data-icon="▥">Leaderboards</button>
           <button type="button" data-target="publicProfilePanel" data-icon="◉">Player profiles</button>
           <button type="button" data-target="messagesPanel" data-icon="▱">Messages<span class="unread-badge" id="messagesUnreadBadge" hidden>0</span></button>
@@ -675,6 +675,15 @@
       </form>
     </section>
 
+    <section class="panel menu-section requires-auth" id="walletPanel" hidden>
+      <div class="home-section-heading"><div><span class="eyebrow">ZELOS WALLET</span><h2>Wallet and ZP</h2><p>Buy ZELOS Points securely and review your balance.</p></div></div>
+      <div id="walletSummary" class="stats-grid"><article class="stat-card"><strong id="walletZpBalance">—</strong><span>ZELOS Points</span></article><article class="stat-card"><strong id="walletNairaBalance">₦0.00</strong><span>Wallet balance</span></article></div>
+      <p class="auth-note">Confirmed rate: 20 ZP = ₦1,100 (₦55 per ZP). Payments are processed through Paystack using supported card and bank-transfer options.</p>
+      <div id="zpPackages" class="form-grid"></div>
+      <div id="walletPaymentNotice" class="auth-note" role="status"></div>
+      <h3>Recent ZP activity</h3><div id="walletHistory"></div>
+    </section>
+
     <section class="panel menu-section requires-auth" id="createEventPanel">
       <h3>Create Event (Single Image)</h3>
       <form id="createEventForm" enctype="multipart/form-data">
@@ -685,9 +694,12 @@
             <option value="tournament">Tournament</option>
             <option value="league">League</option>
           </select>
+          <label class="auth-field"><span>Reward category</span><select name="reward_type" id="eventRewardType" class="field-select"><option value="non_monetary">Non-monetary event</option><option value="monetary">Monetary event</option></select></label>
+          <label class="auth-field"><span>Competition format</span><select name="competition_format" id="competitionFormatSelect" class="field-select" required><option value="">Choose a game first</option></select></label>
+          <div class="auth-note" id="eventCostSummary" style="grid-column:1/-1;padding:12px;border:1px solid var(--border);border-radius:12px;">Hosting cost will be calculated from event type and participant capacity.</div>
           <label class="auth-field"><span>Tournament visibility</span><select name="visibility" id="eventVisibility" class="field-select"><option value="public">Public — visible to everyone</option><option value="private">Private — requires an access code</option></select></label>
           <label class="auth-field"><span>Private access code (optional)</span><input name="access_code" id="customAccessCode" class="field-input" type="text" minlength="4" maxlength="32" pattern="[A-Za-z0-9-]+" placeholder="Leave blank to generate a secure code"><small class="auth-note">Only used for private tournaments. Share the code or code link with invited players.</small></label>
-          <input name="max_players" class="field-input" type="number" min="2" max="256" value="8" required />
+          <label class="auth-field"><span>Participant capacity</span><select name="max_players" id="eventCapacity" class="field-select" required><option value="4">4 participants</option><option value="8" selected>8 participants</option><option value="16">16 participants</option><option value="32">32 participants</option><option value="64">64 participants</option><option value="128">128 participants</option><option value="256">256 participants</option></select></label>
           <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament end date and time</span><input name="ends_at" class="field-input" type="datetime-local" required /></label>
@@ -1121,6 +1133,8 @@
       const opts=state.games.map(g=>'<option value="'+g.id+'">'+safeText(g.name)+'</option>').join('');
       document.getElementById('gameSelect').innerHTML='<option value="">All Games</option>'+opts;
       document.getElementById('createGameSelect').innerHTML=opts;
+      renderCompetitionFormats();
+      updateEventCostSummary();
       renderSelectedGamePreview();fillFavoriteGames();
       renderEvents();renderHomeCarousels();renderGameShowcase();
       if(state.token){
@@ -1136,6 +1150,7 @@
           if(!window.zelosPresenceHeartbeat){const beat=()=>api('/api/social/presence',{method:'POST'}).catch(()=>{});beat();window.zelosPresenceHeartbeat=setInterval(beat,30000);}
           try{const pts=await api('/api/points/history');document.getElementById('zpText').textContent=(pts.balance||0)+' ZP';}catch(err){console.warn('Points balance unavailable:',err.message);}
           await refreshNotifications();
+          await verifyReturnedPayment();
           if(window.zelosNotificationRefresh)clearInterval(window.zelosNotificationRefresh);
           window.zelosNotificationRefresh=setInterval(refreshNotifications,30000);
         }catch(err){
@@ -1172,6 +1187,71 @@
       } catch (err) { notify(err.message, true); }
     });
 
+    const HOSTING_PRICE_UI={monetary:{4:2,8:5,16:10,32:20,64:40,128:100,256:200},non_monetary:{4:1,8:3,16:5,32:10,64:20,128:40,256:60}};
+    const BASIC_PRIZE_CAP_UI={4:5000,8:5000,16:7000,32:10000,64:15000,128:25000,256:50000};
+    function competitionOptionsForGame(game){
+      if(!game)return [];
+      const name=String(game.name||'').toLowerCase(),category=String(game.category||'').toLowerCase();
+      if(category.includes('football')||['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x=>name.includes(x)))return [
+        ['single_match','Single match (1v1 or game-supported teams)'],['home_away_aggregate','Home and away — aggregate score'],['league_table','League table — round robin'],['groups_knockout','Group stage followed by knockout'],['single_elimination','Single-elimination bracket']];
+      if(['pubg','free fire','fortnite','apex'].some(x=>name.includes(x)))return [
+        ['br_solo','Battle Royale — Solo'],['br_duo','Battle Royale — Duo'],['br_squad','Battle Royale — Squad'],['br_multi_round','Multi-round placement and elimination points']];
+      if(category.includes('battle royale')||['valorant','counter-strike','overwatch','call of duty'].some(x=>name.includes(x)))return [
+        ['team_bo1','Team versus team — Best of 1'],['team_bo3','Team versus team — Best of 3'],['team_bo5','Team versus team — Best of 5'],['team_groups_knockout','Team groups followed by knockout'],['team_league','Team league table']];
+      if(category.includes('moba')||['hearthstone','teamfight tactics'].some(x=>name.includes(x)))return [
+        ['moba_bo1','Match series — Best of 1'],['moba_bo3','Match series — Best of 3'],['moba_bo5','Match series — Best of 5'],['moba_groups_knockout','Groups followed by knockout'],['moba_league','League table']];
+      if(['tekken','mortal kombat','street fighter','smash'].some(x=>name.includes(x)))return [
+        ['fighting_bo3','1v1 — Best of 3 games'],['fighting_bo5','1v1 — Best of 5 games'],['fighting_double_elim','Double-elimination bracket'],['fighting_single_elim','Single-elimination bracket']];
+      if(category.includes('racing'))return [
+        ['race_single','Single race — finishing position'],['race_time_trial','Time trial — fastest time'],['race_points','Multi-race points championship'],['race_cumulative','Cumulative leaderboard']];
+      return [['casual_1v1','1v1 match'],['casual_bo3','1v1 — Best of 3'],['casual_round_robin','Round-robin league'],['casual_swiss','Swiss rounds'],['casual_knockout','Knockout bracket']];
+    }
+    function renderCompetitionFormats(){
+      const select=document.getElementById('competitionFormatSelect');if(!select)return;
+      const game=state.games.find(g=>String(g.id)===String(document.getElementById('createGameSelect').value));
+      const options=competitionOptionsForGame(game);
+      select.innerHTML=options.map(o=>'<option value="'+o[0]+'">'+safeText(o[1])+'</option>').join('');
+    }
+    function updateEventCostSummary(){
+      const size=Number(document.getElementById('eventCapacity')?.value||8);
+      const type=document.getElementById('eventRewardType')?.value||'non_monetary';
+      const cost=HOSTING_PRICE_UI[type]?.[size]||0,cap=BASIC_PRIZE_CAP_UI[size]||0;
+      document.getElementById('eventCostSummary').textContent=type==='monetary'
+        ? 'Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). Basic prize ceiling: ₦'+cap.toLocaleString('en-NG')+'. Higher prize pools will require a ZP upgrade charge.'
+        : 'Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). Non-monetary events use ZELOS Points or non-cash prizes.';
+    }
+    document.getElementById('createGameSelect').addEventListener('change',renderCompetitionFormats);
+    document.getElementById('eventCapacity').addEventListener('change',updateEventCostSummary);
+    document.getElementById('eventRewardType').addEventListener('change',updateEventCostSummary);
+
+    async function openWalletPanel(){
+      if(!state.user){openAuth('login');return;}
+      navigateMenuPage('walletPanel');
+      try{
+        const [wallet,points,packages]=await Promise.all([api('/api/profiles/me/wallet'),api('/api/points/history'),api('/api/points/packages')]);
+        document.getElementById('walletZpBalance').textContent=(points.balance||0)+' ZP';
+        document.getElementById('walletNairaBalance').textContent='₦'+Number(wallet.wallet?.balance||0).toLocaleString('en-NG',{minimumFractionDigits:2});
+        document.getElementById('zpPackages').innerHTML=(packages.packages||[]).map(p=>'<article class="panel"><strong>'+p.points+' ZP</strong><p>₦'+Number(p.amount_ngn).toLocaleString('en-NG')+'</p><button type="button" class="btn-gold buy-zp" data-points="'+p.points+'" '+(!packages.live_checkout_enabled?'disabled':'')+'>Buy ZP</button></article>').join('');
+        document.getElementById('walletPaymentNotice').textContent=packages.live_checkout_enabled?'Choose a package to continue to Paystack.':'Paystack checkout is awaiting secure provider credentials. Your ZP balance and pricing are ready.';
+        document.getElementById('walletHistory').innerHTML=(points.transactions||[]).slice(0,12).map(t=>'<div class="card-meta">'+safeText(t.reason)+' · '+(Number(t.delta)>0?'+':'')+safeText(t.delta)+' ZP · '+new Date(t.created_at).toLocaleDateString()+'</div>').join('')||'No ZP activity yet.';
+        document.querySelectorAll('.buy-zp').forEach(btn=>btn.addEventListener('click',async()=>{
+          btn.disabled=true;btn.textContent='Opening checkout…';
+          try{const result=await api('/api/payments/checkout',{method:'POST',body:JSON.stringify({points:Number(btn.dataset.points)})});if(!result.gateway_intent?.authorizationUrl)throw new Error('Paystack did not return a checkout link.');window.location.assign(result.gateway_intent.authorizationUrl);}
+          catch(err){notify(err.message,true);btn.disabled=false;btn.textContent='Buy ZP';}
+        }));
+      }catch(err){document.getElementById('walletPaymentNotice').textContent=err.message;}
+    }
+    document.getElementById('zpBtn').addEventListener('click',openWalletPanel);
+    document.querySelector('[data-target="walletPanel"]')?.addEventListener('click',openWalletPanel);
+    async function verifyReturnedPayment(){
+      const params=new URLSearchParams(window.location.search),reference=params.get('payment_reference');
+      if(!reference)return;
+      params.delete('payment_reference');history.replaceState({},document.title,window.location.pathname+(params.toString()?'?'+params.toString():''));
+      if(!state.user){notify('Sign in to refresh your ZP purchase.');return;}
+      try{const result=await api('/api/payments/verify?reference='+encodeURIComponent(reference));notify(result.points_credited+' ZP added to your account.');await openWalletPanel();const balance=await api('/api/points/history');document.getElementById('zpText').textContent=(balance.balance||0)+' ZP';}
+      catch(err){notify(err.message,true);}
+    }
+
     document.getElementById('createEventForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -1186,6 +1266,8 @@
         }));
         fd.set('round_submission_deadlines', JSON.stringify(deadlines));
         const prizeMode = document.getElementById('prizeMode').value;
+        fd.set('reward_type',document.getElementById('eventRewardType').value);
+        fd.set('competition_format',JSON.stringify({id:document.getElementById('competitionFormatSelect').value}));
         const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:Number(document.getElementById('prizeFirst').value||0),second:Number(document.getElementById('prizeSecond').value||0),third:Number(document.getElementById('prizeThird').value||0)} : {first:3,second:2,third:1,unit:'ZP'};
         fd.set('prize_mode',prizeMode); fd.set('prize_details',JSON.stringify(prizeDetails));
         fd.set('prize_total',prizeMode === 'custom' ? String(prizeDetails.first+prizeDetails.second+prizeDetails.third) : '0');
