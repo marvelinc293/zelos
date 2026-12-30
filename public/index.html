@@ -1102,6 +1102,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <label class="theme-colour" data-colour="blue"><input type="checkbox" value="blue"><i class="theme-swatch"></i>Blue</label>
         <label class="theme-colour" data-colour="yellow"><input type="checkbox" value="yellow"><i class="theme-swatch"></i>Yellow</label>
       </div></div>
+      <p class="auth-note" id="themePaymentNote">Default ZELOS appearance is free. Applying a different theme or custom accent colours costs 10 ZP.</p>
+      <div class="account-delete-actions" style="margin-top:12px"><button type="button" class="btn-gold" id="applyCustomThemeButton">Apply custom theme — 10 ZP</button><button type="button" class="account-delete-cancel" id="restoreDefaultThemeButton">Restore free default</button></div>
+      <p class="auth-note" id="themePaymentStatus" role="status" aria-live="polite"></p>
+    </section>
     </section>
 
     <section class="panel menu-section requires-auth" id="streamsPanel">
@@ -1904,25 +1908,59 @@ installGameImageFallbacks(document);
     function updatePrizeTotal(){const t=['prizeFirst','prizeSecond','prizeThird'].reduce((s,id)=>s+Math.max(0,Number(document.getElementById(id).value)||0),0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
     ['prizeFirst','prizeSecond','prizeThird'].forEach(id=>document.getElementById(id).addEventListener('input',updatePrizeTotal));
     const defaultAccents=['green','grey','pink','purple'];
-    const themePreferenceKey='zelos_theme_v2';
-    function applyTheme(){
-      const mode=document.getElementById('themeMode').value;
-      const selected=Array.from(document.querySelectorAll('#themeColours input:checked')).map(x=>x.value);
-      const accents=selected.length?selected:defaultAccents;
-      const palette={green:'#22c55e',grey:'#9ca3af',pink:'#ec4899',purple:'#a78bfa',blue:'#3b82f6',yellow:'#eab308'};
-      const first=accents[0],root=document.documentElement;
+    const themePreferenceKey='zelos_paid_theme_v1';
+    const palette={green:'#22c55e',grey:'#9ca3af',pink:'#ec4899',purple:'#a78bfa',blue:'#3b82f6',yellow:'#eab308'};
+    function applyTheme(mode,accents){
+      const root=document.documentElement,first=accents[0];
       root.dataset.theme=mode;root.dataset.accent=first;
       root.style.setProperty('--gold',palette[first]);root.style.setProperty('--gold-bright',palette[first]);
       root.style.setProperty('--gold-soft',palette[first]+'26');root.style.setProperty('--border-strong',palette[first]+'70');
-      root.style.setProperty('--zelos-accent-gradient','linear-gradient(120deg,'+accents.map(c=>palette[c]).join(',')+')');
-      document.querySelectorAll('.btn-gold').forEach(b=>b.style.background='var(--zelos-accent-gradient)');
-      localStorage.setItem(themePreferenceKey,mode);localStorage.setItem('zelos_accents',JSON.stringify(accents));
+      root.style.setProperty('--zelos-accent-gradient','linear-gradient(120deg,'+accents.map(colour=>palette[colour]).join(',')+')');
+      document.querySelectorAll('.btn-gold').forEach(button=>button.style.background='var(--zelos-accent-gradient)');
     }
-    document.getElementById('themeMode').value=localStorage.getItem(themePreferenceKey)||'dark';
-    let savedAccents=defaultAccents;try{const parsed=JSON.parse(localStorage.getItem('zelos_accents')||'null');if(Array.isArray(parsed)&&parsed.length)savedAccents=parsed.filter(c=>['green','grey','pink','purple','blue','yellow'].includes(c));}catch{}
-    document.querySelectorAll('#themeColours input').forEach(x=>x.checked=savedAccents.includes(x.value));
-    applyTheme();document.getElementById('themeMode').addEventListener('change',applyTheme);
-    document.querySelectorAll('#themeColours input').forEach(x=>x.addEventListener('change',()=>{if(!document.querySelector('#themeColours input:checked'))x.checked=true;applyTheme();}));
+    function setThemeControls(mode,accents){
+      document.getElementById('themeMode').value=mode;
+      document.querySelectorAll('#themeColours input').forEach(input=>input.checked=accents.includes(input.value));
+    }
+    let activeTheme={mode:'dark',accents:[...defaultAccents]};
+    try{
+      const saved=JSON.parse(localStorage.getItem(themePreferenceKey)||'null');
+      if(saved&&['dark','light'].includes(saved.mode)&&Array.isArray(saved.accents)&&saved.accents.length&&saved.accents.every(colour=>Object.prototype.hasOwnProperty.call(palette,colour))){
+        activeTheme={mode:saved.mode,accents:saved.accents};
+      }
+    }catch{}
+    setThemeControls(activeTheme.mode,activeTheme.accents);applyTheme(activeTheme.mode,activeTheme.accents);
+    document.getElementById('themeMode').addEventListener('change',()=>{document.getElementById('themePaymentStatus').textContent='Your selection is pending. Apply it for 10 ZP; your current theme remains active until payment succeeds.';});
+    document.querySelectorAll('#themeColours input').forEach(input=>input.addEventListener('change',()=>{
+      if(!document.querySelector('#themeColours input:checked'))input.checked=true;
+      document.getElementById('themePaymentStatus').textContent='Your colour selection is pending. Apply it for 10 ZP; your current theme remains active until payment succeeds.';
+    }));
+    document.getElementById('applyCustomThemeButton').addEventListener('click',async()=>{
+      const button=document.getElementById('applyCustomThemeButton');
+      const mode=document.getElementById('themeMode').value;
+      const accents=Array.from(document.querySelectorAll('#themeColours input:checked')).map(input=>input.value);
+      const status=document.getElementById('themePaymentStatus');
+      if(!state.token){status.textContent='Sign in to purchase a custom theme with 10 ZP.';return;}
+      if(!accents.length){status.textContent='Select at least one accent colour.';return;}
+      if(mode===activeTheme.mode&&accents.length===activeTheme.accents.length&&accents.every(colour=>activeTheme.accents.includes(colour))){
+        status.textContent='This theme is already active. No ZP was charged.';return;
+      }
+      button.disabled=true;status.textContent='Applying theme and processing 10 ZP…';
+      try{
+        const result=await api('/api/profiles/me/theme',{method:'POST',body:JSON.stringify({mode,accents})});
+        activeTheme={mode,accents};localStorage.setItem(themePreferenceKey,JSON.stringify(activeTheme));
+        applyTheme(mode,accents);status.textContent='Custom theme applied. 10 ZP deducted. Remaining balance: '+result.zelos_points+' ZP.';
+      }catch(error){
+        setThemeControls(activeTheme.mode,activeTheme.accents);
+        status.textContent=error.message||'Payment failed. Your current theme was not changed.';
+      }finally{button.disabled=false;}
+    });
+    document.getElementById('restoreDefaultThemeButton').addEventListener('click',()=>{
+      activeTheme={mode:'dark',accents:[...defaultAccents]};
+      localStorage.removeItem(themePreferenceKey);setThemeControls(activeTheme.mode,activeTheme.accents);
+      applyTheme(activeTheme.mode,activeTheme.accents);
+      document.getElementById('themePaymentStatus').textContent='Free default ZELOS theme restored. No ZP charged.';
+    });
     document.getElementById('addRoundDeadline').addEventListener('click', () => {
       const list = document.getElementById('roundDeadlineList');
       const round = list.querySelectorAll('[data-round-deadline]').length + 1;
