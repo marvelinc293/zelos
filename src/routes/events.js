@@ -12,6 +12,78 @@ import { createNotification, deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 
+const HOSTING_PRICES = {
+  monetary: { 4: 2, 8: 5, 16: 10, 32: 20, 64: 40, 128: 100, 256: 200 },
+  non_monetary: { 4: 1, 8: 3, 16: 5, 32: 10, 64: 20, 128: 40, 256: 60 },
+};
+
+function competitionFormatOptions(game) {
+  const name = String(game?.name || '').toLowerCase();
+  const category = String(game?.category || '').toLowerCase();
+  if (category.includes('football') || ['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x => name.includes(x))) {
+    return [
+      { id: 'single_match', label: 'Single match (1v1 or game-supported teams)' },
+      { id: 'home_away_aggregate', label: 'Home and away — aggregate score' },
+      { id: 'league_table', label: 'League table — round robin' },
+      { id: 'groups_knockout', label: 'Group stage followed by knockout' },
+      { id: 'single_elimination', label: 'Single-elimination bracket' },
+    ];
+  }
+  if (name.includes('pubg') || name.includes('free fire') || name.includes('fortnite') || name.includes('apex')) {
+    return [
+      { id: 'br_solo', label: 'Battle Royale — Solo' },
+      { id: 'br_duo', label: 'Battle Royale — Duo' },
+      { id: 'br_squad', label: 'Battle Royale — Squad' },
+      { id: 'br_multi_round', label: 'Multi-round placement and elimination points' },
+    ];
+  }
+  if (category.includes('battle royale') || name.includes('valorant') || name.includes('counter-strike') || name.includes('overwatch') || name.includes('call of duty')) {
+    return [
+      { id: 'team_bo1', label: 'Team versus team — Best of 1' },
+      { id: 'team_bo3', label: 'Team versus team — Best of 3' },
+      { id: 'team_bo5', label: 'Team versus team — Best of 5' },
+      { id: 'team_groups_knockout', label: 'Team groups followed by knockout' },
+      { id: 'team_league', label: 'Team league table' },
+    ];
+  }
+  if (category.includes('moba') || name.includes('hearthstone') || name.includes('teamfight tactics')) {
+    return [
+      { id: 'moba_bo1', label: 'Match series — Best of 1' },
+      { id: 'moba_bo3', label: 'Match series — Best of 3' },
+      { id: 'moba_bo5', label: 'Match series — Best of 5' },
+      { id: 'moba_groups_knockout', label: 'Groups followed by knockout' },
+      { id: 'moba_league', label: 'League table' },
+    ];
+  }
+  if (['tekken','mortal kombat','street fighter','smash'].some(x => name.includes(x))) {
+    return [
+      { id: 'fighting_bo3', label: '1v1 — Best of 3 games' },
+      { id: 'fighting_bo5', label: '1v1 — Best of 5 games' },
+      { id: 'fighting_double_elim', label: 'Double-elimination bracket' },
+      { id: 'fighting_single_elim', label: 'Single-elimination bracket' },
+    ];
+  }
+  if (category.includes('racing')) {
+    return [
+      { id: 'race_single', label: 'Single race — finishing position' },
+      { id: 'race_time_trial', label: 'Time trial — fastest time' },
+      { id: 'race_points', label: 'Multi-race points championship' },
+      { id: 'race_cumulative', label: 'Cumulative leaderboard' },
+    ];
+  }
+  return [
+    { id: 'casual_1v1', label: '1v1 match' },
+    { id: 'casual_bo3', label: '1v1 — Best of 3' },
+    { id: 'casual_round_robin', label: 'Round-robin league' },
+    { id: 'casual_swiss', label: 'Swiss rounds' },
+    { id: 'casual_knockout', label: 'Knockout bracket' },
+  ];
+}
+
+function validCompetitionFormat(game, formatId) {
+  return competitionFormatOptions(game).some(option => option.id === formatId);
+}
+
 // Public discovery: never returns private events unless matched by valid non-expired access code
 router.get('/', async (req, res) => {
   try {
@@ -57,7 +129,7 @@ router.get('/', async (req, res) => {
       `SELECT e.id, e.title, e.event_type, e.visibility, e.image_url, e.max_players,
               e.entry_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
               e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank, e.rules_text, e.round_submission_deadlines,
-              e.prize_mode, e.prize_details, e.prize_total, e.search_count, e.created_at,
+              e.prize_mode, e.prize_details, e.prize_total, e.reward_type, e.competition_format, e.hosting_cost_zp, e.promoted_until, e.search_count, e.created_at,
               g.id AS game_id, g.name AS game_name, g.category AS game_category,
               '/api/games/art/' || g.slug || '?type=logo&v=4' AS game_icon_asset,
               '/api/games/art/' || g.slug || '?type=cover&v=4' AS game_cover_asset,
@@ -156,7 +228,7 @@ router.post(
       const gameIdNum = Number.parseInt(game_id, 10);
       const maxPlayersNum = Number.parseInt(max_players, 10);
       const tierNum = Number.parseInt(tier_rank || '1', 10);
-      const normalizedType = event_type === 'league' ? 'league' : 'tournament';
+      const normalizedType = event_type === 'league' ? 'league' : 'tournament';\n      const normalizedRewardType = reward_type === 'monetary' ? 'monetary' : 'non_monetary';\n      let competitionFormat = {};\n      try { competitionFormat = typeof rawCompetitionFormat === 'string' ? JSON.parse(rawCompetitionFormat || '{}') : (rawCompetitionFormat || {}); }\n      catch { return res.status(400).json({ error: 'Competition format must be valid.' }); }
       let roundDeadlines = [];
       try {
         roundDeadlines = typeof rawRoundDeadlines === 'string' ? JSON.parse(rawRoundDeadlines || '[]') : (rawRoundDeadlines || []);
@@ -203,7 +275,7 @@ router.post(
         return res.status(400).json({ error: capCheck.error });
       }
 
-      // Highest-tier events must remain public
+      const hostingCostZp = HOSTING_PRICES[normalizedRewardType][maxPlayersNum];\n      if (!Number.isInteger(hostingCostZp)) return res.status(400).json({ error: 'Choose a supported event capacity.' });\n\n      // Highest-tier events must remain public
       const normalizedVisibility =
         tierNum >= 5 || visibility !== 'private' ? 'public' : 'private';
       const suppliedAccessCode = String(access_code || '').trim().toUpperCase();
@@ -218,22 +290,21 @@ router.post(
         );
         const host = hostRow.rows[0];
 
-        if (host.role !== 'admin' && maxPlayersNum <= 16) {
+        if (host.role !== 'admin') {
           const pointsRow = await client.query(
             'SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1',
             [host.id]
           );
-          if ((pointsRow.rows[0]?.balance ?? 0) < 1) {
-            throw new Error('FREE_SLOTS_EXHAUSTED');
+          if (Number(pointsRow.rows[0]?.balance ?? 0) < hostingCostZp) {
+            throw new Error('INSUFFICIENT_HOSTING_ZP');
           }
           await client.query(
-            `INSERT INTO points_transactions (user_id, delta, reason)
-             VALUES ($1, -1, 'Free small tournament hosting credit used')`,
-            [host.id]
+            'INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)',
+            [host.id, -hostingCostZp, 'Event hosting fee: ' + hostingCostZp + ' ZP']
           );
         }
 
-        const replayCfgRes = await client.query(
+        const gameRes = await client.query('SELECT id, name, category FROM games WHERE id = $1 AND status = \'active\'', [gameIdNum]);\n        const selectedGame = gameRes.rows[0];\n        if (!selectedGame) throw new Error('GAME_NOT_FOUND');\n        const formatId = String(competitionFormat.id || '');\n        if (!formatId || !validCompetitionFormat(selectedGame, formatId)) throw new Error('INVALID_COMPETITION_FORMAT');\n        competitionFormat = { id: formatId, label: competitionFormatOptions(selectedGame).find(item => item.id === formatId).label };\n\n        const replayCfgRes = await client.query(
           "SELECT value_json FROM platform_config WHERE key = 'replay_policy'"
         );
         const defaultReplayPrice = Number(replayCfgRes.rows[0]?.value_json?.default_price ?? 1000);
