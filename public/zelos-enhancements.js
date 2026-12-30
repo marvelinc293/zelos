@@ -336,6 +336,6 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour(); setupZelosAI(); });
   } else {
-    setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour();
+    setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour(); setupZelosAI();
   }
 })();
