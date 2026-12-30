@@ -147,18 +147,17 @@ router.post('/login', async (req, res) => {
 
 router.get('/google/config', (_req, res) => {
   if (!env.googleClientId) return res.json({ enabled: false });
-  const csrf = crypto.randomBytes(24).toString('hex');
-  res.setHeader('Set-Cookie', 'zelos_google_csrf=' + csrf + '; Path=/; Max-Age=600; SameSite=Lax; Secure');
-  return res.json({ enabled: true, client_id: env.googleClientId, csrf });
+  return res.json({ enabled: true, client_id: env.googleClientId });
 });
 
 router.post('/google', async (req, res) => {
   try {
     if (!env.googleClientId) return res.status(503).json({ error: 'Google sign-in is not configured yet.' });
     const credential = String(req.body?.credential || '');
-    const csrf = String(req.body?.csrf || '');
-    const cookie = String(req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('zelos_google_csrf='))?.split('=').slice(1).join('=') || '';
-    if (!credential || !csrf || !cookie || csrf !== cookie) return res.status(400).json({ error: 'Google sign-in could not be verified. Please try again.' });
+    // Google Identity Services returns a signed ID token. The token is explicitly
+    // submitted in this request and verified below; do not depend on a transient
+    // browser cookie, which can be unavailable in privacy-restricted mobile browsers.
+    if (!credential) return res.status(400).json({ error: 'Google did not return a sign-in credential. Please try again.' });
     const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: env.googleClientId });
     const payload = ticket.getPayload();
     if (!payload?.sub || !payload.email || payload.email_verified !== true ||
