@@ -24,7 +24,7 @@ export function validatePlayerCapacity(eventType, maxPlayers) {
   if (eventType === 'tournament' && !ALLOWED_TOURNAMENT_SIZES.includes(maxPlayers)) {
     return {
       valid: false,
-      error: 'Tournament bracket sizes must be one of: 4, 8, 16, 32, 64, or 128.',
+      error: 'Tournament bracket sizes must be one of: 4, 8, 16, 32, 64, 128, or 256.',
     };
   }
   return { valid: true };
