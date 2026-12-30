@@ -15,7 +15,7 @@ const router = express.Router();
 // Default non-monetary entry fees are assigned by game tier, never by the host.
 function defaultEntryZpFee(game) {
   const category = String(game?.category || '').toLowerCase();
-  if (category.includes('card, board') || category.includes('casual')) return 1;
+  if (category.includes('small') || category.includes('card, board') || category.includes('casual')) return 1;
   if (category.includes('battle royale') || category.includes('shooter')) return 10;
   return 5;
 }
