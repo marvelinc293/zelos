@@ -2413,6 +2413,12 @@ installGameImageFallbacks(document);
         document.getElementById('viewProfileForm').requestSubmit();
         navigateMenuPage('publicProfilePanel');
       }
+    }).catch(error=>{
+      console.error('ZELOS homepage initialization failed:',error);
+      const featured=document.getElementById('featuredCarousel');
+      const arenas=document.getElementById('gameShowcaseGrid');
+      if(featured?.textContent.includes('Loading')) featured.innerHTML='<div class="carousel-empty">Spotlight could not finish loading. <button type="button" class="quiet-button" onclick="location.reload()">Reload homepage</button></div>';
+      if(arenas?.textContent.includes('Loading')) arenas.innerHTML='<div class="carousel-empty">Game arenas could not finish loading. <button type="button" class="quiet-button" onclick="location.reload()">Reload homepage</button></div>';
     });
   </script>
 <script src="/zelos-enhancements.js?v=15" defer></script>
