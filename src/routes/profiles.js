@@ -7,8 +7,8 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-const calculatePlayerRating = ({ wins = 0, draws = 0, medals = {} }) =>
-  100 + (Number(wins) || 0) * 10 + (Number(draws) || 0) * 3 +
+const calculatePlayerRating = ({ wins = 0, losses = 0, draws = 0, medals = {} }) =>
+  Math.max(100, 100 + (Number(wins) || 0) * 10 + (Number(draws) || 0) * 3 - (Number(losses) || 0) * 5) +
   (Number(medals.gold) || 0) * 100 + (Number(medals.silver) || 0) * 60 +
   (Number(medals.bronze) || 0) * 30;
 
@@ -61,7 +61,7 @@ router.get('/:username', async (req, res) => {
       const medals=medalMap.get(Number(row.game_id))||{gold:0,silver:0,bronze:0};
       const rating=calculatePlayerRating({...row,medals});
       return {...row,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating};
-    });
+    }).sort((a,b)=>b.rating-a.rating);
     const overall={...overallRes.rows[0],medals:medalsRes.rows[0]||{gold:0,silver:0,bronze:0}};
     overall.trophies=Number(overall.medals.gold||0)+Number(overall.medals.silver||0)+Number(overall.medals.bronze||0);
     overall.rating=calculatePlayerRating({...overall,medals:overall.medals});
@@ -103,7 +103,7 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
       const medals=medalMap.get(Number(row.game_id))||{gold:0,silver:0,bronze:0};
       const rating=calculatePlayerRating({...row,medals});
       return {...row,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating};
-    });
+    }).sort((a,b)=>b.rating-a.rating);
     const overall=rankings.reduce((acc,row)=>({
       wins:acc.wins+Number(row.wins||0),losses:acc.losses+Number(row.losses||0),
       draws:acc.draws+Number(row.draws||0),points:acc.points+Number(row.points||0)
