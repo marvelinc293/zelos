@@ -22,6 +22,13 @@
     .google-signin-slot iframe{max-width:100%}
     .google-signin-slot .google-unavailable{width:100%;padding:12px;border:1px solid #303747;border-radius:9px;text-align:center;color:#a8afbd;font-size:13px;background:#090d14}
     #siteLanguage{min-width:190px}
+    .forgot-password-link{display:block;margin:10px 0 4px;padding:0;border:0;background:transparent;color:#b9a2ff;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer}
+    .forgot-password-panel{margin:14px 0;padding:16px;border:1px solid rgba(167,139,250,.28);border-radius:12px;background:#0d1420}
+    .forgot-password-panel h3{margin:0 0 8px;font-size:16px;color:#f3f5f9}
+    .forgot-password-panel p{margin:0 0 12px;color:#a8afbd;font-size:13px;line-height:1.5}
+    .forgot-password-panel .auth-field{margin:10px 0}
+    .forgot-password-panel [hidden]{display:none!important}
+    .forgot-password-status{min-height:18px;margin-top:10px!important;color:#d9d1ff!important}
   `;
   document.head.appendChild(style);
 
@@ -68,6 +75,83 @@
   document.getElementById('zpBtn')?.addEventListener('click', () => {
     if (document.getElementById('storePanel')?.classList.contains('is-open')) loadStore();
   });
+
+  function setupForgotPassword() {
+    const loginForm = document.getElementById('loginForm');
+    if (!loginForm || document.getElementById('forgotPasswordPanel')) return;
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'forgot-password-link';
+    link.textContent = 'Forgot password?';
+    loginForm.insertAdjacentElement('afterend', link);
+
+    const panel = document.createElement('section');
+    panel.id = 'forgotPasswordPanel';
+    panel.className = 'forgot-password-panel';
+    panel.hidden = true;
+    panel.innerHTML = `
+      <h3>Reset your password</h3>
+      <p>Enter your ZELOS username. We will send a six-digit code to the verified email address on your account.</p>
+      <form id="forgotPasswordRequestForm">
+        <label class="auth-field"><span>ZELOS username</span><input class="field-input" name="username" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" required placeholder="Your username"></label>
+        <button class="auth-submit" type="submit">Send reset code</button>
+      </form>
+      <form id="forgotPasswordCompleteForm" hidden>
+        <label class="auth-field"><span>Six-digit email code</span><input class="field-input otp-input" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required placeholder="000000"></label>
+        <label class="auth-field"><span>New password</span><input class="field-input" name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="At least 8 characters"></label>
+        <button class="auth-submit" type="submit">Update password</button>
+      </form>
+      <p class="forgot-password-status" id="forgotPasswordStatus" role="status" aria-live="polite"></p>
+      <button class="forgot-password-link" id="forgotPasswordClose" type="button">Back to sign in</button>
+    `;
+    link.insertAdjacentElement('afterend', panel);
+    let resetUsername = '';
+    link.addEventListener('click', () => {
+      panel.hidden = false;
+      document.getElementById('forgotPasswordRequestForm').hidden = false;
+      document.getElementById('forgotPasswordCompleteForm').hidden = true;
+      document.getElementById('forgotPasswordStatus').textContent = '';
+      const current = String(loginForm.elements.identifier.value || '').trim();
+      if (/^[A-Za-z0-9_]{3,32}$/.test(current)) panel.querySelector('[name="username"]').value = current;
+      panel.querySelector('[name="username"]').focus();
+    });
+    document.getElementById('forgotPasswordClose').addEventListener('click', () => { panel.hidden = true; });
+    document.getElementById('forgotPasswordRequestForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      resetUsername = String(new FormData(form).get('username') || '').trim();
+      button.disabled = true;
+      document.getElementById('forgotPasswordStatus').textContent = 'Requesting a reset code…';
+      try {
+        const result = await api('/api/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: resetUsername }) });
+        document.getElementById('forgotPasswordStatus').textContent = result.message || 'If the account has a verified email, a reset code will be sent.';
+        form.hidden = true;
+        document.getElementById('forgotPasswordCompleteForm').hidden = false;
+        document.querySelector('#forgotPasswordCompleteForm [name="code"]').focus();
+      } catch (error) {
+        document.getElementById('forgotPasswordStatus').textContent = error.message;
+      } finally { button.disabled = false; }
+    });
+    document.getElementById('forgotPasswordCompleteForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      const data = Object.fromEntries(new FormData(form));
+      button.disabled = true;
+      document.getElementById('forgotPasswordStatus').textContent = 'Updating your password…';
+      try {
+        const result = await api('/api/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: resetUsername, code: data.code, new_password: data.new_password }) });
+        document.getElementById('forgotPasswordStatus').textContent = result.message || 'Password updated. Sign in with your new password.';
+        loginForm.elements.identifier.value = resetUsername;
+        loginForm.elements.password.value = '';
+        form.reset();
+        form.hidden = true;
+      } catch (error) {
+        document.getElementById('forgotPasswordStatus').textContent = error.message;
+      } finally { button.disabled = false; }
+    });
+  }
 
   // Google Identity Services sends a signed ID token; the server verifies its signature and audience.
   async function setupGoogleSignIn() {
@@ -194,8 +278,8 @@
 
   // Wait for the main page's inline app script to finish wiring its controls.
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { setupGoogleSignIn(); applyUsernameColour(); });
+    document.addEventListener('DOMContentLoaded', () => { setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour(); });
   } else {
-    setupGoogleSignIn(); applyUsernameColour();
+    setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour();
   }
 })();
