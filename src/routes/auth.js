@@ -1,4 +1,5 @@
 import express from 'express';
+import { OAuth2Client } from 'google-auth-library';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
@@ -8,6 +9,7 @@ import { sendVerificationCode } from '../lib/mailer.js';
 import { singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
+const googleClient = new OAuth2Client(env.googleClientId);
 const hashToken = (raw) => crypto.createHash('sha256').update(raw).digest('hex');
 const makePlayerId = () => `ZLS-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
@@ -18,7 +20,7 @@ router.post('/register', (req, res, next) => {
   });
 }, async (req, res) => {
   try {
-    const { username, display_name, email, password, gender } = req.body || {};
+    const { username, display_name, email, password, gender, country, phone_number, whatsapp_number } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanUsername = String(username || '').trim();
     const cleanDisplayName = String(display_name || '').trim();
@@ -37,6 +39,8 @@ router.post('/register', (req, res, next) => {
         typeof password !== 'string' || password.length < 8 ||
         !/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername) ||
         !cleanDisplayName || cleanDisplayName.length > 64 ||
+        !String(country || '').trim() || !/^\\+?[0-9 ()-]{7,24}$/.test(String(phone_number || '').trim()) ||
+        !/^\\+?[0-9 ()-]{7,24}$/.test(String(whatsapp_number || '').trim()) ||
         !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
         gameIds.length === 0) {
       return res.status(400).json({ error: 'Complete your name, username, email, password, gender, and at least one favourite game. Profile image is optional.' });
@@ -61,7 +65,7 @@ router.post('/register', (req, res, next) => {
            avatar_url, gender, onboarding_completed)
          VALUES ($1, $2, $3, $4, 'user', $5, $6, $7, TRUE)
          RETURNING id, username, display_name, email, role, unique_player_id, email_verified`,
-        [cleanUsername, cleanDisplayName, cleanEmail, passwordHash, makePlayerId(), avatarUrl, cleanGender]
+        [cleanUsername, cleanDisplayName, cleanEmail, passwordHash, makePlayerId(), avatarUrl, cleanGender, String(country).trim(), String(phone_number).trim(), String(whatsapp_number).trim()]
       );
       const u = created.rows[0];
       await client.query(
@@ -134,6 +138,61 @@ router.post('/login', async (req, res) => {
     return res.json({ user: safeUser, token: signAuthToken(safeUser) });
   } catch {
     return res.status(500).json({ error: 'Sign in failed.' });
+  }
+});
+
+
+router.get('/google/config', (_req, res) => {
+  if (!env.googleClientId) return res.json({ enabled: false });
+  const csrf = crypto.randomBytes(24).toString('hex');
+  res.setHeader('Set-Cookie', 'zelos_google_csrf=' + csrf + '; Path=/; Max-Age=600; SameSite=Lax; Secure');
+  return res.json({ enabled: true, client_id: env.googleClientId, csrf });
+});
+
+router.post('/google', async (req, res) => {
+  try {
+    if (!env.googleClientId) return res.status(503).json({ error: 'Google sign-in is not configured yet.' });
+    const credential = String(req.body?.credential || '');
+    const csrf = String(req.body?.csrf || '');
+    const cookie = String(req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('zelos_google_csrf='))?.split('=').slice(1).join('=') || '';
+    if (!credential || !csrf || !cookie || csrf !== cookie) return res.status(400).json({ error: 'Google sign-in could not be verified. Please try again.' });
+    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: env.googleClientId });
+    const payload = ticket.getPayload();
+    if (!payload?.sub || !payload.email || payload.email_verified !== true ||
+        !['accounts.google.com','https://accounts.google.com'].includes(payload.iss)) {
+      return res.status(401).json({ error: 'Google did not provide a verified account.' });
+    }
+    const account = await withTransaction(async client => {
+      let found = await client.query('SELECT id, username, display_name, email, role, unique_player_id, email_verified, onboarding_completed, google_sub FROM users WHERE google_sub = $1 OR lower(email) = lower($2) FOR UPDATE', [payload.sub, payload.email]);
+      let user = found.rows.find(row => row.google_sub === payload.sub) || found.rows.find(row => row.email.toLowerCase() === payload.email.toLowerCase());
+      if (user) {
+        if (user.google_sub && user.google_sub !== payload.sub) throw new Error('GOOGLE_ACCOUNT_CONFLICT');
+        await client.query('UPDATE users SET google_sub = $1, email_verified = TRUE, updated_at = NOW() WHERE id = $2', [payload.sub, user.id]);
+        return user;
+      }
+      const base = String(payload.email.split('@')[0]).replace(/[^A-Za-z0-9_]/g, '').slice(0, 22) || 'zelosuser';
+      let username = base + '_' + crypto.randomBytes(3).toString('hex');
+      const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), env.bcryptRounds);
+      const created = await client.query(
+        `INSERT INTO users (username, display_name, email, password_hash, role, unique_player_id, avatar_url, email_verified, google_sub, onboarding_completed)
+         VALUES ($1,$2,$3,$4,'user',$5,$6,TRUE,$7,FALSE)
+         RETURNING id, username, display_name, email, role, unique_player_id, email_verified, onboarding_completed, google_sub`,
+        [username, String(payload.name || base).slice(0,64), payload.email.toLowerCase(), passwordHash, makePlayerId(), payload.picture || null, payload.sub]
+      );
+      user = created.rows[0];
+      await client.query("INSERT INTO ledger_accounts (owner_id, account_type, currency, balance) VALUES ($1, 'user_wallet', 'BASE', 0)", [user.id]);
+      await client.query("INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, 5, 'Welcome bonus: 5 ZP')", [user.id]);
+      return user;
+    });
+    if (account.onboarding_completed === false) {
+      const profile = await query('SELECT country, phone_number, whatsapp_number FROM users WHERE id = $1', [account.id]);
+      account.contact_details_complete = Boolean(profile.rows[0]?.country && profile.rows[0]?.phone_number && profile.rows[0]?.whatsapp_number);
+    }
+    return res.json({ ok: true, user: account, token: signAuthToken(account), is_new_user: !account.contact_details_complete && !account.country });
+  } catch (err) {
+    if (err.message === 'GOOGLE_ACCOUNT_CONFLICT') return res.status(409).json({ error: 'This email is linked to a different Google account. Sign in using your original method.' });
+    console.error('ZELOS Google sign-in failed:', err.message);
+    return res.status(401).json({ error: 'Google sign-in failed. Please try again.' });
   }
 });
 
