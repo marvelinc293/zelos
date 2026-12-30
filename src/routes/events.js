@@ -239,6 +239,7 @@ router.post(
         prize_total,
         reward_type,
         no_refund_ack,
+        promote_to_top,
         competition_format: rawCompetitionFormat,
       } = req.body || {};
 
@@ -328,6 +329,9 @@ router.post(
       // Highest-tier events must remain public
       const normalizedVisibility =
         tierNum >= 5 || visibility !== 'private' ? 'public' : 'private';
+      const promoteToTop = promote_to_top === true || promote_to_top === 'true' || promote_to_top === 'on';
+      if (promoteToTop && normalizedVisibility !== 'public') return res.status(400).json({ error: 'Only public tournaments can be promoted.' });
+      const promotionCostZp = promoteToTop ? 10 : 0;
       const suppliedAccessCode = String(access_code || '').trim().toUpperCase();
       if (normalizedVisibility === 'private' && suppliedAccessCode && !/^[A-Z0-9-]{4,32}$/.test(suppliedAccessCode)) {
         return res.status(400).json({ error: 'Private access codes must be 4–32 letters, numbers or hyphens.' });
@@ -345,13 +349,19 @@ router.post(
             'SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1',
             [host.id]
           );
-          if (Number(pointsRow.rows[0]?.balance ?? 0) < hostingCostZp) {
+          if (Number(pointsRow.rows[0]?.balance ?? 0) < hostingCostZp + promotionCostZp) {
             throw new Error('INSUFFICIENT_HOSTING_ZP');
           }
           await client.query(
             'INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)',
             [host.id, -hostingCostZp, 'Event hosting fee: ' + hostingCostZp + ' ZP']
           );
+          if (promotionCostZp > 0) {
+            await client.query(
+              'INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)',
+              [host.id, -promotionCostZp, 'Tournament top-carousel promotion: 10 ZP']
+            );
+          }
         }
 
         const gameRes = await client.query(
@@ -384,14 +394,14 @@ router.post(
              access_code_expires_at, image_url, image_hash, max_players,
              entry_fee, guaranteed_prize_pool, escrow_funded,
              prize_mode, prize_details, prize_total, reward_type, entry_zp_fee, competition_format, hosting_cost_zp,
-             registration_deadline, starts_at, ends_at, status,
+             registration_deadline, starts_at, ends_at, status, promoted_until,
              replay_saving_enabled, replay_price, tier_rank, rules_text, round_submission_deadlines
            ) VALUES (
              $1, $2, $3, $4, $5, $6,
              $7::timestamptz, $8, $9, $10,
              $11, $12, FALSE,
              $13, $14::jsonb, $15, $16, $17, $18::jsonb, $19,
-             $20::timestamptz, $21::timestamptz, $22::timestamptz, 'open',
+             $20::timestamptz, $21::timestamptz, $22::timestamptz, 'open', CASE WHEN $28 THEN $22::timestamptz ELSE NULL END,
              $23, $24, $25, $26, $27::jsonb
            ) RETURNING *`,
           [
@@ -422,13 +432,14 @@ router.post(
             tierNum,
             cleanRules,
             JSON.stringify(roundDeadlines.map((item) => ({ round_number: Number(item.round_number), deadline_at: new Date(item.deadline_at).toISOString() }))),
+            promoteToTop,
           ]
         );
 
         return inserted.rows[0];
       });
 
-      return res.status(201).json({ event: created });
+      return res.status(201).json({ event: created, promotion: { enabled: promoteToTop, cost_zp: promotionCostZp } });
     } catch (err) {
       if (err.message === 'INSUFFICIENT_HOSTING_ZP') return res.status(402).json({ error: 'Insufficient ZP for this event. Purchase more ZP to continue.' });
       if (err.message === 'INVALID_COMPETITION_FORMAT') return res.status(400).json({ error: 'Choose a competition format supported by the selected game.' });
