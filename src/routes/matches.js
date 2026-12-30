@@ -28,7 +28,7 @@ async function applyConfirmedMatchOutcome(matchId) {
     const winner=match.winner_id?byId.get(match.winner_id):null;
     const loserId=match.winner_id?(match.winner_id===match.player_a_id?match.player_b_id:match.player_a_id):null;
     const format=String(match.default_match_format||'').toLowerCase();
-    const knockout=match.event_type!=='league'&&!/(round.?robin|league|swiss|cumulative|points|battle.?royale)/i.test(format);
+    const knockout=match.event_type!=='league'&&!/(round.?robin|league|swiss|cumulative|points|battle.?royale|double.?elim)/i.test(format);
     let advanced=false;
     if(knockout&&match.status==='completed'&&match.winner_id&&match.round_number) {
       const next=await client.query(
