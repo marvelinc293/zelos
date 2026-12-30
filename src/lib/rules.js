@@ -2,7 +2,7 @@ import crypto from 'crypto';
 
 export const MAX_PLAYERS_HARD_CAP = 256;
 export const MIN_PLAYERS_ANY_EVENT = 2;
-export const ALLOWED_TOURNAMENT_SIZES = Object.freeze([4, 8, 16, 32, 64, 128]);
+export const ALLOWED_TOURNAMENT_SIZES = Object.freeze([4, 8, 16, 32, 64, 128, 256]);
 export const FREE_HOST_SLOTS_LIMIT = 4;
 
 export const DEFAULT_FEE_SPLIT = Object.freeze({
