@@ -709,7 +709,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div class="menu-panel" id="menuPanel" hidden>
           <button type="button" data-target="home" data-icon="⌂" class="active">Home</button>
           <button type="button" data-target="eventsGrid" data-icon="▦">Discover tournaments</button>
-          <button type="button" data-target="createEventPanel" data-icon="+">Create tournament</button><button type="button" data-target="walletPanel" data-icon="₦">Wallet and ZP</button>
+          <button type="button" data-target="createEventPanel" data-icon="+">Create tournament</button><button type="button" data-target="walletPanel" data-icon="₦">Wallet and ZP</button><button type="button" data-target="storePanel" data-icon="▣">ZELOS Store</button>
           <button type="button" data-target="leaderboardsPanel" data-icon="▥">Leaderboards</button>
           <button type="button" data-target="publicProfilePanel" data-icon="◉">Player profiles</button>
           <button type="button" data-target="messagesPanel" data-icon="▱">Messages<span class="unread-badge" id="messagesUnreadBadge" hidden>0</span></button>
@@ -799,6 +799,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <h3>Recent ZP activity</h3><div id="walletHistory"></div>
     </section>
 
+    <section class="panel menu-section requires-auth" id="storePanel"><div class="home-section-heading"><div><span class="eyebrow">ZELOS EXCHANGE</span><h2>ZELOS Store</h2><p>Personalise your profile with colours purchased using ZELOS Points.</p></div></div><div class="stats-grid"><article class="stat-card"><strong id="storeZpBalance">—</strong><span>Your ZP balance</span></article></div><div id="storeItems" class="store-grid" aria-live="polite">Loading store items…</div><p id="storeNotice" class="auth-note">Purchases are permanent and are recorded in your ZP history.</p></section>
+
     <section class="panel menu-section requires-auth" id="createEventPanel">
       <h3>Create Event (Single Image)</h3>
       <form id="createEventForm" enctype="multipart/form-data">
@@ -853,7 +855,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div id="loginView">
           <h2>Sign In to Your Account</h2>
           <p class="auth-subtitle">Sign in with your email address or username and password.</p>
-          <form id="loginForm" class="auth-form">
+          <div id="googleLoginButton" class="google-signin-slot"></div><form id="loginForm" class="auth-form">
             <label class="auth-field"><span>Email address or username</span><input name="identifier" class="field-input" type="text" autocomplete="username" placeholder="Email address or username" required /></label>
             <label class="auth-field"><span>Password</span><input name="password" class="field-input" type="password" autocomplete="current-password" placeholder="Password" required /></label>
             <button type="submit" class="auth-submit">Sign In</button>
@@ -866,8 +868,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <div class="register-progress" aria-label="Registration progress"><span id="registerProgressBar"></span></div>
           <h2>Create Your ZELOS Account</h2>
           <p class="auth-subtitle">Enter your account details below. A profile photo is optional.</p>
-          <form id="registerForm" class="auth-form" enctype="multipart/form-data">
-            <div class="register-step"><label class="auth-field"><span>Full name</span><input name="display_name" class="field-input" type="text" maxlength="64" autocomplete="name" placeholder="Your full name" required /></label></div>
+          <div id="googleRegisterButton" class="google-signin-slot"></div><form id="registerForm" class="auth-form" enctype="multipart/form-data">
+            <div class="register-step"><label class="auth-field"><span>Full name</span><input name="display_name" class="field-input" type="text" maxlength="64" autocomplete="name" placeholder="Your full name" required /></label><label class="auth-field"><span>Country</span><select name="country" class="field-input" required><option value="">Select country</option><option value="Nigeria" selected>Nigeria</option><option value="Ghana">Ghana</option><option value="Kenya">Kenya</option><option value="South Africa">South Africa</option><option value="United Kingdom">United Kingdom</option><option value="United States">United States</option><option value="Canada">Canada</option><option value="India">India</option><option value="Other">Other</option></select></label><label class="auth-field"><span>Phone number</span><input name="phone_number" class="field-input" type="tel" autocomplete="tel" placeholder="+234..." pattern="\\+?[0-9 ()-]{7,24}" required /></label><label class="auth-field"><span>WhatsApp number</span><input name="whatsapp_number" class="field-input" type="tel" placeholder="+234..." pattern="\\+?[0-9 ()-]{7,24}" required /></label></div>
             <div class="register-step" hidden><label class="auth-field"><span>Unique username</span><input name="username" class="field-input" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="Choose a username" required /></label></div>
             <div class="register-step" hidden><label class="auth-field"><span>Email address</span><input name="email" class="field-input" type="email" autocomplete="email" placeholder="you@gmail.com" required /></label></div>
             <div class="register-step" hidden><label class="auth-field"><span>Create password</span><input name="password" class="field-input" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required /></label></div>
@@ -894,7 +896,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <section class="panel menu-section requires-auth" id="profileSetupPanel" style="display:none;">
       <h3>Complete Your ZELOS Profile</h3>
       <p>Choose your public identity and favourite games. Your four welcome Z points are added once this step is complete.</p>
-      <form id="profileSetupForm" class="form-grid">
+      <form id="profileSetupForm" class="form-grid"><label class="auth-field"><span>Country</span><select name="country" class="field-select" required><option value="">Select country</option><option value="Nigeria">Nigeria</option><option value="Ghana">Ghana</option><option value="Kenya">Kenya</option><option value="South Africa">South Africa</option><option value="United Kingdom">United Kingdom</option><option value="United States">United States</option><option value="Canada">Canada</option><option value="India">India</option><option value="Other">Other</option></select></label><label class="auth-field"><span>Phone number</span><input name="phone_number" class="field-input" type="tel" placeholder="+234..." pattern="\\+?[0-9 ()-]{7,24}" required /></label><label class="auth-field"><span>WhatsApp number</span><input name="whatsapp_number" class="field-input" type="tel" placeholder="+234..." pattern="\\+?[0-9 ()-]{7,24}" required /></label>
         <input name="display_name" class="field-input" placeholder="Full name" required maxlength="64" />
         <input name="username" class="field-input" placeholder="Unique username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" />
         <label class="auth-field"><span>Profile image (optional)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" /></label>
@@ -959,7 +961,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <div id="notificationList" aria-live="polite">Loading notifications…</div>
     </section>
     <section class="panel menu-section" id="settingsPanel"><h3>Appearance</h3><p class="auth-note">Choose dark or light mode and combine accent colours. Default accents are green, grey, pink and purple.</p>
-      <div class="form-grid"><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label></div>
+      <div class="form-grid"><label class="auth-field"><span>Site language</span><select id="siteLanguage" class="field-select"><option value="en">English</option><option value="ha">Hausa</option><option value="yo">Yorùbá</option><option value="ig">Igbo</option><option value="fr">French</option><option value="es">Spanish</option><option value="pt">Portuguese</option><option value="ar">Arabic</option></select></label><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label></div><div id="google_translate_element" hidden></div><p class="auth-note">Changing this setting translates the site interface and dynamically loaded pages.</p>
       <div class="auth-field"><span>Accent colours — select one or more</span><div class="theme-colours" id="themeColours">
         <label class="theme-colour" data-colour="green"><input type="checkbox" value="green"><i class="theme-swatch"></i>Green</label>
         <label class="theme-colour" data-colour="grey"><input type="checkbox" value="grey"><i class="theme-swatch"></i>Grey</label>
@@ -1922,6 +1924,7 @@ function installGameImageFallbacks(root){
         navigateMenuPage('publicProfilePanel');
       }
     });
-  </script>
+  <script src="/zelos-enhancements.js?v=1" defer></script>
+</script>
 </body>
 </html>
