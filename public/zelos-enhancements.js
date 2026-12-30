@@ -211,7 +211,7 @@
         try {
           const result = await api('/api/auth/google', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ credential: response.credential, csrf: config.csrf })
+            body: JSON.stringify({ credential: response.credential })
           });
           localStorage.setItem('zelos_token', result.token);
           window.dispatchEvent(new CustomEvent('zelos:google-authenticated', { detail: result }));
