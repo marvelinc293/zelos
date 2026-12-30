@@ -1340,7 +1340,7 @@ installGameImageFallbacks(document);
          const canFinalizeEarly=state.user&&state.user.id===ev.host_id&&ev.event_type==='league'&&ev.status==='live'&&ev.prize_mode!=='custom'&&result.matches?.length>0&&result.matches.every(m=>['completed','draw'].includes(m.status));
          const timerMarkup='<div class="event-timer" id="eventTimer" data-start="'+safe(ev.actual_started_at||'')+'" data-end="'+safe(ev.ends_at||'')+'" data-status="'+safe(ev.status)+'" data-capacity="'+Number(ev.max_players||0)+'" data-joined="'+result.participants.length+'"></div>';
         const eventEntryLabel=ev.reward_type==='monetary'?'Monetary entry fee: ₦'+Number(ev.entry_fee||0).toLocaleString('en-NG')+' per participant':'Entry fee: '+Number(ev.entry_zp_fee||0)+' ZP per participant';
-        document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover&v=8')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p><span class="game-name-with-icon"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||ev.game_icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' icon">'+safe(ev.game_name)+'</span> · Hosted by <button type="button" class="username-link" data-profile-username="'+safe(ev.host_username)+'">@'+safe(ev.host_username)+'</button></p></div></div></div><p class="auth-note">'+eventEntryLabel+'</p><h3>Winner prizes</h3>'+prize+timerMarkup+
+        document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover&v=8')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p><span class="game-name-with-icon"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||ev.game_icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' icon">'+safe(ev.game_name)+'</span> · Hosted by <button type="button" class="username-link" data-profile-username="'+safe(ev.host_username)+'">@'+safe(ev.host_username)+'</button></p></div></div></div><p class="auth-note">'+eventEntryLabel+'</p><div class="spectator-follow" id="spectatorFollowControl"><button type="button" class="quiet-button" id="spectateTournamentButton">Follow as spectator</button><small id="spectatorFollowStatus">Follow this public tournament without registering or paying an entry fee.</small></div><h3>Winner prizes</h3>'+prize+timerMarkup+
           '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+'/'+ev.max_players+')</h3>'+
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small><button type="button" class="username-link" data-profile-username="'+safe(p.username)+'">@'+safe(p.username)+'</button></small></span></div>').join('')+'</div>'+
            (canFinalizeEarly?'<button type="button" class="btn-gold" id="finalizeEarlyLeagueButton" style="margin:14px 0;">Finalize completed league and award ZELOS Points</button>':'')+
@@ -1369,7 +1369,28 @@ installGameImageFallbacks(document);
           try{const fd=new FormData(form);const response=await api('/api/matches/'+encodeURIComponent(form.dataset.matchId)+'/submit',{method:'POST',body:fd});notify('Result submitted. '+(response.ai_verdict?.reason||('Review status: '+statusLabel(response.match.status))));await openEventDetails(id,accessCode);}
           catch(err){notify(err.message,true);submit.disabled=false;submit.textContent='Submit result for AI review';}
         }));
-                activeEventForJoin=id;
+                const spectatorButton=document.getElementById('spectateTournamentButton');
+        const spectatorStatus=document.getElementById('spectatorFollowStatus');
+        if(ev.visibility!=='public') document.getElementById('spectatorFollowControl').hidden=true;
+        else if(!state.user){spectatorButton.textContent='Sign in to follow as spectator';spectatorButton.addEventListener('click',()=>openAuth('login'));}
+        else {
+          try {
+            const spectator=await api('/api/events/'+encodeURIComponent(id)+'/spectate-status');
+            spectatorButton.textContent=spectator.is_spectating?'Stop spectating':'Follow as spectator';
+            spectatorStatus.textContent=Number(spectator.spectator_count||0)+' spectators following. You will be notified when the tournament starts.';
+            spectatorButton.addEventListener('click',async()=>{
+              spectatorButton.disabled=true;
+              try {
+                const action=spectatorButton.textContent==='Stop spectating'?'DELETE':'POST';
+                const updated=await api('/api/events/'+encodeURIComponent(id)+'/spectate',{method:action});
+                spectatorButton.textContent=updated.is_spectating?'Stop spectating':'Follow as spectator';
+                spectatorStatus.textContent=Number(updated.spectator_count||0)+' spectators following. '+(updated.is_spectating?'You will receive a tournament-start notification.':'You will no longer receive spectator notifications.');
+                notify(updated.is_spectating?'You are now following this tournament as a spectator.':'Spectator follow removed.');
+              } catch(err){notify(err.message,true);} finally{spectatorButton.disabled=false;}
+            });
+          } catch(err){spectatorButton.disabled=true;spectatorStatus.textContent=err.message;}
+        }
+        activeEventForJoin=id;
         if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);
         const updateEventTimer=()=>{
           const el=document.getElementById('eventTimer');if(!el)return;
@@ -1380,7 +1401,7 @@ installGameImageFallbacks(document);
             const remaining=Number.isFinite(end)?Math.max(0,end-now):0;
             el.textContent='Tournament timer · '+fmt(now-start)+' elapsed · '+fmt(remaining)+' remaining';
           }else{
-            el.textContent='Registration · '+el.dataset.joined+' / '+el.dataset.capacity+' players. The tournament starts automatically when capacity is reached.';
+            el.textContent='Tournament starts at '+new Date(start).toLocaleString()+'. Registration: '+el.dataset.joined+' / '+el.dataset.capacity+' players.';
           }
         };
         updateEventTimer();window.zelosEventTimer=setInterval(updateEventTimer,1000);
