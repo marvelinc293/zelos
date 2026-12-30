@@ -12,6 +12,15 @@ import { createNotification, deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 
+// Default non-monetary entry fees are assigned by game tier, never by the host.
+function defaultEntryZpFee(game) {
+  const category = String(game?.category || '').toLowerCase();
+  if (category.includes('card, board') || category.includes('casual')) return 1;
+  if (category.includes('battle royale') || category.includes('shooter')) return 10;
+  return 5;
+}
+
+
 const HOSTING_PRICES = {
   monetary: { 4: 2, 8: 5, 16: 10, 32: 20, 64: 40, 128: 100, 256: 200 },
   non_monetary: { 4: 1, 8: 3, 16: 5, 32: 10, 64: 20, 128: 40, 256: 60 },
@@ -235,8 +244,14 @@ router.post(
       const normalizedType = event_type === 'league' ? 'league' : 'tournament';
       const normalizedRewardType = reward_type === 'monetary' ? 'monetary' : 'non_monetary';
       if (normalizedRewardType === 'monetary' && no_refund_ack !== 'true' && no_refund_ack !== true) return res.status(400).json({ error: 'You must acknowledge the monetary event no-refund policy before creating this event.' });
-      const entryZpFee = Number.parseInt(entry_zp_fee || '0', 10);
-      if (!Number.isInteger(entryZpFee) || entryZpFee < 0 || entryZpFee > 5000) return res.status(400).json({ error: 'ZP entry fee must be between 0 and 5,000.' });
+      const requestedCashEntryFee = Number(entry_fee || 0);
+      if (!Number.isFinite(requestedCashEntryFee) || requestedCashEntryFee < 0 || requestedCashEntryFee > 1000000) {
+        return res.status(400).json({ error: 'Monetary entry fee must be between ₦0 and ₦1,000,000.' });
+      }
+      if (normalizedRewardType === 'monetary' && requestedCashEntryFee <= 0) {
+        return res.status(400).json({ error: 'Enter the monetary entry fee amount in naira.' });
+      }
+      const entryZpFee = normalizedRewardType === 'monetary' ? 0 : null;
       let competitionFormat = {};
       try {
         competitionFormat = typeof rawCompetitionFormat === 'string'
@@ -341,6 +356,7 @@ router.post(
         );
         const selectedGame = gameRes.rows[0];
         if (!selectedGame) throw new Error('GAME_NOT_FOUND');
+        const finalEntryZpFee = normalizedRewardType === 'monetary' ? 0 : defaultEntryZpFee(selectedGame);
         const formatId = String(competitionFormat.id || '');
         if (!formatId || !validCompetitionFormat(selectedGame, formatId)) throw new Error('INVALID_COMPETITION_FORMAT');
         competitionFormat = {
@@ -385,13 +401,13 @@ router.post(
             imageDataUrl,
             req.fileHash,
             maxPlayersNum,
-            Number(entry_fee || 0),
+            normalizedRewardType === 'monetary' ? requestedCashEntryFee : 0,
             Number(guaranteed_prize_pool || 0),
             normalizedPrizeMode,
             JSON.stringify(prizeDetails),
             normalizedPrizeTotal,
             normalizedRewardType,
-            entryZpFee,
+            finalEntryZpFee,
             JSON.stringify(competitionFormat),
             hostingCostZp,
             registration_deadline,
