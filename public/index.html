@@ -1044,11 +1044,11 @@
     async function openEventDetails(id, accessCode = '') {
       try {
         const result=await api('/api/events/'+encodeURIComponent(id)+(accessCode?'?access_code='+encodeURIComponent(accessCode):''));
-        const ev=result.event, safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        const ev=result.event;window.activeEventRewardType=ev.reward_type||'non_monetary';const safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
          const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[3,2,1];
          const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
          const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
-         const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
+         const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&ev.reward_type!=='monetary'&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
          const canFinalizeEarly=state.user&&state.user.id===ev.host_id&&ev.event_type==='league'&&ev.status==='live'&&ev.prize_mode!=='custom'&&result.matches?.length>0&&result.matches.every(m=>['completed','draw'].includes(m.status));
          const timerMarkup='<div class="event-timer" id="eventTimer" data-start="'+safe(ev.actual_started_at||'')+'" data-end="'+safe(ev.ends_at||'')+'" data-status="'+safe(ev.status)+'" data-capacity="'+Number(ev.max_players||0)+'" data-joined="'+result.participants.length+'"></div>';
         document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p>'+safe(ev.game_name)+' · Hosted by <button type="button" class="username-link" data-profile-username="'+safe(ev.host_username)+'">@'+safe(ev.host_username)+'</button></p></div></div></div><h3>Winner prizes</h3>'+prize+timerMarkup+
@@ -1119,7 +1119,7 @@
     document.getElementById('closeEventDetails').addEventListener('click',()=>{document.getElementById('eventDetailsPanel').classList.remove('is-open');if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);});
     document.getElementById('teamJoinForm').addEventListener('submit',async e=>{
       e.preventDefault();if(!state.user){openAuth('login');return;}
-      try{const fd=new FormData(e.target);await api('/api/events/'+encodeURIComponent(activeEventForJoin)+'/register',{method:'POST',body:fd});notify('Your team has joined the tournament.');e.target.reset();await openEventDetails(activeEventForJoin);await init();}
+      try{const fd=new FormData(e.target);if(window.activeEventRewardType==='monetary'&&!confirm('NO REFUNDS: monetary event registration fees are non-refundable, except where legally required. Permanent player and event records will be retained. Continue?'))return;fd.set('no_refund_ack',window.activeEventRewardType==='monetary'?'true':'false');await api('/api/events/'+encodeURIComponent(activeEventForJoin)+'/register',{method:'POST',body:fd});notify('Your team has joined the tournament.');e.target.reset();await openEventDetails(activeEventForJoin);await init();}
       catch(err){notify(err.message,true);}
     });
     document.querySelectorAll('.category-tab').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1275,6 +1275,8 @@
         fd.set('round_submission_deadlines', JSON.stringify(deadlines));
         const prizeMode = document.getElementById('prizeMode').value;
         fd.set('reward_type',document.getElementById('eventRewardType').value);
+        if(fd.get('reward_type')==='monetary' && !confirm('MONETARY EVENT — NO REFUNDS. Registration fees and host prize deposits are non-refundable, except where a refund or reversal is legally required. Monetary events cannot be deleted. Permanent player, event and financial records will be retained. Continue?')) return;
+        fd.set('no_refund_ack',fd.get('reward_type')==='monetary'?'true':'false');
         fd.set('competition_format',JSON.stringify({id:document.getElementById('competitionFormatSelect').value}));
         const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:Number(document.getElementById('prizeFirst').value||0),second:Number(document.getElementById('prizeSecond').value||0),third:Number(document.getElementById('prizeThird').value||0)} : {first:3,second:2,third:1,unit:'ZP'};
         fd.set('prize_mode',prizeMode); fd.set('prize_details',JSON.stringify(prizeDetails));
