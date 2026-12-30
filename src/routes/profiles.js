@@ -189,11 +189,11 @@ router.patch('/me', requireAuth, async (req, res) => {
 
 router.delete('/me', requireAuth, async (req,res) => {
   try {
-    const password=String(req.body?.password||'');
-    if(!password)return res.status(400).json({error:'Enter your password to confirm account deletion.'});
-    const account=await query('SELECT password_hash FROM users WHERE id=$1',[req.user.id]);
-    if(!account.rows[0]||!(await bcrypt.compare(password,account.rows[0].password_hash)))
-      return res.status(401).json({error:'Password is incorrect.'});
+    const confirmation=String(req.body?.username||'').trim();
+    if(!confirmation)return res.status(400).json({error:'Enter your username to confirm account deletion.'});
+    const account=await query('SELECT username FROM users WHERE id=$1',[req.user.id]);
+    if(!account.rows[0]||confirmation!==String(account.rows[0].username||''))
+      return res.status(401).json({error:'The username does not match your account.'});
     const blocked=await query(`SELECT
       EXISTS(SELECT 1 FROM events WHERE host_id=$1) AS has_hosted_events,
       EXISTS(SELECT 1 FROM withdrawals WHERE user_id=$1 AND status IN ('pending','approved','flagged')) AS has_open_withdrawals,
