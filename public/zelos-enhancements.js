@@ -51,6 +51,7 @@
           const notice = document.getElementById('storeNotice');
           notice.textContent = wasOwned ? 'Username colour equipped.' : 'Purchase successful. Your username colour is now active.';
           await loadStore();
+          await applyUsernameColour();
           const history = await api('/api/points/history');
           const zp = document.getElementById('zpText');
           if (zp) zp.textContent = Number(history.balance || 0).toLocaleString() + ' ZP';
@@ -142,7 +143,14 @@
       const color = result.profile?.username_color;
       if (!color) return;
       const chip = document.getElementById('authBtn');
-      if (chip) { chip.style.color = color; chip.style.borderColor = color; }
+      if (chip) {
+        chip.style.color = color; chip.style.borderColor = color;
+        if (!chip.dataset.colourObserver) {
+          const observer = new MutationObserver(() => { chip.style.color = color; chip.style.borderColor = color; });
+          observer.observe(chip, { childList: true, subtree: true });
+          chip.dataset.colourObserver = 'active';
+        }
+      }
       document.querySelectorAll('[data-username]').forEach(node => { node.style.color = color; });
     } catch {}
   }
