@@ -180,6 +180,10 @@ CREATE TABLE IF NOT EXISTS events (
   prize_mode VARCHAR(24) NOT NULL DEFAULT 'zelos_points' CHECK (prize_mode IN ('zelos_points','custom')),
   prize_details JSONB NOT NULL DEFAULT '{"first":3,"second":2,"third":1,"unit":"ZP"}'::jsonb,
   prize_total NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (prize_total >= 0),
+  reward_type VARCHAR(24) NOT NULL DEFAULT 'non_monetary',
+  competition_format JSONB NOT NULL DEFAULT '{}'::jsonb,
+  hosting_cost_zp INTEGER NOT NULL DEFAULT 0 CHECK (hosting_cost_zp >= 0),
+  promoted_until TIMESTAMPTZ,
   search_count INTEGER NOT NULL DEFAULT 0 CHECK (search_count >= 0),
   escrow_funded BOOLEAN NOT NULL DEFAULT FALSE,
   registration_deadline TIMESTAMPTZ NOT NULL,
@@ -195,7 +199,7 @@ CREATE TABLE IF NOT EXISTS events (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_tournament_bracket_size CHECK (
-    event_type = 'league' OR max_players IN (4, 8, 16, 32, 64, 128)
+    event_type = 'league' OR max_players IN (4, 8, 16, 32, 64, 128, 256)
   ),
   CONSTRAINT chk_event_dates CHECK (
     registration_deadline <= starts_at AND starts_at < ends_at
@@ -309,6 +313,7 @@ CREATE TABLE IF NOT EXISTS ledger_transactions (
   reference_type VARCHAR(64) NOT NULL,
   reference_id UUID,
   gateway_tx_id VARCHAR(160),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
   status tx_status NOT NULL DEFAULT 'pending',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -346,6 +351,7 @@ CREATE INDEX IF NOT EXISTS idx_events_visibility_status ON events (visibility, s
 CREATE INDEX IF NOT EXISTS idx_events_access_code ON events (access_code);
 CREATE INDEX IF NOT EXISTS idx_matches_event_round ON matches (event_id, round_number);
 CREATE INDEX IF NOT EXISTS idx_points_tx_user ON points_transactions (user_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_transactions_gateway_reference ON ledger_transactions (gateway_tx_id) WHERE gateway_tx_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_withdrawals_status ON withdrawals (status, created_at DESC);
 
 COMMIT;
