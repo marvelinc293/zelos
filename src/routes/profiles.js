@@ -76,7 +76,7 @@ router.get('/:username', async (req, res) => {
 
 router.get('/me/dashboard', requireAuth, async (req,res) => {
   try {
-    const [user,stats,points,wallet,income,gameMedals,allMedals] = await Promise.all([
+    const [user,stats,points,wallet,income,gameMedals,allMedals,favorites] = await Promise.all([
       query('SELECT id,username,display_name,email,avatar_url,gender,country,phone_number,whatsapp_number,username_color,created_at FROM users WHERE id=$1',[req.user.id]),
       query(`SELECT ps.game_id,g.name AS game_name,ps.wins,ps.losses,ps.draws,ps.points,ps.elo_rating
              FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id WHERE ps.user_id=$1
@@ -96,7 +96,9 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
         COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
         FROM event_registrations er JOIN events e ON e.id=er.event_id
-        WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[req.user.id])
+        WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[req.user.id]),
+      query(`SELECT g.id,g.name,g.icon_url,g.cover_url FROM user_favorite_games ufg
+             JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name`,[req.user.id])
     ]);
     const medalMap=new Map(gameMedals.rows.map(row=>[Number(row.game_id),row]));
     const rankings=stats.rows.map(row=>{
@@ -111,60 +113,73 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
     const medals=allMedals.rows[0]||{gold:0,silver:0,bronze:0};
     const rating=calculatePlayerRating({...overall,medals});
     const matches=overall.wins+overall.losses+overall.draws;
-    return res.json({profile:user.rows[0],rankings,overall:{...overall,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating,matches,win_rate:matches?Math.round(overall.wins/matches*100):0},
+    return res.json({profile:user.rows[0],rankings, favorite_games:favorites.rows,
+      overall:{...overall,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating,matches,win_rate:matches?Math.round(overall.wins/matches*100):0},
       zelos_points:points.rows[0]?.zelos_points||0,wallet_balance:wallet.rows[0]?.balance||'0.00',game_income:income.rows[0]?.game_income||'0.00'});
   } catch (err) {
+    console.error('ZELOS profile dashboard failed:',err?.message||'Unknown error');
     return res.status(500).json({error:'Could not load your profile dashboard.'});
   }
 });
 
 router.patch('/me', requireAuth, async (req, res) => {
   try {
-    const { display_name, avatar_url, current_password, new_password } = req.body || {};
-    const updates = [];
-    const params = [];
-
-    if (typeof display_name === 'string' && display_name.trim()) {
-      params.push(display_name.trim());
-      updates.push(`display_name = $${params.length}`);
+    const { username, display_name, avatar_url, favorite_game_ids, current_password, new_password } = req.body || {};
+    const cleanUsername = username === undefined ? null : String(username).trim();
+    const cleanName = display_name === undefined ? null : String(display_name).trim();
+    if (cleanUsername !== null && !/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername))
+      return res.status(400).json({error:'Username must be 3–32 characters and use only letters, numbers or underscores.'});
+    if (cleanName !== null && (!cleanName || cleanName.length > 64))
+      return res.status(400).json({error:'Display name must be 1–64 characters.'});
+    let gameIds = null;
+    if (favorite_game_ids !== undefined) {
+      let submitted = favorite_game_ids;
+      if (typeof submitted === 'string') { try { submitted = JSON.parse(submitted); } catch { submitted = null; } }
+      if (!Array.isArray(submitted)) return res.status(400).json({error:'Choose one or more valid favourite games.'});
+      gameIds = [...new Set(submitted.map(id=>Number.parseInt(id,10)).filter(Number.isInteger))].slice(0,20);
+      if (!gameIds.length) return res.status(400).json({error:'Choose at least one favourite game.'});
     }
-
-    if (typeof avatar_url === 'string') {
-      params.push(avatar_url.trim() || null);
-      updates.push(`avatar_url = $${params.length}`);
-    }
-
+    let passwordHash = null;
     if (new_password) {
-      if (!current_password || String(new_password).length < 8) {
-        return res.status(400).json({
-          error: 'Current password and a new password of at least 8 characters are required.',
-        });
-      }
-      const pwRow = await query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
-      const valid = await bcrypt.compare(String(current_password), pwRow.rows[0].password_hash);
-      if (!valid) {
-        return res.status(401).json({ error: 'Current password is incorrect.' });
-      }
-      const hash = await bcrypt.hash(String(new_password), env.bcryptRounds);
-      params.push(hash);
-      updates.push(`password_hash = $${params.length}`);
+      if (!current_password || String(new_password).length < 8 || String(new_password).length > 128)
+        return res.status(400).json({error:'Current password and a new password of 8–128 characters are required.'});
+      const pwRow = await query('SELECT password_hash FROM users WHERE id=$1',[req.user.id]);
+      if (!pwRow.rows[0] || !(await bcrypt.compare(String(current_password),pwRow.rows[0].password_hash)))
+        return res.status(401).json({error:'Current password is incorrect.'});
+      passwordHash = await bcrypt.hash(String(new_password),env.bcryptRounds);
     }
-
-    if (updates.length === 0) {
-      return res.status(400).json({ error: 'No valid profile fields provided.' });
-    }
-
-    params.push(req.user.id);
-    const updated = await query(
-      `UPDATE users SET ${updates.join(', ')}, updated_at = NOW()
-       WHERE id = $${params.length}
-       RETURNING id, username, display_name, email, role, avatar_url, unique_player_id, email_verified`,
-      params
-    );
-
-    return res.json({ user: updated.rows[0] });
+    const result = await withTransaction(async client => {
+      if (gameIds) {
+        const valid = await client.query("SELECT id FROM games WHERE id=ANY($1::int[]) AND status='active'",[gameIds]);
+        if (valid.rows.length !== gameIds.length) throw new Error('INVALID_GAMES');
+      }
+      const updates=[],params=[];
+      if (cleanUsername !== null) { params.push(cleanUsername); updates.push('username=$'+params.length); }
+      if (cleanName !== null) { params.push(cleanName); updates.push('display_name=$'+params.length); }
+      if (typeof avatar_url === 'string') { params.push(avatar_url.trim()||null); updates.push('avatar_url=$'+params.length); }
+      if (passwordHash) { params.push(passwordHash); updates.push('password_hash=$'+params.length); }
+      if (updates.length) {
+        params.push(req.user.id);
+        await client.query('UPDATE users SET '+updates.join(', ')+',updated_at=NOW() WHERE id=$'+params.length,params);
+      }
+      if (gameIds) {
+        await client.query('DELETE FROM user_favorite_games WHERE user_id=$1',[req.user.id]);
+        for (const gameId of gameIds) {
+          await client.query('INSERT INTO user_favorite_games (user_id,game_id) VALUES ($1,$2)',[req.user.id,gameId]);
+          await client.query(`INSERT INTO player_stats (user_id,game_id,wins,losses,draws,points,elo_rating)
+            VALUES ($1,$2,0,0,0,0,100) ON CONFLICT DO NOTHING`,[req.user.id,gameId]);
+        }
+      }
+      const updated=await client.query('SELECT id,username,display_name,email,role,avatar_url,unique_player_id,email_verified,username_color FROM users WHERE id=$1',[req.user.id]);
+      const favorites=await client.query('SELECT g.id,g.name,g.icon_url,g.cover_url FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',[req.user.id]);
+      return {user:updated.rows[0],favorite_games:favorites.rows};
+    });
+    return res.json(result);
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to update profile.', detail: err.message });
+    if (err.code==='23505') return res.status(409).json({error:'That username is already taken.'});
+    if (err.message==='INVALID_GAMES') return res.status(400).json({error:'One or more selected games are unavailable.'});
+    console.error('ZELOS profile update failed:',err?.message||'Unknown error');
+    return res.status(500).json({error:'Failed to update profile.'});
   }
 });
 
