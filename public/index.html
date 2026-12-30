@@ -2016,16 +2016,39 @@ installGameImageFallbacks(document);
         ? '<ol>' + list.map((u,i) => `<li>${i+1}. <button type="button" class="username-link" data-profile-username="${safeText(u.username)}">${safeText(u.display_name || u.username)}</button> (@${safeText(u.username)}) — ${u.points || 0} points, ${u.wins || 0} wins, ${u.elo_rating || 1200} rating</li>`).join('') + '</ol>'
         : 'No ranked players yet.';
     }
+    let profileCompletionInFlight = false;
     document.getElementById('profileSetupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (profileCompletionInFlight) return;
+      const form = e.currentTarget;
+      if (!form.reportValidity()) return;
+      const submit = form.querySelector('button[type="submit"]');
+      profileCompletionInFlight = true;
+      submit.disabled = true;
+      submit.textContent = 'Saving your profile…';
       try {
-        const fd = new FormData(e.target);
+        const fd = new FormData(form);
         fd.set('favorite_game_ids', JSON.stringify(Array.from(document.getElementById('favoriteGamesSelect').selectedOptions).map(o => Number(o.value))));
         const result = await api('/api/profiles/me/complete', { method:'POST', body:fd });
-        notify(result.message || 'Profile completed.');
+        state.user = result.user || state.user;
         document.getElementById('profileSetupPanel').style.display = 'none';
-        await init();
-      } catch(err) { notify(err.message, true); }
+        document.body.classList.remove('registration-required','auth-page','signed-out');
+        document.getElementById('authPanel').hidden = true;
+        history.replaceState({}, document.title, '/');
+        const authButton = document.getElementById('authBtn');
+        if (authButton && state.user) authButton.textContent = state.user.username || 'My profile';
+        document.getElementById('zpText').textContent = '5 ZP';
+        notify('Welcome to ZELOS! Your profile is saved and 5 ZP have been credited.');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        // Refresh secondary homepage data without delaying entry into the site.
+        Promise.allSettled([init(), window.zelosRefreshNameColour?.()]);
+      } catch(err) {
+        notify(err.message || 'We could not save your profile. Please try again.', true);
+      } finally {
+        profileCompletionInFlight = false;
+        submit.disabled = false;
+        submit.textContent = 'Save Profile and Claim 5 ZP';
+      }
     });
     document.getElementById('loadLeaderboard').addEventListener('click', async () => {
       try {
@@ -2102,6 +2125,33 @@ installGameImageFallbacks(document);
           ? result.streams.map(s => `<p><strong>${s.title}</strong> — ${s.provider} — <a href="${s.stream_url}" target="_blank" rel="noopener noreferrer">Watch live</a></p>`).join('')
           : 'No live streams are published for this event.';
       } catch(err) { notify(err.message, true); }
+    });
+
+    window.addEventListener('zelos:google-authenticated', async (event) => {
+      const result = event.detail || {};
+      if (!result.token || !result.user) return;
+      state.token = result.token;
+      state.user = result.user;
+      document.body.classList.remove('auth-page','signed-out');
+      document.getElementById('authPanel').hidden = true;
+      if (result.is_new_user || !result.user.onboarding_completed) {
+        document.body.classList.add('registration-required');
+        history.replaceState({}, document.title, '/register?complete=1');
+        const panel = document.getElementById('profileSetupPanel');
+        panel.style.display = 'block';
+        if (!state.games.length) {
+          try { const games = await api('/api/games'); state.games = games.games || []; }
+          catch (error) { notify('Your account is ready. Game choices are still loading; please wait a moment.', true); }
+        }
+        fillFavoriteGames();
+        const form = document.getElementById('profileSetupForm');
+        if (form.elements.display_name && !form.elements.display_name.value) form.elements.display_name.value = result.user.display_name || '';
+        if (form.elements.gender && result.user.gender) form.elements.gender.value = result.user.gender;
+        form.scrollIntoView({behavior:'instant',block:'start'});
+      } else {
+        history.replaceState({}, document.title, '/');
+        Promise.allSettled([init(), window.zelosRefreshNameColour?.()]);
+      }
     });
 
     const initialPath = window.location.pathname;
