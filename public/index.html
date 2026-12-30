@@ -923,7 +923,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <label class="auth-field"><span>Tournament visibility</span><select name="visibility" id="eventVisibility" class="field-select"><option value="public">Public — visible to everyone</option><option value="private">Private — requires an access code</option></select></label>
           <label class="auth-field"><span>Private access code (optional)</span><input name="access_code" id="customAccessCode" class="field-input" type="text" minlength="4" maxlength="32" pattern="[A-Za-z0-9-]+" placeholder="Leave blank to generate a secure code"><small class="auth-note">Only used for private tournaments. Share the code or code link with invited players.</small></label>
           <label class="auth-field"><span>Participant capacity</span><select name="max_players" id="eventCapacity" class="field-select" required><option value="4">4 participants</option><option value="8" selected>8 participants</option><option value="16">16 participants</option><option value="32">32 participants</option><option value="64">64 participants</option><option value="128">128 participants</option><option value="256">256 participants</option></select></label>
-          <label class="auth-field" id="zpEntryFeeField"><span>Default participant entry fee</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="10" step="1" value="5" readonly><small class="auth-note">Automatically set by game tier: small games 1 ZP, average games 5 ZP, high-tier shooter games 10 ZP. Hosts cannot change this default.</small></label>
+          <label class="auth-field" id="zpEntryFeeField"><span>Default participant entry fee</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="10" step="1" value="5" readonly><small class="auth-note">Small games: 1 ZP. Average games: 5 ZP. High-tier shooter games: 10 ZP. Hosts cannot change this default.</small></label>
           <label class="auth-field" id="monetaryEntryFeeField" hidden><span>Monetary entry fee per participant (₦)</span><input name="entry_fee" id="eventCashEntryFee" class="field-input" type="number" min="1" max="1000000" step="0.01" value="100"><small class="auth-note">For monetary events, enter the naira amount each participant must pay. ZELOS handles payment and records.</small></label>
           <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
@@ -1523,7 +1523,7 @@ installGameImageFallbacks(document);
     }
     function defaultEntryZpFeeForGame(game){
       const category=String(game?.category||'').toLowerCase();
-      if(category.includes('card, board')||category.includes('casual'))return 1;
+      if(category.includes('small')||category.includes('card, board')||category.includes('casual'))return 1;
       if(category.includes('battle royale')||category.includes('shooter'))return 10;
       return 5;
     }
