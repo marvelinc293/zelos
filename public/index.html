@@ -719,6 +719,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       .nav-right .profile-chip { max-width:92px; }
     }
     @media(max-width:390px) { .game-showcase-grid { grid-template-columns:1fr; } .game-showcase-card { min-height:205px; } }
+
+    /* Mobile profile layout: prevent text and controls from breaking apart. */
+    #publicProfilePanel,#publicProfileResults{width:100%;min-width:0;max-width:100%}
+    #publicProfileResults{overflow-wrap:anywhere;word-break:normal}
+    .profile-hero{min-width:0;flex-wrap:wrap}
+    .profile-identity{min-width:0;max-width:100%;overflow-wrap:anywhere}
+    .profile-identity strong,.profile-identity span{overflow-wrap:anywhere;word-break:break-word}
+    .profile-overall-card,.profile-favourite-games,.profile-chart{min-width:0;max-width:100%}
+    .profile-overall-heading>strong{min-width:0;white-space:normal;overflow-wrap:anywhere}
+    .profile-medals{min-width:0;flex-wrap:wrap}
+    .profile-leaderboard-tabs{min-width:0}
+    .profile-tab{min-width:0;white-space:normal;overflow-wrap:anywhere}
+    .profile-actions{min-width:0}
+    .profile-actions button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+    .zp-pill{flex:0 0 auto;white-space:nowrap;flex-direction:row}
+    .zp-pill img{display:block;flex:0 0 16px}
+    @media(max-width:600px){
+      #publicProfilePanel{padding:14px 12px}
+      .profile-hero{align-items:center;gap:12px}
+      .profile-hero img{flex:0 0 64px;width:64px;height:64px}
+      .profile-identity strong{font-size:18px;line-height:1.25}
+      .profile-overall-heading{align-items:flex-start;flex-direction:column;gap:6px}
+      .profile-overall-heading>strong{font-size:23px}
+      .profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      .profile-leaderboard-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .profile-chart{padding:10px}
+      .profile-chart-title{align-items:flex-start;flex-direction:column;gap:4px}
+      .profile-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+      .profile-actions button{width:100%;flex:none}
+    }
   </style>
 </head>
 <body>
