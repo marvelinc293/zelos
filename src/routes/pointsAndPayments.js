@@ -153,7 +153,7 @@ const USERNAME_COSMETICS = [
   { key: 'name-cyan', name: 'Ice Cyan', color: '#42E8E0', price: 220, tier: 'Rare' },
   { key: 'name-red', name: 'Crimson', color: '#FF647C', price: 220, tier: 'Rare' },
   { key: 'name-gold', name: 'Champion Gold', color: '#F5C451', price: 300, tier: 'Epic' },
-  { key: 'name-white', name: 'Platinum', color: '#F3F5F9', price: 300, tier: 'Epic' },
+  { key: 'name-white', name: 'Platinum', color: '#DCE4F0', price: 300, tier: 'Epic' },
 ];
 
 router.get('/store/items', requireAuth, async (req, res) => {
