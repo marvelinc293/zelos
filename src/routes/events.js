@@ -222,13 +222,24 @@ router.post(
         prize_mode,
         prize_details: rawPrizeDetails,
         prize_total,
+        reward_type,
+        competition_format: rawCompetitionFormat,
       } = req.body || {};
 
       const cleanTitle = String(title || '').trim();
       const gameIdNum = Number.parseInt(game_id, 10);
       const maxPlayersNum = Number.parseInt(max_players, 10);
       const tierNum = Number.parseInt(tier_rank || '1', 10);
-      const normalizedType = event_type === 'league' ? 'league' : 'tournament';\n      const normalizedRewardType = reward_type === 'monetary' ? 'monetary' : 'non_monetary';\n      let competitionFormat = {};\n      try { competitionFormat = typeof rawCompetitionFormat === 'string' ? JSON.parse(rawCompetitionFormat || '{}') : (rawCompetitionFormat || {}); }\n      catch { return res.status(400).json({ error: 'Competition format must be valid.' }); }
+      const normalizedType = event_type === 'league' ? 'league' : 'tournament';
+      const normalizedRewardType = reward_type === 'monetary' ? 'monetary' : 'non_monetary';
+      let competitionFormat = {};
+      try {
+        competitionFormat = typeof rawCompetitionFormat === 'string'
+          ? JSON.parse(rawCompetitionFormat || '{}')
+          : (rawCompetitionFormat || {});
+      } catch {
+        return res.status(400).json({ error: 'Competition format must be valid.' });
+      }
       let roundDeadlines = [];
       try {
         roundDeadlines = typeof rawRoundDeadlines === 'string' ? JSON.parse(rawRoundDeadlines || '[]') : (rawRoundDeadlines || []);
@@ -275,7 +286,10 @@ router.post(
         return res.status(400).json({ error: capCheck.error });
       }
 
-      const hostingCostZp = HOSTING_PRICES[normalizedRewardType][maxPlayersNum];\n      if (!Number.isInteger(hostingCostZp)) return res.status(400).json({ error: 'Choose a supported event capacity.' });\n\n      // Highest-tier events must remain public
+      const hostingCostZp = HOSTING_PRICES[normalizedRewardType][maxPlayersNum];
+      if (!Number.isInteger(hostingCostZp)) return res.status(400).json({ error: 'Choose a supported event capacity.' });
+
+      // Highest-tier events must remain public
       const normalizedVisibility =
         tierNum >= 5 || visibility !== 'private' ? 'public' : 'private';
       const suppliedAccessCode = String(access_code || '').trim().toUpperCase();
@@ -304,7 +318,20 @@ router.post(
           );
         }
 
-        const gameRes = await client.query('SELECT id, name, category FROM games WHERE id = $1 AND status = \'active\'', [gameIdNum]);\n        const selectedGame = gameRes.rows[0];\n        if (!selectedGame) throw new Error('GAME_NOT_FOUND');\n        const formatId = String(competitionFormat.id || '');\n        if (!formatId || !validCompetitionFormat(selectedGame, formatId)) throw new Error('INVALID_COMPETITION_FORMAT');\n        competitionFormat = { id: formatId, label: competitionFormatOptions(selectedGame).find(item => item.id === formatId).label };\n\n        const replayCfgRes = await client.query(
+        const gameRes = await client.query(
+          "SELECT id, name, category FROM games WHERE id = $1 AND status = 'active'",
+          [gameIdNum]
+        );
+        const selectedGame = gameRes.rows[0];
+        if (!selectedGame) throw new Error('GAME_NOT_FOUND');
+        const formatId = String(competitionFormat.id || '');
+        if (!formatId || !validCompetitionFormat(selectedGame, formatId)) throw new Error('INVALID_COMPETITION_FORMAT');
+        competitionFormat = {
+          id: formatId,
+          label: competitionFormatOptions(selectedGame).find(item => item.id === formatId).label,
+        };
+
+        const replayCfgRes = await client.query(
           "SELECT value_json FROM platform_config WHERE key = 'replay_policy'"
         );
         const defaultReplayPrice = Number(replayCfgRes.rows[0]?.value_json?.default_price ?? 1000);
@@ -319,16 +346,16 @@ router.post(
              host_id, game_id, title, event_type, visibility, access_code,
              access_code_expires_at, image_url, image_hash, max_players,
              entry_fee, guaranteed_prize_pool, escrow_funded,
-             prize_mode, prize_details, prize_total,
+             prize_mode, prize_details, prize_total, reward_type, competition_format, hosting_cost_zp,
              registration_deadline, starts_at, ends_at, status,
              replay_saving_enabled, replay_price, tier_rank, rules_text, round_submission_deadlines
            ) VALUES (
              $1, $2, $3, $4, $5, $6,
              $7::timestamptz, $8, $9, $10,
              $11, $12, FALSE,
-             $13, $14::jsonb, $15,
-             $16::timestamptz, $17::timestamptz, $18::timestamptz, 'open',
-             $19, $20, $21, $22, $23::jsonb
+             $13, $14::jsonb, $15, $16, $17::jsonb, $18,
+             $19::timestamptz, $20::timestamptz, $21::timestamptz, 'open',
+             $22, $23, $24, $25, $26::jsonb
            ) RETURNING *`,
           [
             host.id,
@@ -346,6 +373,9 @@ router.post(
             normalizedPrizeMode,
             JSON.stringify(prizeDetails),
             normalizedPrizeTotal,
+            normalizedRewardType,
+            JSON.stringify(competitionFormat),
+            hostingCostZp,
             registration_deadline,
             starts_at,
             ends_at,
@@ -362,11 +392,9 @@ router.post(
 
       return res.status(201).json({ event: created });
     } catch (err) {
-      if (err.message === 'FREE_SLOTS_EXHAUSTED') {
-        return res.status(402).json({
-          error: 'All 4 free small-tournament hosting slots have been used. Purchase a hosting package to continue.',
-        });
-      }
+      if (err.message === 'INSUFFICIENT_HOSTING_ZP') return res.status(402).json({ error: 'Insufficient ZP for this event. Purchase more ZP to continue.' });
+      if (err.message === 'INVALID_COMPETITION_FORMAT') return res.status(400).json({ error: 'Choose a competition format supported by the selected game.' });
+      if (err.message === 'GAME_NOT_FOUND') return res.status(404).json({ error: 'Selected game is unavailable.' });
       return res.status(400).json({ error: 'Could not create event.', detail: err.message });
     }
   }
