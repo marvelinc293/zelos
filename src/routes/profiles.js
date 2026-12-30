@@ -201,13 +201,13 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
       if (!current.rows[0].onboarding_completed) {
         await client.query(
           `INSERT INTO points_transactions (user_id, delta, reason)
-           VALUES ($1, 4, 'Welcome bonus: four free tournament hosting credits')`,
+           VALUES ($1, 5, 'Welcome bonus: 5 ZP')`,
           [req.user.id]
         );
       }
       return updated.rows[0];
     });
-    return res.json({ ok: true, user: result, welcome_points: 4, message: 'Profile completed. Four ZELOS Points have been added.' });
+    return res.json({ ok: true, user: result, welcome_points: 5, message: 'Profile completed. Five ZELOS Points have been added.' });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken. Choose another.' });
     if (err.message === 'INVALID_GAMES') return res.status(400).json({ error: 'One or more selected games are unavailable.' });
