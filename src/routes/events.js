@@ -507,7 +507,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
           [item.position, event.id, item.user_id]
         );
         if (!reg.rows[0]) throw new Error('INVALID_PARTICIPANT');
-        const award = event.prize_mode === 'custom' ? 0 : (item.position === 1 ? 3 : item.position === 2 ? 2 : item.position === 3 ? 1 : 1);
+        const award = item.position === 1 ? 5 : item.position === 2 ? 3 : item.position === 3 ? 2 : 0;
         await client.query(
           `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
            VALUES ($1, $2, 0, 0, 0, 0, 1200) ON CONFLICT DO NOTHING`,
@@ -552,7 +552,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
       return { participants_awarded:normalized.length, push_jobs:pushJobs };
     });
     await Promise.all((result.push_jobs||[]).map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
-    return res.json({ ok: true, participants_awarded: result.participants_awarded, scoring: { first: 3, second: 2, third: 1, fourth_and_below: 1 } });
+    return res.json({ ok: true, participants_awarded: result.participants_awarded, scoring: { first: 5, second: 3, third: 2, fourth_and_below: 0 } });
   } catch (err) {
     const map = {
       NOT_FOUND: [404, 'Event not found.'],
