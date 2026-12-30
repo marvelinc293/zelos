@@ -1107,7 +1107,7 @@ function installGameImageFallbacks(root){
   img.addEventListener('error',()=>{
    if(img.dataset.fallbackUsed)return;
    img.dataset.fallbackUsed='1';
-   const label=img.alt.replace(/\\s+(cover art|cover|logo)$/i,'').trim()||'Game';
+   const label=img.alt.replace(/\s+(cover art|cover|logo)$/i,'').trim()||'Game';
    img.src=gameFallbackImage(label,/logo/i.test(img.alt));
    img.style.display='';
   });
