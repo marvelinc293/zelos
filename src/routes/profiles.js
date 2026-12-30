@@ -7,6 +7,12 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
+const calculatePlayerRating = ({ wins = 0, draws = 0, medals = {} }) =>
+  100 + (Number(wins) || 0) * 10 + (Number(draws) || 0) * 3 +
+  (Number(medals.gold) || 0) * 100 + (Number(medals.silver) || 0) * 60 +
+  (Number(medals.bronze) || 0) * 30;
+
+
 // Public profiles expose only leaderboard identity and competitive statistics.
 router.get('/:username', async (req, res) => {
   try {
@@ -51,8 +57,18 @@ router.get('/:username', async (req, res) => {
        GROUP BY e.game_id`,[user.id]
     );
     const medalMap = new Map(gameMedalsRes.rows.map(row=>[Number(row.game_id),row]));
-    const rankings = statsRes.rows.map(row=>({...row,medals:medalMap.get(Number(row.game_id))||{gold:0,silver:0,bronze:0}}));
-    return res.json({profile:user,rankings,overall:{...overallRes.rows[0],medals:medalsRes.rows[0]||{gold:0,silver:0,bronze:0}}});
+    const rankings = statsRes.rows.map(row=>{
+      const medals=medalMap.get(Number(row.game_id))||{gold:0,silver:0,bronze:0};
+      const rating=calculatePlayerRating({...row,medals});
+      return {...row,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating};
+    });
+    const overall={...overallRes.rows[0],medals:medalsRes.rows[0]||{gold:0,silver:0,bronze:0}};
+    overall.trophies=Number(overall.medals.gold||0)+Number(overall.medals.silver||0)+Number(overall.medals.bronze||0);
+    overall.rating=calculatePlayerRating({...overall,medals:overall.medals});
+    overall.elo_rating=overall.rating;
+    overall.matches=Number(overall.wins||0)+Number(overall.losses||0)+Number(overall.draws||0);
+    overall.win_rate=overall.matches?Math.round(Number(overall.wins||0)/overall.matches*100):0;
+    return res.json({profile:user,rankings,overall});
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load profile.' });
   }
@@ -60,7 +76,7 @@ router.get('/:username', async (req, res) => {
 
 router.get('/me/dashboard', requireAuth, async (req,res) => {
   try {
-    const [user,stats,points,wallet,income] = await Promise.all([
+    const [user,stats,points,wallet,income,gameMedals,allMedals] = await Promise.all([
       query('SELECT id,username,display_name,email,avatar_url,gender,country,phone_number,whatsapp_number,username_color,created_at FROM users WHERE id=$1',[req.user.id]),
       query(`SELECT ps.game_id,g.name AS game_name,ps.wins,ps.losses,ps.draws,ps.points,ps.elo_rating
              FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id WHERE ps.user_id=$1
@@ -69,10 +85,34 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
       query("SELECT COALESCE(SUM(balance),0)::numeric(18,2) AS balance FROM ledger_accounts WHERE owner_id=$1 AND account_type='user_wallet'",[req.user.id]),
       query(`SELECT COALESCE(SUM(lt.amount),0)::numeric(18,2) AS game_income
              FROM ledger_transactions lt JOIN ledger_accounts la ON la.id=lt.credit_account_id
-             WHERE la.owner_id=$1 AND la.account_type='user_wallet' AND lt.status='confirmed' AND lower(lt.reference_type) LIKE '%prize%'`,[req.user.id])
+             WHERE la.owner_id=$1 AND la.account_type='user_wallet' AND lt.status='confirmed' AND lower(lt.reference_type) LIKE '%prize%'`,[req.user.id]),
+      query(`SELECT e.game_id,
+        COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
+        COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
+        COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+        FROM event_registrations er JOIN events e ON e.id=er.event_id
+        WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3 GROUP BY e.game_id`,[req.user.id]),
+      query(`SELECT COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
+        COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
+        COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+        FROM event_registrations er JOIN events e ON e.id=er.event_id
+        WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[req.user.id])
     ]);
-    return res.json({profile:user.rows[0],rankings:stats.rows,zelos_points:points.rows[0]?.zelos_points||0,
-      wallet_balance:wallet.rows[0]?.balance||'0.00',game_income:income.rows[0]?.game_income||'0.00'});
+    const medalMap=new Map(gameMedals.rows.map(row=>[Number(row.game_id),row]));
+    const rankings=stats.rows.map(row=>{
+      const medals=medalMap.get(Number(row.game_id))||{gold:0,silver:0,bronze:0};
+      const rating=calculatePlayerRating({...row,medals});
+      return {...row,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating};
+    });
+    const overall=rankings.reduce((acc,row)=>({
+      wins:acc.wins+Number(row.wins||0),losses:acc.losses+Number(row.losses||0),
+      draws:acc.draws+Number(row.draws||0),points:acc.points+Number(row.points||0)
+    }),{wins:0,losses:0,draws:0,points:0});
+    const medals=allMedals.rows[0]||{gold:0,silver:0,bronze:0};
+    const rating=calculatePlayerRating({...overall,medals});
+    const matches=overall.wins+overall.losses+overall.draws;
+    return res.json({profile:user.rows[0],rankings,overall:{...overall,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating,matches,win_rate:matches?Math.round(overall.wins/matches*100):0},
+      zelos_points:points.rows[0]?.zelos_points||0,wallet_balance:wallet.rows[0]?.balance||'0.00',game_income:income.rows[0]?.game_income||'0.00'});
   } catch (err) {
     return res.status(500).json({error:'Could not load your profile dashboard.'});
   }
@@ -195,7 +235,7 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
         await client.query('INSERT INTO user_favorite_games (user_id, game_id) VALUES ($1, $2)', [req.user.id, gameId]);
         await client.query(
           `INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
-           VALUES ($1, $2, 0, 0, 0, 0, 1200)
+           VALUES ($1, $2, 0, 0, 0, 0, 100)
            ON CONFLICT DO NOTHING`,
           [req.user.id, gameId]
         );
