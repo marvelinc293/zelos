@@ -655,6 +655,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
       if (ev.status !== 'open') throw new Error('NOT_OPEN');
       if (new Date(ev.registration_deadline).getTime() < Date.now()) throw new Error('REG_CLOSED');
       if (Number(ev.entry_zp_fee || 0) > 0) {
+        await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
         const balanceRes = await client.query(
           'SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1',
           [req.user.id]
