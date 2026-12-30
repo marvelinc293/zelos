@@ -272,7 +272,14 @@ router.post('/me/complete', requireAuth, (req, res, next) => {
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken. Choose another.' });
     if (err.message === 'INVALID_GAMES') return res.status(400).json({ error: 'One or more selected games are unavailable.' });
-    console.error('ZELOS profile completion failed:', err?.code || err?.message || 'Unknown error');
+    console.error('ZELOS profile completion failed:', {
+      code: err?.code || null,
+      message: err?.message || 'Unknown error',
+      detail: err?.detail || null,
+      constraint: err?.constraint || null,
+      table: err?.table || null,
+      column: err?.column || null,
+    });
     return res.status(500).json({ error: 'Could not complete your profile. Your details have not been confirmed as saved; please try again.' });
   }
 });
