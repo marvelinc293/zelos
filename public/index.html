@@ -930,13 +930,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament end date and time</span><input name="ends_at" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field" style="grid-column:1/-1;"><span>Game rules and requirements</span><textarea name="rules_text" class="field-input" rows="5" maxlength="12000" placeholder="Explain the rules, match format, conduct, scoring, and game-specific requirements." required></textarea></label>
-          <div style="grid-column:1/-1;">
-            <strong>Match-submission deadlines by round</strong>
-            <p class="auth-note">Set a date and time for each round, for example Round 1 — 12:00 AM.</p>
-            <div id="roundDeadlineList" class="round-deadline-list">
-              <div class="round-deadline-row" data-round-deadline="1"><strong>Round 1</strong><input class="field-input" type="datetime-local" aria-label="Round 1 submission deadline" required /><button type="button" class="btn-gold remove-round" disabled>Remove</button></div>
-            </div>
-            <button type="button" class="btn-gold" id="addRoundDeadline">Add round deadline</button>
+          <div style="grid-column:1/-1;padding:12px;border:1px solid var(--border);border-radius:12px;">
+            <strong>AI round scheduling</strong>
+            <p class="auth-note">ZELOS AI automatically calculates the number of rounds and schedules each round between the tournament start and end times. It spaces round deadlines across the available window. You do not need to add round dates manually.</p>
           </div>
           <div style="grid-column:1/-1;"><strong>Winner rewards</strong>
             <label class="auth-field"><span>Are there custom rewards for winners?</span><select name="prize_mode" id="prizeMode" class="field-select"><option value="zelos_points">No — ZELOS Points</option><option value="custom">Yes — custom prizes</option></select></label>
@@ -1597,11 +1593,7 @@ installGameImageFallbacks(document);
           const value = fd.get(field);
           if (value) fd.set(field, new Date(String(value)).toISOString());
         }
-        const deadlines = Array.from(document.querySelectorAll('[data-round-deadline]')).map((row) => ({
-          round_number: Number(row.dataset.roundDeadline),
-          deadline_at: new Date(row.querySelector('input').value).toISOString(),
-        }));
-        fd.set('round_submission_deadlines', JSON.stringify(deadlines));
+        fd.set('round_submission_deadlines', '[]'); // Server-side AI generates the round schedule from starts_at and ends_at.
         const prizeMode = document.getElementById('prizeMode').value;
         fd.set('reward_type',document.getElementById('eventRewardType').value);
         const selectedGame=state.games.find(g=>String(g.id)===String(fd.get('game_id')));
