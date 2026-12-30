@@ -1318,6 +1318,15 @@ installGameImageFallbacks(document);
           if(window.location.pathname==='/signin'||window.location.pathname==='/register')history.replaceState({},document.title,'/');
           document.body.classList.remove('auth-page','signed-out');
           document.getElementById('profileSetupPanel').style.display=state.user.onboarding_completed?'none':'block';
+          if (!state.user.onboarding_completed) {
+            const setupForm = document.getElementById('profileSetupForm');
+            if (setupForm?.elements.display_name && !setupForm.elements.display_name.value) setupForm.elements.display_name.value = state.user.display_name || '';
+            if (setupForm?.elements.gender && state.user.gender) setupForm.elements.gender.value = state.user.gender;
+            const setupHeading = document.querySelector('#profileSetupPanel h3');
+            if (setupHeading) setupHeading.textContent = 'Complete Your ZELOS Registration';
+            const setupIntro = document.querySelector('#profileSetupPanel > p');
+            if (setupIntro) setupIntro.textContent = 'Finish your registration by choosing your username, contact details, gender and favourite games. Your five welcome ZP are added once this step is complete.';
+          }
           document.getElementById('authPanel').hidden=true;
           const authButton=document.getElementById('authBtn');
           authButton.innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username||'My profile');
@@ -1976,6 +1985,6 @@ installGameImageFallbacks(document);
       }
     });
   </script>
-<script src="/zelos-enhancements.js?v=4" defer></script>
+<script src="/zelos-enhancements.js?v=5" defer></script>
 </body>
 </html>
