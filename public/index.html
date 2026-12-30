@@ -1539,6 +1539,14 @@ function installGameImageFallbacks(root){
         fd.set('favorite_game_ids', JSON.stringify(Array.from(document.getElementById('registerFavoriteGames').selectedOptions).map(o => Number(o.value))));
         pendingVerificationEmail = String(fd.get('email') || '').trim().toLowerCase();
         const res = await api('/api/auth/register', { method: 'POST', body: fd });
+        if (res.verification_required) {
+          document.getElementById('verificationEmailLabel').textContent = pendingVerificationEmail;
+          setAuthPage('verify');
+          e.target.reset();
+          showRegisterStep(0);
+          notify(res.message || 'Check your email for the verification code.');
+          return;
+        }
         state.token=res.token;
         localStorage.setItem('zelos_token',res.token);
         notify(res.message || 'Your account is ready. You are signed in.');
