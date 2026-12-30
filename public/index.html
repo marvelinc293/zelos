@@ -700,6 +700,7 @@
           <label class="auth-field"><span>Tournament visibility</span><select name="visibility" id="eventVisibility" class="field-select"><option value="public">Public — visible to everyone</option><option value="private">Private — requires an access code</option></select></label>
           <label class="auth-field"><span>Private access code (optional)</span><input name="access_code" id="customAccessCode" class="field-input" type="text" minlength="4" maxlength="32" pattern="[A-Za-z0-9-]+" placeholder="Leave blank to generate a secure code"><small class="auth-note">Only used for private tournaments. Share the code or code link with invited players.</small></label>
           <label class="auth-field"><span>Participant capacity</span><select name="max_players" id="eventCapacity" class="field-select" required><option value="4">4 participants</option><option value="8" selected>8 participants</option><option value="16">16 participants</option><option value="32">32 participants</option><option value="64">64 participants</option><option value="128">128 participants</option><option value="256">256 participants</option></select></label>
+          <label class="auth-field"><span>Entry fee (ZP, optional)</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="5000" step="1" value="0"><small class="auth-note">Players must have this amount of ZP to register. Use 0 for free entry.</small></label>
           <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament end date and time</span><input name="ends_at" class="field-input" type="datetime-local" required /></label>
@@ -1035,7 +1036,7 @@
           '<div class="card-top"><div class="game-logo-row"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><span class="event-state">'+safeText(status)+'</span><h3 class="card-title">'+safeText(ev.title)+'</h3>'+
           '<div class="card-meta">Hosted by @'+safeText(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div>'+
           '<div class="card-meta">'+safeText(ev.competition_format?.label||'Competition format pending')+'</div></div>'+
-          '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString())+'</div></div>'+
+          '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_zp_fee||0)>0?Number(ev.entry_zp_fee)+' ZP entry fee':(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString()))+'</div></div>'+
           '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">View tournament</button></div></article>';
       }).join('');
       grid.querySelectorAll('.details-btn').forEach(btn=>btn.addEventListener('click',()=>openEventDetails(btn.dataset.id)));
@@ -1216,13 +1217,14 @@
     function updateEventCostSummary(){
       const size=Number(document.getElementById('eventCapacity')?.value||8);
       const type=document.getElementById('eventRewardType')?.value||'non_monetary';
-      const cost=HOSTING_PRICE_UI[type]?.[size]||0,cap=BASIC_PRIZE_CAP_UI[size]||0;
-      document.getElementById('eventCostSummary').textContent=type==='monetary'
+      const cost=HOSTING_PRICE_UI[type]?.[size]||0,cap=BASIC_PRIZE_CAP_UI[size]||0,entry=Number(document.getElementById('eventEntryZpFee')?.value||0);
+      document.getElementById('eventCostSummary').textContent=(type==='monetary'
         ? 'Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). Basic prize ceiling: ₦'+cap.toLocaleString('en-NG')+'. Higher prize pools will require a ZP upgrade charge.'
-        : 'Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). Non-monetary events use ZELOS Points or non-cash prizes.';
+        : 'Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). Non-monetary events use ZELOS Points or non-cash prizes.')+' Entry fee: '+entry+' ZP per participant.';
     }
     document.getElementById('createGameSelect').addEventListener('change',renderCompetitionFormats);
     document.getElementById('eventCapacity').addEventListener('change',updateEventCostSummary);
+    document.getElementById('eventEntryZpFee').addEventListener('input',updateEventCostSummary);
     document.getElementById('eventRewardType').addEventListener('change',()=>{
       const monetary=document.getElementById('eventRewardType').value==='monetary';
       document.getElementById('prizeMode').value=monetary?'custom':'zelos_points';
