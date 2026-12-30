@@ -1469,6 +1469,7 @@ function installGameImageFallbacks(root){
         document.body.classList.remove('auth-page');
         history.replaceState({}, document.title, '/');
         await init();
+        window.zelosRefreshNameColour?.();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) {
         if (String(err.message || '').toLowerCase().includes('verify your email')) {
@@ -1588,6 +1589,7 @@ function installGameImageFallbacks(root){
         history.replaceState({}, document.title, '/');
         e.target.reset();
         await init();
+        window.zelosRefreshNameColour?.();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (err) { notify(err.message, true); }
       finally { submit.disabled = false; }
@@ -1940,6 +1942,6 @@ function installGameImageFallbacks(root){
       }
     });
   </script>
-<script src="/zelos-enhancements.js?v=2" defer></script>
+<script src="/zelos-enhancements.js?v=3" defer></script>
 </body>
 </html>
