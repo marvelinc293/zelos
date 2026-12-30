@@ -244,7 +244,7 @@ router.post('/reset-password', async (req, res) => {
     const username = String(req.body?.username || '').trim().toLowerCase();
     const code = String(req.body?.code || '').trim();
     const newPassword = req.body?.new_password;
-    if (!/^[a-z0-9_]{3,32}$/.test(username) || !/^\\d{6}$/.test(code) ||
+    if (!/^[a-z0-9_]{3,32}$/.test(username) || !/^\d{6}$/.test(code) ||
         typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
       return res.status(400).json({ error: 'Enter your username, the six-digit email code, and a new password of at least 8 characters.' });
     }
