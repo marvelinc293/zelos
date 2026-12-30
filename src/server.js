@@ -7,7 +7,7 @@ import { query } from './config/db.js';
 import authRoutes from './routes/auth.js';
 import profileRoutes from './routes/profiles.js';
 import gameRoutes from './routes/games.js';
-import eventRoutes from './routes/events.js';
+import eventRoutes, { processScheduledTournamentStarts } from './routes/events.js';
 import matchRoutes from './routes/matches.js';
 import pointsAndPaymentsRoutes from './routes/pointsAndPayments.js';
 import withdrawalRoutes from './routes/withdrawals.js';
@@ -72,6 +72,11 @@ app.use((err, _req, res, _next) => {
 if (env.nodeEnv !== 'test') {
   app.listen(env.port, '0.0.0.0', () => {
     console.log(`ZELOS server running on port ${env.port}`);
+    const runTournamentScheduler = () => processScheduledTournamentStarts().catch(err =>
+      console.error('ZELOS tournament scheduler error:', err?.message || err)
+    );
+    runTournamentScheduler();
+    setInterval(runTournamentScheduler, 30 * 1000);
   });
 }
 
