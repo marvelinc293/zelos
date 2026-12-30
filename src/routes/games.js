@@ -18,6 +18,7 @@ const googlePlayApps = {
   'blood-strike': 'com.netease.newspike',
   'ea-sports-fc': 'com.ea.gp.fifamobile',
   'dream-league-soccer': 'com.firsttouchgames.dls7',
+  'tennis-clash': 'com.tfgco.games.sports.free.tennis.clash',
   'pubg-mobile': 'com.tencent.ig',
   'call-of-duty-mobile': 'com.activision.callofduty.shooter',
   'free-fire': 'com.dts.freefireth',
@@ -37,6 +38,8 @@ const googlePlayApps = {
 };
 const steamApps = {
   'rocket-league': 252950,
+  'nba-2k': 2878980,
+  'madden-nfl': 2582560,
   'apex-legends': 1172470,
   'counter-strike-2': 730,
   'overwatch-2': 2357570,
@@ -71,7 +74,7 @@ async function getOnlineGameArtwork(name, slug) {
       const appId = googlePlayApps[slug];
       if (appId) {
         const details = await gplay.app({ appId, country: 'ng', lang: 'en' });
-        const cover = details.headerImage;
+        const cover = details.headerImage || details.screenshots?.[0] || details.icon;
         if (cover && /^https:\/\//i.test(cover)) {
           return { cover, icon: details.icon || cover, source: details.url || appId };
         }
@@ -97,9 +100,6 @@ async function getOnlineGameArtwork(name, slug) {
         'chess-com': 'Chess.com',
         'ludo-king': 'Ludo King',
         '8-ball-pool': '8 Ball Pool',
-        'nba-2k': 'NBA 2K',
-        'mlb-the-show': 'MLB The Show',
-        'madden-nfl': 'Madden NFL',
         'valorant': 'Valorant',
         'fortnite': 'Fortnite',
         'league-of-legends': 'League of Legends',
