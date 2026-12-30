@@ -1376,9 +1376,15 @@ installGameImageFallbacks(document);
         else {
           try {
             const spectator=await api('/api/events/'+encodeURIComponent(id)+'/spectate-status');
-            spectatorButton.textContent=spectator.is_spectating?'Stop spectating':'Follow as spectator';
-            spectatorStatus.textContent=Number(spectator.spectator_count||0)+' spectators following. You will be notified when the tournament starts.';
-            spectatorButton.addEventListener('click',async()=>{
+            const alreadyRegistered=result.participants.some(player=>String(player.user_id)===String(state.user.id));
+            if(alreadyRegistered){
+              spectatorButton.textContent='Registered player — notifications enabled';
+              spectatorButton.disabled=true;
+              spectatorStatus.textContent='You are already registered and will receive the tournament-start notification as a player.';
+            } else {
+              spectatorButton.textContent=spectator.is_spectating?'Stop spectating':'Follow as spectator';
+              spectatorStatus.textContent=Number(spectator.spectator_count||0)+' spectators following. You will be notified when the tournament starts.';
+              spectatorButton.addEventListener('click',async()=>{
               spectatorButton.disabled=true;
               try {
                 const action=spectatorButton.textContent==='Stop spectating'?'DELETE':'POST';
@@ -1387,7 +1393,8 @@ installGameImageFallbacks(document);
                 spectatorStatus.textContent=Number(updated.spectator_count||0)+' spectators following. '+(updated.is_spectating?'You will receive a tournament-start notification.':'You will no longer receive spectator notifications.');
                 notify(updated.is_spectating?'You are now following this tournament as a spectator.':'Spectator follow removed.');
               } catch(err){notify(err.message,true);} finally{spectatorButton.disabled=false;}
-            });
+              });
+            }
           } catch(err){spectatorButton.disabled=true;spectatorStatus.textContent=err.message;}
         }
         activeEventForJoin=id;
