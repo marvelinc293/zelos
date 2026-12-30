@@ -1806,7 +1806,6 @@ installGameImageFallbacks(document);
       const form=document.getElementById('editMyProfileForm');form.hidden=!form.hidden;
       if(!form.hidden){form.elements.username.value=state.user?.username||'';form.elements.display_name.value=state.user?.display_name||'';form.elements.avatar_url.value=state.user?.avatar_url||'';}
     });
-    document.getElementById('profilePageDelete').addEventListener('click',()=>document.getElementById('deleteMyAccount').click());
     document.getElementById('profilePageLogout').addEventListener('click',()=>document.getElementById('logoutButton').click());
     document.getElementById('logoutButton').addEventListener('click',()=>{
       state.token='';state.user=null;localStorage.removeItem('zelos_token');
