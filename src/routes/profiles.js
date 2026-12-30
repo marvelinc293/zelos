@@ -78,6 +78,41 @@ router.get('/:username', async (req, res) => {
   }
 });
 
+router.post('/me/theme', requireAuth, async (req,res) => {
+  try {
+    const mode = String(req.body?.mode || '');
+    const allowedAccents = ['green','grey','pink','purple','blue','yellow'];
+    const accents = Array.isArray(req.body?.accents)
+      ? [...new Set(req.body.accents.map(value => String(value)))]
+      : [];
+    if (!['dark','light'].includes(mode) || !accents.length ||
+        accents.some(value => !allowedAccents.includes(value))) {
+      return res.status(400).json({error:'Choose a valid theme and accent colour palette.'});
+    }
+    const result = await withTransaction(async client => {
+      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
+      const balanceRes = await client.query(
+        'SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',
+        [req.user.id]
+      );
+      const balance = Number(balanceRes.rows[0]?.balance || 0);
+      if (balance < 10) return {insufficient:true,balance};
+      await client.query(
+        "INSERT INTO points_transactions (user_id,delta,reason) VALUES ($1,-10,'Custom theme and accent colours')",
+        [req.user.id]
+      );
+      return {balance:balance-10};
+    });
+    if (result.insufficient) {
+      return res.status(402).json({error:'You need at least 10 ZP to apply a custom theme. Your default theme has not been changed.',zelos_points:result.balance});
+    }
+    return res.json({ok:true,charged:10,zelos_points:result.balance,message:'Custom theme applied. 10 ZP deducted.'});
+  } catch (err) {
+    console.error('ZELOS custom theme purchase failed:',err?.message||'Unknown error');
+    return res.status(500).json({error:'Could not apply your custom theme. No ZP was deducted.'});
+  }
+});
+
 router.get('/me/dashboard', requireAuth, async (req,res) => {
   try {
     const [user,stats,points,wallet,income,gameMedals,allMedals,favorites] = await Promise.all([
