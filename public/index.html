@@ -1222,7 +1222,12 @@
     }
     document.getElementById('createGameSelect').addEventListener('change',renderCompetitionFormats);
     document.getElementById('eventCapacity').addEventListener('change',updateEventCostSummary);
-    document.getElementById('eventRewardType').addEventListener('change',updateEventCostSummary);
+    document.getElementById('eventRewardType').addEventListener('change',()=>{
+      const monetary=document.getElementById('eventRewardType').value==='monetary';
+      document.getElementById('prizeMode').value=monetary?'custom':'zelos_points';
+      document.getElementById('prizeMode').dispatchEvent(new Event('change'));
+      updateEventCostSummary();
+    });
 
     async function openWalletPanel(){
       if(!state.user){openAuth('login');return;}
