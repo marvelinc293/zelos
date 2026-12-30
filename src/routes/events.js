@@ -13,17 +13,22 @@ import { createNotification, deliverPush } from '../lib/notifications.js';
 const router = express.Router();
 
 // Default non-monetary entry fees are assigned by game tier, never by the host.
-function defaultEntryZpFee(game) {
-  const category = String(game?.category || '').toLowerCase();
-  if (category.includes('small') || category.includes('card, board') || category.includes('casual')) return 1;
-  if (category.includes('battle royale') || category.includes('shooter')) return 10;
-  return 5;
+function defaultEntryZpFee(game, maxPlayers, rewardType) {
+  // Tournament size controls the ZP entry charge. Monetary events also
+  // collect the host-configured naira ticket amount separately.
+  if (rewardType === 'monetary') return Number(maxPlayers) <= 16 ? 5 : 10;
+  if (Number(maxPlayers) <= 16) return 1;
+  if (Number(maxPlayers) <= 64) return 5;
+  return 10;
 }
 
 
 const HOSTING_PRICES = {
-  monetary: { 4: 2, 8: 5, 16: 10, 32: 20, 64: 40, 128: 100, 256: 200 },
-  non_monetary: { 4: 1, 8: 3, 16: 5, 32: 10, 64: 20, 128: 40, 256: 60 },
+  // Small non-monetary tournaments (up to 16 players) cost 1 ZP to host.
+  // Medium non-monetary tournaments cost 3 ZP; larger tiers retain scaled fees.
+  non_monetary: { 4: 1, 8: 1, 16: 1, 32: 3, 64: 5, 128: 10, 256: 20 },
+  // Monetary tournaments: 5 ZP to host up to 16 players; 20 ZP above 16.
+  monetary: { 4: 5, 8: 5, 16: 5, 32: 20, 64: 20, 128: 20, 256: 20 },
 };
 
 function competitionFormatOptions(game) {
@@ -277,7 +282,7 @@ router.post(
       const normalizedPrizeMode = prize_mode === 'custom' ? 'custom' : 'zelos_points';
       // ZELOS Points are the canonical default prize; never persist empty or client-altered defaults.
       if (normalizedPrizeMode === 'zelos_points') {
-        prizeDetails = { first: 3, second: 2, third: 1, unit: 'ZP' };
+        prizeDetails = { first: 5, second: 3, third: 2, unit: 'ZP' };
       }
       const normalizedPrizeTotal = normalizedPrizeMode === 'custom' ? Number(prize_total || 0) : 0;
       const basicPrizeCaps = { 4: 5000, 8: 5000, 16: 7000, 32: 10000, 64: 15000, 128: 25000, 256: 50000 };
@@ -355,7 +360,7 @@ router.post(
         );
         const selectedGame = gameRes.rows[0];
         if (!selectedGame) throw new Error('GAME_NOT_FOUND');
-        const finalEntryZpFee = normalizedRewardType === 'monetary' ? 0 : defaultEntryZpFee(selectedGame);
+        const finalEntryZpFee = defaultEntryZpFee(selectedGame, maxPlayersNum, normalizedRewardType);
         const formatId = String(competitionFormat.id || '');
         if (!formatId || !validCompetitionFormat(selectedGame, formatId)) throw new Error('INVALID_COMPETITION_FORMAT');
         competitionFormat = {
