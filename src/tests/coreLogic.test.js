@@ -15,11 +15,11 @@ test('Player limits enforce league range (2-256), tournament sizes, and hard cap
   assert.equal(validatePlayerCapacity('league', 257).valid, false);
   assert.equal(validatePlayerCapacity('league', 1).valid, false);
 
-  for (const sz of [4, 8, 16, 32, 64, 128]) {
+  for (const sz of [4, 8, 16, 32, 64, 128, 256]) {
     assert.equal(validatePlayerCapacity('tournament', sz).valid, true);
   }
   assert.equal(validatePlayerCapacity('tournament', 6).valid, false);
-  assert.equal(validatePlayerCapacity('tournament', 256).valid, false);
+  assert.equal(validatePlayerCapacity('tournament', 256).valid, true);
 });
 
 test('Access code validation rejects expired codes and completed/cancelled events', () => {
