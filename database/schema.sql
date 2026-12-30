@@ -95,6 +95,8 @@ CREATE TABLE IF NOT EXISTS user_cosmetics (
   UNIQUE (user_id, cosmetic_key)
 );
 
+ALTER TABLE user_cosmetics ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE IF NOT EXISTS auth_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
