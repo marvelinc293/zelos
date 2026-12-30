@@ -1882,7 +1882,7 @@ installGameImageFallbacks(document);
       const registerGames = document.getElementById('registerFavoriteGames');
       if (registerGames) {
         registerGames.innerHTML = options;
-        document.getElementById('registerGamesMenu').innerHTML = state.games.map(g => '<label class="register-game-option"><input type="checkbox" value="' + g.id + '"><img src="'+safeText(g.icon_asset||'/default-game.svg')+'" alt=""><span>' + safeText(g.name) + '</span></label>').join('');
+        document.getElementById('registerGamesMenu').innerHTML = state.games.map(g => '<label class="register-game-option"><input type="checkbox" value="' + g.id + '"><img src="'+safeText(g.icon_asset||'/default-game.svg')+'" alt="'+safeText(g.name)+' logo"><span>' + safeText(g.name) + '</span></label>').join('');
         syncRegisterGamePicker();
       }
       document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
