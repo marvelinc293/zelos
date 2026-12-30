@@ -607,46 +607,94 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
 });
 
 async function ensureCapacityStarted(eventId) {
-  return withTransaction(async client => {
+  const jobs = await withTransaction(async client => {
     const locked = await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE', [eventId]);
     const event = locked.rows[0];
-    if (!event || event.status !== 'open') return false;
+    if (!event || event.status !== 'open') return [];
     const count = await client.query("SELECT COUNT(*)::int AS total FROM event_registrations WHERE event_id=$1 AND status='registered'", [event.id]);
-    if (Number(count.rows[0]?.total || 0) < Number(event.max_players || 0)) return false;
-    if (Number(event.guaranteed_prize_pool || 0) > 0 && !event.escrow_funded) return false;
-
+    const registeredCount = Number(count.rows[0]?.total || 0);
+    if (registeredCount < Number(event.max_players || 0) && new Date(event.starts_at).getTime() > Date.now()) return [];
+    if (registeredCount < 2 || (Number(event.guaranteed_prize_pool || 0) > 0 && !event.escrow_funded)) return [];
     const existing = await client.query('SELECT COUNT(*)::int AS total FROM matches WHERE event_id=$1', [event.id]);
-    if (Number(existing.rows[0]?.total || 0) > 0) {
-      await client.query("UPDATE events SET status='live', actual_started_at=COALESCE(actual_started_at,NOW()), updated_at=NOW() WHERE id=$1", [event.id]);
-      return true;
+    if (Number(existing.rows[0]?.total || 0) === 0) {
+      const registrations = await client.query("SELECT user_id FROM event_registrations WHERE event_id=$1 AND status='registered' ORDER BY registered_at ASC", [event.id]);
+      const playerIds = registrations.rows.map(row => row.user_id);
+      const fixtures = event.event_type === 'league' ? generateLeagueFixtures(playerIds) : generateKnockoutBracket(playerIds).fixtures;
+      const deadlines = new Map((Array.isArray(event.round_submission_deadlines) ? event.round_submission_deadlines : []).map(item => [Number(item.round_number), item.deadline_at]));
+      for (const fixture of fixtures) {
+        await client.query(`INSERT INTO matches (event_id,round_number,match_order,player_a_id,player_b_id,winner_id,status,submission_deadline)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [event.id,fixture.round_number,fixture.match_order,fixture.player_a_id,fixture.player_b_id,fixture.winner_id||null,fixture.status,deadlines.get(Number(fixture.round_number)) || fixture.submission_deadline || null]);
+      }
     }
-
-    const registrations = await client.query(
-      "SELECT user_id FROM event_registrations WHERE event_id=$1 AND status='registered' ORDER BY registered_at ASC",
-      [event.id]
-    );
-    const playerIds = registrations.rows.map(row => row.user_id);
-    if (playerIds.length < 2) return false;
-    const fixtures = event.event_type === 'league'
-      ? generateLeagueFixtures(playerIds)
-      : generateKnockoutBracket(playerIds).fixtures;
-    const deadlines = new Map((Array.isArray(event.round_submission_deadlines) ? event.round_submission_deadlines : [])
-      .map(item => [Number(item.round_number), item.deadline_at]));
-    for (const fixture of fixtures) {
-      await client.query(
-        `INSERT INTO matches (event_id,round_number,match_order,player_a_id,player_b_id,winner_id,status,submission_deadline)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [event.id,fixture.round_number,fixture.match_order,fixture.player_a_id,fixture.player_b_id,fixture.winner_id||null,fixture.status,
-          deadlines.get(Number(fixture.round_number)) || fixture.submission_deadline || null]
-      );
+    await client.query("UPDATE events SET status='live', actual_started_at=COALESCE(actual_started_at,NOW()), updated_at=NOW() WHERE id=$1", [event.id]);
+    const recipients = await client.query(`SELECT user_id FROM event_registrations WHERE event_id=$1 AND status='registered'
+      UNION SELECT user_id FROM event_spectators WHERE event_id=$1 UNION SELECT $2::uuid`, [event.id,event.host_id]);
+    const pushJobs=[];
+    for (const row of recipients.rows) {
+      const notice=await createNotification(client,row.user_id,{type:'tournament_started',title:'Tournament started',
+        body:event.title+' is now live. Open the tournament to follow its matches.',data:{event_id:event.id},
+        dedupeKey:'tournament-started:'+event.id});
+      pushJobs.push({userId:row.user_id,payload:{title:notice.title,body:notice.body,url:'/?event='+event.id,tag:'event-'+event.id}});
     }
-    await client.query(
-      "UPDATE events SET status='live', actual_started_at=COALESCE(actual_started_at,NOW()), updated_at=NOW() WHERE id=$1",
-      [event.id]
-    );
-    return true;
+    return pushJobs;
   });
+  await Promise.all(jobs.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
+  return jobs.length>0;
 }
+
+export async function processScheduledTournamentStarts() {
+  const due=await query("SELECT id FROM events WHERE status='open' AND starts_at<=NOW() ORDER BY starts_at ASC LIMIT 100");
+  let started=0;
+  for(const row of due.rows) {
+    try { if(await ensureCapacityStarted(row.id)) started+=1; }
+    catch(error) { console.error('Scheduled tournament start failed:',row.id,error?.message||error); }
+  }
+  return {checked:due.rows.length,started};
+}
+
+
+router.get('/:id/spectate-status', requireAuth, async (req,res) => {
+  try {
+    const found=await query(`SELECT e.visibility,e.status,
+      EXISTS(SELECT 1 FROM event_spectators s WHERE s.event_id=e.id AND s.user_id=$2) AS is_spectating,
+      (SELECT COUNT(*)::int FROM event_spectators s2 WHERE s2.event_id=e.id) AS spectator_count
+      FROM events e WHERE e.id=$1`,[req.params.id,req.user.id]);
+    if(!found.rows[0]) return res.status(404).json({error:'Tournament not found.'});
+    if(found.rows[0].visibility!=='public') return res.status(403).json({error:'Only public tournaments can be followed as a spectator.'});
+    return res.json({is_spectating:found.rows[0].is_spectating,spectator_count:found.rows[0].spectator_count});
+  } catch(err) { return res.status(500).json({error:'Could not load spectator status.'}); }
+});
+
+router.post('/:id/spectate', requireAuth, async (req,res) => {
+  try {
+    const result=await withTransaction(async client=>{
+      const found=await client.query('SELECT id,visibility,status FROM events WHERE id=$1 FOR UPDATE',[req.params.id]);
+      const event=found.rows[0];
+      if(!event) throw new Error('NOT_FOUND');
+      if(event.visibility!=='public') throw new Error('PRIVATE');
+      if(['completed','cancelled','archived'].includes(String(event.status))) throw new Error('ENDED');
+      const registered=await client.query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2 AND status='registered'",[event.id,req.user.id]);
+      if(registered.rows.length) throw new Error('REGISTERED');
+      await client.query('INSERT INTO event_spectators(event_id,user_id) VALUES($1,$2) ON CONFLICT(event_id,user_id) DO NOTHING',[event.id,req.user.id]);
+      const count=await client.query('SELECT COUNT(*)::int AS total FROM event_spectators WHERE event_id=$1',[event.id]);
+      return {spectator_count:count.rows[0].total};
+    });
+    return res.status(201).json({ok:true,is_spectating:true,...result});
+  } catch(err) {
+    const map={NOT_FOUND:[404,'Tournament not found.'],PRIVATE:[403,'Only public tournaments can be followed as a spectator.'],ENDED:[409,'This tournament has ended.'],REGISTERED:[409,'You are already registered as a player in this tournament.']};
+    const [code,message]=map[err.message]||[500,'Could not follow tournament.'];
+    return res.status(code).json({error:message});
+  }
+});
+
+router.delete('/:id/spectate', requireAuth, async (req,res) => {
+  try {
+    await query('DELETE FROM event_spectators WHERE event_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
+    const count=await query('SELECT COUNT(*)::int AS total FROM event_spectators WHERE event_id=$1',[req.params.id]);
+    return res.json({ok:true,is_spectating:false,spectator_count:count.rows[0].total});
+  } catch(err) { return res.status(500).json({error:'Could not unfollow tournament.'}); }
+});
 
 router.get('/:id', async (req, res) => {
   try {
@@ -872,7 +920,8 @@ router.post('/:id/start', requireAuth, async (req, res) => {
         [ev.id]
       );
       const pushJobs = [];
-      for (const userId of [...new Set([...playerIds,ev.host_id])]) {
+      const spectators=await client.query('SELECT user_id FROM event_spectators WHERE event_id=$1',[ev.id]);
+      for (const userId of [...new Set([...playerIds,...spectators.rows.map(row=>row.user_id),ev.host_id])]) {
         const notice = await createNotification(client,userId,{
           type:'tournament_started',title:'Tournament started',
           body:ev.title+' is now live. Your fixtures are ready.',
