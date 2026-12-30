@@ -628,6 +628,77 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:1050px){.container{grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);gap:18px}.home-ranking-section .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.navbar{height:66px}.nav-inner{padding:0 14px;gap:10px}.brand-name{font-size:16px}.brand-sub{font-size:8px}.container{display:block;padding:19px 13px 72px}.home-feature-section,.home-live-section,.home-ranking-section,.game-showcase-section{margin-bottom:18px}.home-live-section{padding:15px}.home-ranking-section,.game-showcase-section{padding:15px 12px}.home-ranking-section .grid{grid-template-columns:1fr}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.feature-carousel{grid-template-columns:1fr}.feature-card{min-height:245px}.panel.menu-section.is-open{margin-bottom:18px;padding:15px 12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+    /* ZELOS premium esports dashboard refresh */
+    :root { color-scheme: dark; }
+    main.container { display:grid; grid-template-columns:minmax(0,1fr) minmax(285px,340px); grid-template-areas:"spotlight live" "discover discover" "arenas arenas"; align-items:start; column-gap:22px; row-gap:24px; max-width:1440px; padding-top:28px; }
+    .home-feature-section { grid-area:spotlight; min-width:0; margin:0; }
+    .home-live-section { grid-area:live; min-width:0; margin:0; padding:20px; border:1px solid rgba(167,139,250,.22); border-radius:20px; background:radial-gradient(ellipse at 100% 0,rgba(124,58,237,.20),transparent 48%),linear-gradient(155deg,#171827,#0d111a 72%); box-shadow:0 18px 48px rgba(0,0,0,.18); }
+    .home-ranking-section { grid-area:discover; min-width:0; margin:0; padding:24px; border:1px solid rgba(167,139,250,.20); border-radius:20px; background:radial-gradient(ellipse at 100% 0,rgba(124,58,237,.13),transparent 42%),linear-gradient(145deg,#141824,#0c1018); }
+    .game-showcase-section { grid-area:arenas; min-width:0; margin:0; padding:24px; border:1px solid rgba(167,139,250,.18); border-radius:20px; background:linear-gradient(145deg,#111a26,#0b1018); }
+    .home-section-heading { margin-bottom:18px; }
+    .home-section-heading h1,.home-section-heading h2 { color:#f5f3ff; letter-spacing:-.6px; }
+    .home-section-heading p { color:#a4a9b8; line-height:1.55; }
+    .feature-carousel { display:block; }
+    .feature-card { min-height:330px; border-radius:18px; border-color:rgba(255,255,255,.12); box-shadow:0 18px 44px rgba(0,0,0,.24); }
+    .feature-card-content { padding:22px; }
+    .feature-card h3 { font-size:clamp(21px,2.2vw,29px); letter-spacing:-.6px; }
+    .spotlight-empty { position:relative; min-height:330px; overflow:hidden; display:flex; align-items:end; isolation:isolate; border:1px solid rgba(167,139,250,.25); border-radius:18px; background:radial-gradient(ellipse at 76% 15%,rgba(139,92,246,.38),transparent 40%),linear-gradient(125deg,#171a2a,#0c1018 65%); }
+    .spotlight-empty:after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,rgba(8,11,18,.96) 0%,rgba(8,11,18,.72) 58%,rgba(8,11,18,.1) 100%); }
+    .spotlight-empty-art { position:absolute; z-index:-2; right:-2%; top:-9%; width:57%; height:115%; background:radial-gradient(ellipse at 50% 40%,rgba(167,139,250,.35),transparent 57%),linear-gradient(135deg,transparent 28%,rgba(124,58,237,.2)); transform:skewX(-12deg); }
+    .spotlight-empty-copy { max-width:560px; padding:30px; display:grid; gap:12px; }
+    .spotlight-empty-copy h3 { color:#fff; font-size:clamp(25px,3vw,38px); line-height:1.08; letter-spacing:-1.2px; }
+    .spotlight-empty-copy p,.live-empty p { color:#aab1c1; font-size:13px; line-height:1.65; max-width:460px; }
+    .spotlight-empty-copy .btn-gold { justify-self:start; min-height:42px; padding:0 18px; }
+    .live-carousel { display:grid; grid-template-columns:1fr; gap:12px; }
+    .live-card { grid-template-columns:104px minmax(0,1fr); gap:11px; padding:10px; background:rgba(7,10,17,.68); border-color:rgba(255,255,255,.09); }
+    .live-card-media { width:104px; min-height:102px; }
+    .live-card h3 { color:#f5f3ff; font-size:14px; }
+    .live-empty { min-height:260px; padding:22px; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:13px; border:1px dashed rgba(167,139,250,.30); border-radius:14px; background:rgba(6,9,16,.48); }
+    .live-empty h3 { color:#f5f3ff; font-size:20px; }
+    .live-empty .quiet-button { width:auto; margin-top:6px; }
+    .home-ranking-section .category-tab { background:#0b1019; border-color:rgba(255,255,255,.10); color:#aab1c1; }
+    .home-ranking-section .category-tab.active { background:rgba(139,92,246,.22); border-color:#9b7af4; color:#e1d5ff; }
+    .home-ranking-section .grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+    .home-ranking-section #eventsGrid .card { background:#101722; border-color:rgba(255,255,255,.09); }
+    .home-ranking-section #eventsGrid .card-title { color:#f5f3ff; }
+    .home-ranking-section #eventsGrid .card-meta { color:#a4a9b8; }
+    .game-showcase-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px; }
+    .game-showcase-card { min-height:230px; border-color:rgba(255,255,255,.10); box-shadow:0 12px 28px rgba(0,0,0,.20); }
+    .game-showcase-info { padding:15px; }
+    .game-host-button { min-height:38px; border-radius:8px; border:1px solid rgba(196,181,253,.38); background:linear-gradient(105deg,#6d45c6,#a78bfa); color:#fff; font-weight:800; font-size:11px; cursor:pointer; }
+    .game-host-button:hover,.quiet-button:hover,.btn-gold:hover { filter:brightness(1.12); transform:translateY(-1px); }
+    .navbar { background:rgba(8,11,18,.96); border-bottom-color:rgba(167,139,250,.16); }
+    .brand { display:flex; }
+    .nav-inner { max-width:1440px; }
+    .menu-toggle { background:#151326; border-color:rgba(167,139,250,.4); }
+    .menu-toggle span { color:#c4b5fd; }
+    .btn-gold { background:linear-gradient(110deg,#7047c8,#a78bfa)!important; color:#fff!important; border:1px solid rgba(221,210,255,.25); box-shadow:0 7px 18px rgba(103,72,190,.22); }
+    .quiet-button { background:#171a29; border-color:rgba(167,139,250,.24); color:#d6c8ff; }
+    .auth-shell { background:radial-gradient(ellipse at 10% 0,rgba(139,92,246,.24),transparent 42%),#0c1018; border-color:rgba(167,139,250,.30); }
+    .auth-card { background:#111722; }
+    .auth-submit { background:linear-gradient(110deg,#7047c8,#a78bfa); color:#fff; }
+    .register-step[hidden] { display:none!important; }
+    @media(max-width:1000px) { main.container { grid-template-columns:minmax(0,1fr) 300px; column-gap:16px; } .game-showcase-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .home-ranking-section .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:720px) {
+      main.container { display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"spotlight" "live" "discover" "arenas"; row-gap:18px; padding:18px 12px 76px; }
+      .home-live-section,.home-ranking-section,.game-showcase-section { padding:16px 13px; }
+      .home-section-heading { align-items:flex-start; }
+      .feature-card,.spotlight-empty { min-height:275px; }
+      .spotlight-empty-copy { padding:22px 18px; }
+      .live-empty { min-height:180px; }
+      .home-ranking-section .grid { grid-template-columns:1fr; }
+      .game-showcase-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      .game-showcase-card { min-height:190px; }
+      .game-host-button { font-size:10px; padding:7px 8px; }
+      .brand { display:flex!important; }
+      .brand-sub { display:none; }
+      .nav-inner { padding:8px 10px; }
+      .nav-actions { gap:6px; }
+      .nav-right .zp-pill { max-width:112px; }
+      .nav-right .profile-chip { max-width:92px; }
+    }
+    @media(max-width:390px) { .game-showcase-grid { grid-template-columns:1fr; } .game-showcase-card { min-height:205px; } }
   </style>
 </head>
 <body>
@@ -1025,19 +1096,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
         const reward=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' prize pool':'3 / 2 / 1 ZELOS Points';
         return '<article class="feature-card"><img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background" loading="lazy"><div class="feature-game feature-game-badge"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo"><span>'+safeText(ev.game_name)+'</span></div><div class="feature-card-content"><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
-      }).join(''):'<div class="carousel-empty">No public tournaments or leagues have been published yet.</div>';
+      }).join(''):'<article class="spotlight-empty"><div class="spotlight-empty-art" aria-hidden="true"></div><div class="spotlight-empty-copy"><span class="eyebrow">YOUR NEXT MATCH STARTS HERE</span><h3>Build your competitive legacy.</h3><p>No public tournaments have been published yet. Explore the game arenas or create the first competition for your community.</p><button type="button" class="btn-gold" id="emptyCreateTournament">Create a tournament</button></div></article>';
       document.querySelectorAll('#featuredPagination .carousel-page').forEach(x=>x.remove());
       document.getElementById('featuredPagination').innerHTML=Array.from({length:totalPages},(_,i)=>'<button type="button" class="carousel-page '+(i===featuredPage?'active':'')+'" data-page="'+i+'" aria-label="Featured page '+(i+1)+'"></button>').join('');
       document.querySelectorAll('#featuredPagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{featuredPage=Number(b.dataset.page);renderHomeCarousels();}));
       document.querySelectorAll('.feature-open').forEach(b=>b.addEventListener('click',()=>openEventDetails(b.dataset.id)));
+      document.getElementById('emptyCreateTournament')?.addEventListener('click',()=>{if(!state.user){openAuth('login');return;}navigateMenuPage('createEventPanel');});
       const live=state.events.filter(ev=>ev.status==='live'||ev.has_live_stream).sort((a,b)=>Number(Boolean(b.has_live_stream))-Number(Boolean(a.has_live_stream))||new Date(a.starts_at)-new Date(b.starts_at));
       const livePages=Math.max(1,Math.ceil(live.length/2));livePage=Math.min(livePage,livePages-1);
       const liveItems=live.slice(livePage*2,(livePage+1)*2);
       document.getElementById('liveCarousel').innerHTML=liveItems.length?liveItems.map(ev=>{
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
         return '<article class="live-card"><div class="live-card-media"><img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background"><span class="live-game-badge"><img src="'+safeText(asset)+'" alt=""> <span>'+safeText(ev.game_name)+'</span></span></div><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p>'+(ev.live_stream_url?'<a class="quiet-button" href="'+safeText(ev.live_stream_url)+'" target="_blank" rel="noopener noreferrer">Watch live stream</a>':'<button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button>')+'</div></article>';
-      }).join(''):'<div class="carousel-empty">No live leagues or streams at the moment. Check back for the next match.</div>';
+      }).join(''):'<article class="live-empty"><span class="live-label">LIVE ARENA</span><h3>Nothing live right now.</h3><p>When a competition starts or a host publishes a stream, it will appear here.</p><button type="button" class="quiet-button" id="liveExploreTournaments">Explore tournaments</button></article>';
       document.getElementById('livePagination').innerHTML=Array.from({length:livePages},(_,i)=>'<button type="button" class="carousel-page '+(i===livePage?'active':'')+'" data-page="'+i+'" aria-label="Live page '+(i+1)+'"></button>').join('');
+      document.getElementById('liveExploreTournaments')?.addEventListener('click',()=>{activeTournamentCategory='latest';renderEvents();navigateMenuPage('eventsGrid');});
       document.querySelectorAll('#livePagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{livePage=Number(b.dataset.page);renderHomeCarousels();}));
       document.querySelectorAll('.live-open').forEach(b=>b.addEventListener('click',()=>openEventDetails(b.dataset.id)));
     }
@@ -1385,14 +1458,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     let registerStepIndex = 0;
     function showRegisterStep(index) {
       registerStepIndex = Math.max(0, Math.min(index, registerSteps.length - 1));
-      registerSteps.forEach((step, i) => step.hidden = i !== registerStepIndex);
+      registerSteps.forEach((step, i) => {
+        const active = i === registerStepIndex;
+        step.hidden = !active;
+        step.querySelectorAll('input,select,textarea').forEach(control => {
+          if (control.dataset.registerRequired === undefined) control.dataset.registerRequired = control.required ? 'true' : 'false';
+          control.required = active && control.dataset.registerRequired === 'true';
+        });
+      });
       document.getElementById('registerNext').hidden = registerStepIndex === registerSteps.length - 1;
       document.getElementById('registerCreate').hidden = registerStepIndex !== registerSteps.length - 1;
       document.getElementById('registerProgressBar').style.width = ((registerStepIndex + 1) / registerSteps.length * 100) + '%';
     }
     document.getElementById('registerNext').addEventListener('click', () => {
-      const control = registerSteps[registerStepIndex].querySelector('input,select');
-      if (control && !control.checkValidity()) { control.reportValidity(); return; }
+      const controls = Array.from(registerSteps[registerStepIndex].querySelectorAll('input,select,textarea')).filter(control => !control.disabled);
+      const control = controls.find(item => !item.checkValidity());
+      if (control) { control.reportValidity(); return; }
       if (registerStepIndex === 5 && !document.getElementById('registerFavoriteGames').selectedOptions.length) {
         notify('Choose at least one favourite game to continue.', 'error'); return;
       }
@@ -1566,6 +1647,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     function updatePrizeTotal(){const t=['prizeFirst','prizeSecond','prizeThird'].reduce((s,id)=>s+Math.max(0,Number(document.getElementById(id).value)||0),0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
     ['prizeFirst','prizeSecond','prizeThird'].forEach(id=>document.getElementById(id).addEventListener('input',updatePrizeTotal));
     const defaultAccents=['green','grey','pink','purple'];
+    const themePreferenceKey='zelos_theme_v2';
     function applyTheme(){
       const mode=document.getElementById('themeMode').value;
       const selected=Array.from(document.querySelectorAll('#themeColours input:checked')).map(x=>x.value);
@@ -1577,9 +1659,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       root.style.setProperty('--gold-soft',palette[first]+'26');root.style.setProperty('--border-strong',palette[first]+'70');
       root.style.setProperty('--zelos-accent-gradient','linear-gradient(120deg,'+accents.map(c=>palette[c]).join(',')+')');
       document.querySelectorAll('.btn-gold').forEach(b=>b.style.background='var(--zelos-accent-gradient)');
-      localStorage.setItem('zelos_theme',mode);localStorage.setItem('zelos_accents',JSON.stringify(accents));
+      localStorage.setItem(themePreferenceKey,mode);localStorage.setItem('zelos_accents',JSON.stringify(accents));
     }
-    document.getElementById('themeMode').value=localStorage.getItem('zelos_theme')||'dark';
+    document.getElementById('themeMode').value=localStorage.getItem(themePreferenceKey)||'dark';
     let savedAccents=defaultAccents;try{const parsed=JSON.parse(localStorage.getItem('zelos_accents')||'null');if(Array.isArray(parsed)&&parsed.length)savedAccents=parsed.filter(c=>['green','grey','pink','purple','blue','yellow'].includes(c));}catch{}
     document.querySelectorAll('#themeColours input').forEach(x=>x.checked=savedAccents.includes(x.value));
     applyTheme();document.getElementById('themeMode').addEventListener('change',applyTheme);
