@@ -749,7 +749,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       .profile-actions{display:grid;grid-template-columns:minmax(0,1fr)}
       .profile-actions button{width:100%;flex:none}
     }
-  </style>
+  
+    /* ZELOS wallet artwork and coin-first purchase cards. */
+    .zp-wallet-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:220px;margin:4px 0 18px;padding:24px 26px;overflow:hidden;border:1px solid rgba(245,183,49,.25);border-radius:18px;background:radial-gradient(ellipse at 80% 55%,rgba(205,139,23,.2),transparent 42%),linear-gradient(120deg,#111a2c,#0b1020 65%,#19152a)}
+    .zp-wallet-copy{position:relative;z-index:1;max-width:470px}.zp-wallet-copy h2{margin:8px 0;font-size:clamp(23px,3vw,32px);line-height:1.12;color:#fff}.zp-wallet-copy p{max-width:390px;color:var(--text-secondary);font-size:13px;line-height:1.6}
+    .zp-wallet-pouch{width:min(35%,245px);max-height:205px;object-fit:contain;filter:drop-shadow(0 14px 20px rgba(0,0,0,.32));flex:0 0 auto}
+    .zp-wallet-rate{display:inline-flex;align-items:center;gap:8px;margin-top:15px;padding:7px 11px;border:1px solid rgba(255,197,47,.28);border-radius:999px;background:rgba(255,193,43,.08);color:#ffdb78;font-size:12px;font-weight:800}.zp-wallet-rate img{width:22px;height:22px}.zp-wallet-rate small{color:#c6c9d1;font-weight:500}
+    .zp-balance-card{position:relative;overflow:hidden}.zp-stat-label{display:flex;align-items:center;gap:8px;color:var(--text-secondary);font-size:12px}.zp-stat-label img{width:25px;height:25px}.zp-balance-card>strong{display:block;margin-top:7px}
+    .zp-package-card{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:14px!important;background:linear-gradient(145deg,#171d2a,#101522);border-color:rgba(255,197,47,.17)}.zp-package-coin{width:42px;height:42px;object-fit:contain;flex:0 0 42px}.zp-package-card>div{min-width:0;flex:1}.zp-package-card>div strong{font-size:16px}.zp-package-card>div p{margin-top:5px;color:#ffdb78;font-weight:700}.zp-package-card .btn-gold{flex:0 0 auto}
+    .zp-pill img{width:19px;height:19px;object-fit:contain}
+    @media(max-width:600px){.zp-wallet-hero{min-height:170px;padding:18px 15px;gap:5px}.zp-wallet-copy{max-width:68%}.zp-wallet-copy h2{font-size:22px}.zp-wallet-copy p{font-size:12px}.zp-wallet-pouch{width:34%;max-height:145px;margin-right:-5px}.zp-wallet-rate{font-size:10px;padding:5px 8px;gap:5px}.zp-wallet-rate small{display:block}.zp-package-card{gap:9px;padding:11px!important}.zp-package-coin{width:34px;height:34px;flex-basis:34px}.zp-package-card>div strong{font-size:14px}.zp-package-card .btn-gold{padding:0 10px;font-size:11px}}
+</style>
 </head>
 <body>
   <header class="navbar">
@@ -778,7 +788,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
       <div class="nav-actions nav-right">
         <button type="button" class="zp-pill" id="zpBtn">
-          <img src="/coin.webp" alt="ZP" width="16" height="16" style="border-radius:50%;object-fit:cover;" />
+          <img src="/zp-coin.svg" alt="ZELOS Point coin" width="19" height="19" />
           <span id="zpText">0 ZP</span>
         </button>
         <button type="button" class="profile-chip" id="authBtn">Sign In</button><div class="profile-menu" id="profileMenu" hidden><button type="button" id="openMyProfile">My profile</button><button type="button" id="editMyProfile">Edit profile</button><button type="button" id="deleteMyAccount">Delete account</button><button type="button" id="logoutButton">Log out</button></div>
@@ -841,8 +851,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
 
     <section class="panel menu-section requires-auth" id="walletPanel">
-      <div class="home-section-heading"><div><span class="eyebrow">ZELOS WALLET</span><h2>Wallet and ZP</h2><p>Buy ZELOS Points securely and review your balance.</p></div></div>
-      <div id="walletSummary" class="stats-grid"><article class="stat-card"><strong id="walletZpBalance">—</strong><span>ZELOS Points</span></article><article class="stat-card"><strong id="walletNairaBalance">₦0.00</strong><span>Wallet balance</span></article></div>
+      <div class="zp-wallet-hero">
+        <div class="zp-wallet-copy"><span class="eyebrow">ZELOS WALLET</span><h2>Make every match count.</h2><p>Top up your ZELOS Points, unlock tournament entries and personalise your gaming profile.</p><div class="zp-wallet-rate"><img src="/zp-coin.svg" alt="" aria-hidden="true"><span>20 ZP = ₦1,100 <small>· ₦55 per ZP</small></span></div></div>
+        <img class="zp-wallet-pouch" src="/zp-pouch.svg" alt="A ZELOS coin pouch overflowing with gold ZP coins">
+      </div>
+      <div id="walletSummary" class="stats-grid"><article class="stat-card zp-balance-card"><div class="zp-stat-label"><img src="/zp-coin.svg" alt="" aria-hidden="true"><span>ZELOS Points</span></div><strong id="walletZpBalance">—</strong></article><article class="stat-card"><span>Wallet balance</span><strong id="walletNairaBalance">₦0.00</strong></article></div>
       <p class="auth-note">Confirmed rate: 20 ZP = ₦1,100 (₦55 per ZP). Payments are processed through Paystack using supported card and bank-transfer options.</p>
       <div id="zpPackages" class="form-grid"></div>
       <div id="walletPaymentNotice" class="auth-note" role="status"></div>
@@ -1482,7 +1495,7 @@ installGameImageFallbacks(document);
         const [wallet,points,packages]=await Promise.all([api('/api/profiles/me/wallet'),api('/api/points/history'),api('/api/points/packages')]);
         document.getElementById('walletZpBalance').textContent=(points.balance||0)+' ZP';
         document.getElementById('walletNairaBalance').textContent='₦'+Number(wallet.wallet?.balance||0).toLocaleString('en-NG',{minimumFractionDigits:2});
-        document.getElementById('zpPackages').innerHTML=(packages.packages||[]).map(p=>'<article class="panel"><strong>'+p.points+' ZP</strong><p>₦'+Number(p.amount_ngn).toLocaleString('en-NG')+'</p><button type="button" class="btn-gold buy-zp" data-points="'+p.points+'" '+(!packages.live_checkout_enabled?'disabled':'')+'>Buy ZP</button></article>').join('');
+        document.getElementById('zpPackages').innerHTML=(packages.packages||[]).map(p=>'<article class="panel zp-package-card"><img src="/zp-coin.svg" alt="ZELOS coin" class="zp-package-coin"><div><strong>'+p.points+' ZP</strong><p>₦'+Number(p.amount_ngn).toLocaleString('en-NG')+'</p></div><button type="button" class="btn-gold buy-zp" data-points="'+p.points+'" '+(!packages.live_checkout_enabled?'disabled':'')+'>Buy ZP</button></article>').join('');
         document.getElementById('walletPaymentNotice').textContent=packages.live_checkout_enabled?'Choose a package to continue to Paystack.':'Paystack checkout is awaiting secure provider credentials. Your ZP balance and pricing are ready.';
         document.getElementById('walletHistory').innerHTML=(points.transactions||[]).slice(0,12).map(t=>'<div class="card-meta">'+safeText(t.reason)+' · '+(Number(t.delta)>0?'+':'')+safeText(t.delta)+' ZP · '+new Date(t.created_at).toLocaleDateString()+'</div>').join('')||'No ZP activity yet.';
         document.querySelectorAll('.buy-zp').forEach(btn=>btn.addEventListener('click',async()=>{
