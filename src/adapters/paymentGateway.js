@@ -31,6 +31,7 @@ export class PaymentGatewayAdapter {
         email,
         amount: Math.round(numericAmount * 100),
         currency: 'NGN',
+        channels: ['card', 'bank_transfer'],
         reference,
         callback_url: callbackUrl,
         metadata,
