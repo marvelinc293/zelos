@@ -46,6 +46,11 @@ const steamApps = {
 };
 
 async function getOnlineGameArtwork(name, slug) {
+  // Official First Touch Games DLS 27 trailer artwork featuring the current cover stars.
+  if (slug === 'dream-league-soccer') {
+    const cover = 'https://i.ytimg.com/vi/Vt8z4bYP0Zo/maxresdefault.jpg';
+    return { cover, icon: cover, source: 'First Touch Games DLS 27 official trailer' };
+  }
   const key = normalizeGameTitle(slug || name);
   if (onlineArtworkCache.has(key)) return onlineArtworkCache.get(key);
   const promise = (async () => {
@@ -189,7 +194,7 @@ router.get('/', async (req, res) => {
       params
     );
 
-    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo&v=4',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover&v=4'}));
+    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo&v=6',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover&v=6'}));
     return res.json({ games, count: games.length });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load games catalog.', detail: err.message });
