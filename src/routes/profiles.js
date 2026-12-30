@@ -97,7 +97,7 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
         FROM event_registrations er JOIN events e ON e.id=er.event_id
         WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[req.user.id]),
-      query(`SELECT g.id,g.name,g.icon_url,g.cover_url FROM user_favorite_games ufg
+      query(`SELECT g.id,g.name FROM user_favorite_games ufg
              JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name`,[req.user.id])
     ]);
     const medalMap=new Map(gameMedals.rows.map(row=>[Number(row.game_id),row]));
@@ -171,7 +171,7 @@ router.patch('/me', requireAuth, async (req, res) => {
         }
       }
       const updated=await client.query('SELECT id,username,display_name,email,role,avatar_url,unique_player_id,email_verified,username_color FROM users WHERE id=$1',[req.user.id]);
-      const favorites=await client.query('SELECT g.id,g.name,g.icon_url,g.cover_url FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',[req.user.id]);
+      const favorites=await client.query('SELECT g.id,g.name FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',[req.user.id]);
       return {user:updated.rows[0],favorite_games:favorites.rows};
     });
     return res.json(result);
