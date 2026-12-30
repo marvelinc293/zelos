@@ -18,7 +18,8 @@
     .store-item h4{font-size:15px}.store-item p{font-size:12px;color:var(--text-secondary)}
     .store-item .btn-gold{width:100%;min-height:42px;height:auto;background:#7c3aed;color:#fff}
     .store-item .btn-gold:disabled{opacity:.55;cursor:not-allowed}
-    .google-signin-slot{display:flex;justify-content:center;min-height:42px;margin:8px 0 16px}
+    .google-signin-slot{display:flex;justify-content:flex-start;align-items:center;direction:ltr;width:100%;min-height:44px;margin:8px 0 16px}
+    .google-signin-slot iframe{max-width:100%}
     .google-signin-slot .google-unavailable{width:100%;padding:12px;border:1px solid #303747;border-radius:9px;text-align:center;color:#a8afbd;font-size:13px;background:#090d14}
     #siteLanguage{min-width:190px}
   `;
@@ -97,7 +98,7 @@
       script.defer = true;
       script.onload = () => {
         window.google.accounts.id.initialize({ client_id: config.client_id, callback: window.zelosGoogleCallback, auto_select: false });
-        slots.forEach(slot => window.google.accounts.id.renderButton(slot, { theme: 'filled_black', size: 'large', shape: 'rectangular', text: 'continue_with', width: Math.min(420, slot.clientWidth || 420) }));
+        slots.forEach(slot => { slot.setAttribute('dir','ltr'); slot.style.direction='ltr'; slot.style.justifyContent='flex-start'; window.google.accounts.id.renderButton(slot, { theme: 'filled_black', size: 'large', shape: 'rectangular', text: 'continue_with', logo_alignment: 'left', locale: 'en', width: Math.min(420, slot.clientWidth || 420) }); });
       };
       document.head.appendChild(script);
     } catch {
