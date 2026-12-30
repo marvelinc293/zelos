@@ -8,6 +8,8 @@ import { deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 
+const opponentIdForReview = (match, userId) => match.player_a_id === userId ? match.player_b_id : match.player_a_id;
+
 router.get('/:id', async (req, res) => {
   try {
     const matchRes = await query('SELECT * FROM matches WHERE id = $1', [req.params.id]);
@@ -96,32 +98,13 @@ router.post(
       );
       const otherSub = existingSubsRes.rows.find((s) => s.submitted_by !== req.user.id);
 
-      let aiVerdict;
-      try {
-        aiVerdict = await verifyMatchScreenshotWithHelium({
-          gameName: match.game_name,
-          matchFormat: match.default_match_format,
-          verificationInstructions: match.verification_instructions,
-          playerAClaim: match.player_a_id === req.user.id ? scoreA : otherSub?.claimed_score_a ?? null,
-          playerBClaim: match.player_b_id === req.user.id ? scoreB : otherSub?.claimed_score_b ?? null,
-          imageBuffer: req.file.buffer,
-          mimeType: req.file.mimetype,
-        });
-      } catch (aiError) {
-        // A temporary Gemini outage or model/API rejection must not discard a valid player submission.
-        console.error('ZELOS AI referee unavailable; submission queued for human review:', aiError.message);
-        aiVerdict = {
-          status: 'needs_review',
-          confidence: 0,
-          extracted_score: { player_a: null, player_b: null },
-          checks: {
-            game_ui_consistent: false,
-            score_matches: false,
-            possible_manipulation: false,
-          },
-          reason: 'AI referee could not complete this check. The screenshot and claimed score were submitted for human review.',
-        };
-      }
+      const aiVerdict = {
+        status: 'needs_review',
+        confidence: 0,
+        extracted_score: { player_a: null, player_b: null },
+        checks: { game_ui_consistent: false, score_matches: false, possible_manipulation: false },
+        reason: 'Submission saved. AI referee review is running in the background.',
+      };
 
       const screenshotDataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
 
@@ -180,6 +163,82 @@ router.post(
         );
 
         return { submission:subIns.rows[0], match:matchUpdate.rows[0] };
+      });
+
+      // Return the saved submission immediately. AI review must never hold the upload request open.
+      setImmediate(async () => {
+        try {
+          const verdict = await verifyMatchScreenshotWithHelium({
+            gameName: match.game_name,
+            matchFormat: match.default_match_format,
+            verificationInstructions: match.verification_instructions,
+            playerAClaim: match.player_a_id === req.user.id ? scoreA : otherSub?.claimed_score_a ?? null,
+            playerBClaim: match.player_b_id === req.user.id ? scoreB : otherSub?.claimed_score_b ?? null,
+            imageBuffer: req.file.buffer,
+            mimeType: req.file.mimetype,
+          });
+          await query(
+            `UPDATE match_submissions
+             SET ai_status=$1, ai_confidence=$2, ai_raw_json=$3::jsonb
+             WHERE id=$4`,
+            [verdict.status, verdict.confidence, JSON.stringify(verdict), saved.submission.id]
+          );
+          const allSubs = await query(
+            'SELECT DISTINCT ON (submitted_by) submitted_by, claimed_score_a, claimed_score_b, ai_status FROM match_submissions WHERE match_id=$1 ORDER BY submitted_by, created_at DESC',
+            [match.id]
+          );
+          const byPlayer = new Map(allSubs.rows.map(row => [row.submitted_by, row]));
+          const subA = byPlayer.get(match.player_a_id);
+          const subB = byPlayer.get(match.player_b_id);
+          const haveBoth = Boolean(subA && subB);
+          const scoresAgree = haveBoth &&
+            Number(subA.claimed_score_a) === Number(subB.claimed_score_a) &&
+            Number(subA.claimed_score_b) === Number(subB.claimed_score_b);
+          const bothApproved = haveBoth && subA.ai_status === 'approved' && subB.ai_status === 'approved';
+          const disputed = haveBoth && (!scoresAgree || subA.ai_status === 'disputed' || subB.ai_status === 'disputed');
+          const finalStatus = disputed ? 'disputed' :
+            scoresAgree && bothApproved
+              ? (Number(subA.claimed_score_a) === Number(subA.claimed_score_b) ? 'draw' : 'completed')
+              : 'awaiting_verification';
+          const scoreAValue = ['completed','draw'].includes(finalStatus) ? Number(subA.claimed_score_a) : null;
+          const scoreBValue = ['completed','draw'].includes(finalStatus) ? Number(subA.claimed_score_b) : null;
+          const winnerId = finalStatus === 'completed'
+            ? (scoreAValue > scoreBValue ? match.player_a_id : match.player_b_id)
+            : null;
+          await query(
+            `UPDATE matches SET status=$1, score_a=$2, score_b=$3, winner_id=$4,
+               resolved_at=CASE WHEN $5 THEN NOW() ELSE resolved_at END
+             WHERE id=$6`,
+            [finalStatus, scoreAValue, scoreBValue, winnerId,
+              ['completed','draw'].includes(finalStatus), match.id]
+          );
+          await query(
+            `INSERT INTO match_audit_log (match_id, actor_id, action, previous_state, new_state, reason)
+             VALUES ($1,$2,'ai_review_completed',$3::jsonb,$4::jsonb,$5)`,
+            [match.id, req.user.id,
+              JSON.stringify({status:'awaiting_verification'}),
+              JSON.stringify({status:finalStatus,ai_status:verdict.status,scoreA:scoreAValue,scoreB:scoreBValue,winner_id:winnerId}),
+              verdict.reason]
+          );
+          if (opponentIdForReview(match, req.user.id)) {
+            const opponent = opponentIdForReview(match, req.user.id);
+            const body = finalStatus === 'completed' || finalStatus === 'draw'
+              ? 'The AI referee approved both matching match submissions.'
+              : finalStatus === 'disputed'
+                ? 'The match result needs manual review because the submissions conflict or were flagged.'
+                : 'The AI referee review finished. The match is awaiting the remaining player or moderator verification.';
+            await query(
+              `INSERT INTO notifications (user_id,type,title,message,body,data)
+               VALUES ($1,'match_result_review',$2,$3,$3,$4::jsonb)`,
+              [opponent, 'Match review update', body, JSON.stringify({match_id:match.id,event_id:match.event_id})]
+            );
+            await deliverPush(opponent,{title:'Match review update',body,url:'/?match='+match.id,tag:'match-review-'+match.id}).catch(()=>null);
+          }
+        } catch (reviewError) {
+          console.error('ZELOS background AI review failed; submission remains saved for human review:', {
+            matchId: match.id, submissionId: saved.submission.id, message: reviewError.message,
+          });
+        }
       });
 
       const opponentId = match.player_a_id === req.user.id ? match.player_b_id : match.player_a_id;
