@@ -4,11 +4,70 @@ import { requireAuth } from '../middleware/auth.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 import { computeFileHash, runDeterministicChecks, verifyMatchScreenshotWithHelium } from '../lib/aiReferee.js';
 import { computeNextPenalty, resolveMatchByDeadline } from '../lib/matchService.js';
-import { deliverPush } from '../lib/notifications.js';
+import { createNotification, deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 
+
 const opponentIdForReview = (match, userId) => match.player_a_id === userId ? match.player_b_id : match.player_a_id;
+
+async function applyConfirmedMatchOutcome(matchId) {
+  const outcome = await withTransaction(async client => {
+    const found = await client.query(
+      `SELECT m.*, e.title AS event_title, e.event_type, e.host_id, g.default_match_format
+       FROM matches m JOIN events e ON e.id=m.event_id JOIN games g ON g.id=e.game_id
+       WHERE m.id=$1 FOR UPDATE OF m`, [matchId]);
+    const match=found.rows[0];
+    if(!match || !['completed','draw'].includes(match.status)) return null;
+    const participants=await client.query(
+      `SELECT er.user_id,er.team_name,er.team_logo_url,u.username,u.display_name
+       FROM event_registrations er JOIN users u ON u.id=er.user_id
+       WHERE er.event_id=$1 AND er.user_id=ANY($2::uuid[])`,
+      [match.event_id,[match.player_a_id,match.player_b_id].filter(Boolean)]);
+    const byId=new Map(participants.rows.map(p=>[p.user_id,p]));
+    const winner=match.winner_id?byId.get(match.winner_id):null;
+    const loserId=match.winner_id?(match.winner_id===match.player_a_id?match.player_b_id:match.player_a_id):null;
+    const format=String(match.default_match_format||'').toLowerCase();
+    const knockout=match.event_type!=='league'&&!/(round.?robin|league|swiss|cumulative|points|battle.?royale)/i.test(format);
+    let advanced=false;
+    if(knockout&&match.status==='completed'&&match.winner_id&&match.round_number) {
+      const next=await client.query(
+        `SELECT id FROM matches WHERE event_id=$1 AND round_number=$2 AND match_order=$3 FOR UPDATE`,
+        [match.event_id,Number(match.round_number)+1,Math.ceil(Number(match.match_order)/2)]);
+      if(next.rows[0]) {
+        const slotResult=Number(match.match_order)%2===1
+          ? await client.query(`UPDATE matches SET player_a_id=$1 WHERE id=$2 AND (player_a_id IS NULL OR player_a_id=$1) RETURNING id`,[match.winner_id,next.rows[0].id])
+          : await client.query(`UPDATE matches SET player_b_id=$1 WHERE id=$2 AND (player_b_id IS NULL OR player_b_id=$1) RETURNING id`,[match.winner_id,next.rows[0].id]);
+        advanced=slotResult.rowCount>0;
+      }
+    }
+    const recipients=await client.query(
+      `SELECT user_id FROM event_registrations WHERE event_id=$1 AND status='registered'
+       UNION SELECT user_id FROM event_spectators WHERE event_id=$1
+       UNION SELECT user_id FROM match_spectators WHERE match_id=$2
+       UNION SELECT $3::uuid`,[match.event_id,match.id,match.host_id]);
+    const loser=loserId?byId.get(loserId):null;
+    const winnerName=winner?.team_name||winner?.display_name||winner?.username||'Winner';
+    const loserName=loser?.team_name||loser?.display_name||loser?.username||'Opponent';
+    const score=String(match.score_a)+'–'+String(match.score_b);
+    const body=match.status==='draw'?match.event_title+': '+score+' draw confirmed.':
+      match.event_title+': '+winnerName+' defeated '+loserName+' ('+score+').'+(advanced?' Winner advanced to the next round.':'');
+    const jobs=[];
+    for(const row of recipients.rows) {
+      const notice=await createNotification(client,row.user_id,{
+        type:'match_result_confirmed',title:'Confirmed match result',body,
+        data:{event_id:match.event_id,match_id:match.id,round_number:match.round_number,
+          score_a:match.score_a,score_b:match.score_b,winner_id:match.winner_id,
+          eliminated_user_id:loserId,advanced},
+        dedupeKey:'match-result:'+match.id});
+      if(notice) jobs.push({userId:row.user_id,payload:{title:notice.title,body:notice.body,
+        url:'/?event='+match.event_id,tag:'match-result-'+match.id}});
+    }
+    return {jobs};
+  });
+  if(outcome?.jobs?.length) await Promise.all(outcome.jobs.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
+  return outcome;
+}
 
 router.get('/:id', async (req, res) => {
   try {
@@ -215,6 +274,7 @@ router.post(
           );
           await query(
             `INSERT INTO match_audit_log (match_id, actor_id, action, previous_state, new_state, reason)
+          if (['completed','draw'].includes(finalStatus)) await applyConfirmedMatchOutcome(match.id);
              VALUES ($1,$2,'ai_review_completed',$3::jsonb,$4::jsonb,$5)`,
             [match.id, req.user.id,
               JSON.stringify({status:'awaiting_verification'}),
@@ -260,6 +320,7 @@ router.post(
         await deliverPush(opponentId,{title,body,url:'/?match='+match.id,tag:'match-'+match.id}).catch(()=>null);
       }
       if (['completed','draw'].includes(saved.match.status)) {
+        await applyConfirmedMatchOutcome(saved.match.id);
         const eventInfo = await query('SELECT host_id,event_type,title,prize_mode FROM events WHERE id=$1',[match.event_id]);
         const event = eventInfo.rows[0];
         if (event?.event_type === 'league') {
@@ -347,6 +408,7 @@ router.post('/:id/resolve-deadline', requireAuth, async (req, res) => {
       return upd.rows[0];
     });
 
+    if (['completed','draw'].includes(out.status)) await applyConfirmedMatchOutcome(out.id);
     return res.json({ match: out });
   } catch (err) {
     if (err.message === 'NOT_FOUND') {
@@ -354,6 +416,49 @@ router.post('/:id/resolve-deadline', requireAuth, async (req, res) => {
     }
     return res.status(500).json({ error: 'Deadline resolution failed.', detail: err.message });
   }
+});
+
+
+router.get('/:id/spectate-status', requireAuth, async (req,res) => {
+  try {
+    const found=await query(`SELECT m.id,m.status,
+      EXISTS(SELECT 1 FROM match_spectators ms WHERE ms.match_id=m.id AND ms.user_id=$2) AS is_spectating,
+      (SELECT COUNT(*)::int FROM match_spectators ms2 WHERE ms2.match_id=m.id) AS spectator_count
+      FROM matches m WHERE m.id=$1`,[req.params.id,req.user.id]);
+    if(!found.rows[0]) return res.status(404).json({error:'Match not found.'});
+    return res.json({is_spectating:found.rows[0].is_spectating,spectator_count:found.rows[0].spectator_count,status:found.rows[0].status});
+  } catch(err) { return res.status(500).json({error:'Could not load match spectator status.'}); }
+});
+router.post('/:id/spectate', requireAuth, async (req,res) => {
+  try {
+    const result=await withTransaction(async client=>{
+      const found=await client.query(`SELECT m.id,m.event_id,m.status,e.visibility FROM matches m
+        JOIN events e ON e.id=m.event_id WHERE m.id=$1 FOR UPDATE OF m`,[req.params.id]);
+      const match=found.rows[0];
+      if(!match) throw new Error('NOT_FOUND');
+      if(match.visibility!=='public') throw new Error('PRIVATE');
+      if(['completed','draw'].includes(match.status)) throw new Error('FINISHED');
+      const player=await client.query(`SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2 AND status='registered'`,[match.event_id,req.user.id]);
+      if(player.rows.length) throw new Error('PLAYER');
+      await client.query(`INSERT INTO match_spectators(match_id,event_id,user_id) VALUES($1,$2,$3)
+        ON CONFLICT(match_id,user_id) DO NOTHING`,[match.id,match.event_id,req.user.id]);
+      const count=await client.query('SELECT COUNT(*)::int AS total FROM match_spectators WHERE match_id=$1',[match.id]);
+      return {spectator_count:count.rows[0].total};
+    });
+    return res.status(201).json({ok:true,is_spectating:true,...result});
+  } catch(err) {
+    const map={NOT_FOUND:[404,'Match not found.'],PRIVATE:[403,'Only public tournament matches can be spectated.'],
+      FINISHED:[409,'This match has already finished.'],PLAYER:[409,'Registered players follow match updates automatically.']};
+    const [status,message]=map[err.message]||[500,'Could not spectate this match.'];
+    return res.status(status).json({error:message});
+  }
+});
+router.delete('/:id/spectate', requireAuth, async (req,res) => {
+  try {
+    await query('DELETE FROM match_spectators WHERE match_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
+    const count=await query('SELECT COUNT(*)::int AS total FROM match_spectators WHERE match_id=$1',[req.params.id]);
+    return res.json({ok:true,is_spectating:false,spectator_count:count.rows[0].total});
+  } catch(err) { return res.status(500).json({error:'Could not stop spectating this match.'}); }
 });
 
 router.get('/:id/audit', async (req, res) => {
