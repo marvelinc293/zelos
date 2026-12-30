@@ -127,13 +127,17 @@
       document.head.appendChild(script);
     }
   }
-  const languageSelect = document.getElementById('siteLanguage');
-  if (languageSelect) {
-    const saved = localStorage.getItem('zelos_language') || 'en';
-    languageSelect.value = saved;
-    languageSelect.addEventListener('change', () => setLanguage(languageSelect.value));
-    if (saved !== 'en') setLanguage(saved);
-  }
+  const languageSelects = ['siteLanguage', 'authLanguage'].map(id => document.getElementById(id)).filter(Boolean);
+  const savedLanguage = localStorage.getItem('zelos_language') || 'en';
+  languageSelects.forEach(select => {
+    select.value = savedLanguage;
+    select.addEventListener('change', () => {
+      const language = select.value || 'en';
+      languageSelects.forEach(other => { other.value = language; });
+      setLanguage(language);
+    });
+  });
+  if (savedLanguage !== 'en') setLanguage(savedLanguage);
 
   // Keep the selected username colour visible in the signed-in identity chip.
   async function applyUsernameColour() {
