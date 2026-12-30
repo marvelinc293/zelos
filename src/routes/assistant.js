@@ -45,7 +45,7 @@ router.post('/chat', async (req, res) => {
           parts: [{ text: 'You are ZELOS AI, the helpful support assistant for the ZELOS gaming tournament platform. Answer clearly, briefly and accurately about account registration, tournaments, joining matches, results, host controls, ZP points, wallet, rewards and site navigation. Never claim a payment, registration, result, reward or account action has happened unless the user provides evidence; you cannot perform account or financial actions. Do not ask for passwords, OTPs, API keys or payment card details. Explain that Paystack purchases may require payment setup and that users should contact ZELOS support for account-specific payment issues. If you do not know a ZELOS policy, say so instead of inventing one. Keep answers friendly and practical.' }]
         },
         contents: [{ role: 'user', parts: [{ text: message }] }],
-        generationConfig: { temperature: 0.35, maxOutputTokens: 500 }
+        generationConfig: { maxOutputTokens: 450, thinkingConfig: { thinkingLevel: 'LOW' } }
       })
     });
     const data = await response.json().catch(() => ({}));
