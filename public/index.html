@@ -1463,7 +1463,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         step.hidden = !active;
         step.querySelectorAll('input,select,textarea').forEach(control => {
           if (control.dataset.registerRequired === undefined) control.dataset.registerRequired = control.required ? 'true' : 'false';
-          control.required = active && control.dataset.registerRequired === 'true';
+          control.required = active && !control.hidden && control.dataset.registerRequired === 'true';
         });
       });
       document.getElementById('registerNext').hidden = registerStepIndex === registerSteps.length - 1;
@@ -1505,6 +1505,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     let pendingVerificationEmail = '';
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!document.getElementById('registerFavoriteGames').selectedOptions.length) {
+        notify('Choose at least one favourite game before creating your account.', 'error');
+        showRegisterStep(5);
+        return;
+      }
       const submit = e.target.querySelector('button[type="submit"]');
       submit.disabled = true;
       try {
