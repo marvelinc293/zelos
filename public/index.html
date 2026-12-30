@@ -1385,7 +1385,13 @@ installGameImageFallbacks(document);
       if(state.token){
         try{
           const me=await api('/api/auth/me');state.user=me.user;
-          if(window.location.pathname==='/signin'||window.location.pathname==='/register')history.replaceState({},document.title,'/');
+          if (state.user.onboarding_completed) {
+            if(window.location.pathname==='/signin'||window.location.pathname==='/register')history.replaceState({},document.title,'/');
+            document.body.classList.remove('registration-required');
+          } else {
+            document.body.classList.add('registration-required');
+            if(window.location.pathname!=='/register')history.replaceState({},document.title,'/register?complete=1');
+          }
           document.body.classList.remove('auth-page','signed-out');
           document.getElementById('profileSetupPanel').style.display=state.user.onboarding_completed?'none':'block';
           if (!state.user.onboarding_completed) {
