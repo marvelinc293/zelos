@@ -209,7 +209,7 @@ router.get('/', async (req, res) => {
       params
     );
 
-    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo&v=6',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover&v=6'}));
+    const games=rows.rows.map(game=>({...game,icon_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=logo&v=7',cover_asset:'/api/games/art/'+encodeURIComponent(game.slug)+'?type=cover&v=7'}));
     return res.json({ games, count: games.length });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load games catalog.', detail: err.message });
