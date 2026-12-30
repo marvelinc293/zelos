@@ -133,7 +133,7 @@ router.get('/payments/verify', async (req, res) => {
     return res.json({ ok: true, status: 'confirmed', points_credited: settled.points, already_processed: settled.alreadyProcessed });
   } catch (err) {
     const status = err.message === 'TX_NOT_FOUND' ? 404 : 400;
-    return res.status(status).json({ error: err.message === 'PAYMENT_NOT_SUCCESSFUL' ? 'Payment has not been confirmed by Paystack.' : 'Payment verification failed.' });
+    return res.status(status).json({ error: err.message === 'PAYMENT_NOT_SUCCESSFUL' ? 'Payment has not been confirmed by Paystack.' : err.message === 'PAYMENT_FEE_NOT_PASSED' ? 'Paystack fees were not added to the customer payment. ZP has not been credited. Please contact ZELOS support.' : 'Payment verification failed.' });
   }
 });
 
