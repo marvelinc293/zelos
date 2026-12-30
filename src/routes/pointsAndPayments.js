@@ -1,154 +1,146 @@
 import express from 'express';
+import crypto from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { env } from '../config/env.js';
-import { DEFAULT_FEE_SPLIT } from '../lib/rules.js';
-import { planEntryFeeSettlement } from '../lib/escrowService.js';
 import { paymentGateway } from '../adapters/paymentGateway.js';
 
 const router = express.Router();
+const ZP_PRICE_NGN = 55;
+const ZP_PACKAGE_STEP = 20;
+
+function packages() {
+  return [20, 40, 100, 200, 500].map(points => ({
+    points,
+    amount_ngn: points * ZP_PRICE_NGN,
+    rate: '₦55 per ZP',
+  }));
+}
+
+async function settlePaystackPayment(reference, verified) {
+  if (!verified || verified.status !== 'success' || verified.currency !== 'NGN') {
+    throw new Error('PAYMENT_NOT_SUCCESSFUL');
+  }
+  return withTransaction(async client => {
+    const found = await client.query(
+      'SELECT * FROM ledger_transactions WHERE gateway_tx_id = $1 FOR UPDATE',
+      [reference]
+    );
+    const tx = found.rows[0];
+    if (!tx) throw new Error('TX_NOT_FOUND');
+    if (tx.status === 'confirmed') return { alreadyProcessed: true, points: Number(tx.metadata?.points_to_credit || 0) };
+    const expectedKobo = Math.round(Number(tx.amount) * 100) + Math.round(Number(tx.gateway_fee || 0) * 100);
+    if (Number(verified.amount) !== expectedKobo) throw new Error('PAYMENT_AMOUNT_MISMATCH');
+    if (tx.reference_type !== 'points_package') throw new Error('UNSUPPORTED_PAYMENT_PURPOSE');
+    const points = Number(tx.metadata?.points_to_credit);
+    if (!Number.isInteger(points) || points < ZP_PACKAGE_STEP || points % ZP_PACKAGE_STEP !== 0) {
+      throw new Error('INVALID_POINTS_PACKAGE');
+    }
+    await client.query("UPDATE ledger_transactions SET status = 'confirmed' WHERE id = $1", [tx.id]);
+    await client.query(
+      'INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)',
+      [tx.reference_id, points, 'Paystack purchase: ' + points + ' ZP']
+    );
+    return { alreadyProcessed: false, points };
+  });
+}
 
 router.get('/points/history', requireAuth, async (req, res) => {
   try {
     const rows = await query(
-      `SELECT pt.id, pt.event_id, e.title AS event_title, pt.delta, pt.reason, pt.created_at
-       FROM points_transactions pt
-       LEFT JOIN events e ON e.id = pt.event_id
-       WHERE pt.user_id = $1
-       ORDER BY pt.created_at DESC`,
+      'SELECT pt.id, pt.event_id, e.title AS event_title, pt.delta, pt.reason, pt.created_at ' +
+      'FROM points_transactions pt LEFT JOIN events e ON e.id = pt.event_id ' +
+      'WHERE pt.user_id = $1 ORDER BY pt.created_at DESC',
       [req.user.id]
     );
     const totalRes = await query(
       'SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1',
       [req.user.id]
     );
-    return res.json({
-      balance: totalRes.rows[0]?.balance ?? 0,
-      transactions: rows.rows,
-    });
+    return res.json({ balance: totalRes.rows[0]?.balance ?? 0, transactions: rows.rows });
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to load ZELOS Points history.', detail: err.message });
+    return res.status(500).json({ error: 'Failed to load ZELOS Points history.' });
   }
 });
 
-router.get('/points/packages', async (_req, res) => {
-  try {
-    const cfg = await query("SELECT value_json FROM platform_config WHERE key = 'points_packages'");
-    return res.json({ packages: cfg.rows[0]?.value_json || [] });
-  } catch (err) {
-    return res.status(500).json({ error: 'Failed to load points packages.', detail: err.message });
-  }
-});
+router.get('/points/packages', (_req, res) => res.json({
+  currency: 'NGN',
+  zp_rate_ngn: ZP_PRICE_NGN,
+  packages: packages(),
+  payment_methods: ['card', 'bank_transfer'],
+  live_checkout_enabled: paymentGateway.isConfigured(),
+}));
 
 router.post('/payments/checkout', requireAuth, async (req, res) => {
   try {
-    const { purpose, amount, reference_id } = req.body || {};
-    const numericAmount = Number(amount);
-
-    if (!purpose || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      return res.status(400).json({ error: 'Valid payment purpose and positive amount are required.' });
+    const points = Number(req.body?.points);
+    if (!Number.isInteger(points) || points < ZP_PACKAGE_STEP || points > 5000 || points % ZP_PACKAGE_STEP !== 0) {
+      return res.status(400).json({ error: 'Choose a ZP package in multiples of 20, up to 5,000 ZP.' });
     }
+    if (!paymentGateway.isConfigured()) {
+      return res.status(503).json({ error: 'Live payments are not enabled yet. Paystack credentials must be configured securely by ZELOS.' });
+    }
+    const account = await query('SELECT email FROM users WHERE id = $1', [req.user.id]);
+    if (!account.rows[0]?.email) return res.status(400).json({ error: 'A valid account email is required for checkout.' });
 
-    const splitCfg = await query("SELECT value_json FROM platform_config WHERE key = 'fee_split'");
-    const rawSplit = splitCfg.rows[0]?.value_json || {};
-    const split = {
-      platformPercent: Number(rawSplit.platform_percent ?? DEFAULT_FEE_SPLIT.platformPercent),
-      bonusPoolPercent: Number(rawSplit.bonus_pool_percent ?? DEFAULT_FEE_SPLIT.bonusPoolPercent),
-      hostPrizePercent: Number(rawSplit.host_prize_percent ?? DEFAULT_FEE_SPLIT.hostPrizePercent),
-    };
-
-    const settlement = planEntryFeeSettlement({
-      entryFee: numericAmount,
-      split,
-      gatewayPercent: env.paymentGatewayFeePercent,
-      gatewayFixedFee: env.paymentGatewayFixedFee,
-    });
-
-    const intent = await paymentGateway.createPaymentIntent({
-      amount: settlement.totalPayable,
-      referenceType: String(purpose),
-      referenceId: reference_id || null,
-      metadata: { userId: req.user.id, breakdown: settlement },
-    });
-
-    const tx = await query(
-      `INSERT INTO ledger_transactions (
-         amount, gateway_fee, reference_type, reference_id, gateway_tx_id, status
-       ) VALUES ($1, $2, $3, $4, $5, 'pending')
-       RETURNING id, amount, gateway_fee, reference_type, status, created_at`,
-      [
-        settlement.entryFee,
-        settlement.gatewayCharge,
-        String(purpose),
-        reference_id || null,
-        intent.intentId,
-      ]
+    const amount = points * ZP_PRICE_NGN;
+    const reference = 'zelos_' + crypto.randomUUID().replaceAll('-', '');
+    const pending = await query(
+      "INSERT INTO ledger_transactions (amount, gateway_fee, reference_type, reference_id, gateway_tx_id, status, metadata) " +
+      "VALUES ($1, 0, 'points_package', $2, $3, 'pending', $4::jsonb) RETURNING id, amount, status, created_at",
+      [amount, req.user.id, reference, JSON.stringify({ points_to_credit: points, currency: 'NGN' })]
     );
-
-    return res.status(201).json({
-      transaction: tx.rows[0],
-      breakdown: settlement,
-      gateway_intent: intent,
-    });
+    try {
+      const appUrl = process.env.APP_URL || process.env.APP_ORIGIN || 'https://zelos-platform-rebuild.onrender.com';
+      const intent = await paymentGateway.createPaymentIntent({
+        amount,
+        currency: 'NGN',
+        email: account.rows[0].email,
+        callbackUrl: appUrl + '/?payment_reference=' + encodeURIComponent(reference),
+        reference,
+        metadata: { transaction_id: pending.rows[0].id, user_id: req.user.id, purpose: 'points_package', points_to_credit: points },
+      });
+      return res.status(201).json({
+        transaction: pending.rows[0],
+        points,
+        amount_ngn: amount,
+        gateway_intent: intent,
+      });
+    } catch (error) {
+      await query("UPDATE ledger_transactions SET status = 'failed' WHERE id = $1", [pending.rows[0].id]);
+      throw error;
+    }
   } catch (err) {
-    return res.status(400).json({ error: 'Checkout initialization failed.', detail: err.message });
+    return res.status(err.message.includes('not enabled') ? 503 : 400).json({ error: err.message || 'Checkout initialization failed.' });
   }
 });
 
-// Webhook endpoint expects raw body Buffer mounted in server.js
+router.get('/payments/verify', async (req, res) => {
+  try {
+    const reference = String(req.query.reference || req.query.trxref || '').trim();
+    if (!/^zelos_[a-f0-9]{32}$/i.test(reference)) return res.status(400).json({ error: 'Invalid payment reference.' });
+    const verified = await paymentGateway.verifyTransaction(reference);
+    const settled = await settlePaystackPayment(reference, verified);
+    return res.json({ ok: true, status: 'confirmed', points_credited: settled.points, already_processed: settled.alreadyProcessed });
+  } catch (err) {
+    const status = err.message === 'TX_NOT_FOUND' ? 404 : 400;
+    return res.status(status).json({ error: err.message === 'PAYMENT_NOT_SUCCESSFUL' ? 'Payment has not been confirmed by Paystack.' : 'Payment verification failed.' });
+  }
+});
+
 router.post('/payments/webhook', async (req, res) => {
   try {
-    const sigHeader = req.headers['x-zelos-signature'] || req.headers['x-webhook-signature'] || '';
-    const verified = paymentGateway.verifyWebhookSignature(req.body, String(sigHeader));
-    if (!verified.valid) {
-      return res.status(401).json({ error: 'Invalid webhook signature.', reason: verified.reason });
-    }
-
+    const signature = String(req.headers['x-paystack-signature'] || '');
+    const checked = paymentGateway.verifyWebhookSignature(req.body, signature);
+    if (!checked.valid) return res.status(401).json({ error: 'Invalid payment signature.' });
     const payload = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body || '{}'));
-    const { gateway_tx_id, status, points_to_credit, user_id, event_id } = payload;
-
-    if (!gateway_tx_id || status !== 'confirmed') {
-      return res.status(400).json({ error: 'Webhook must specify gateway_tx_id and confirmed status.' });
-    }
-
-    await withTransaction(async (client) => {
-      const txRes = await client.query(
-        'SELECT * FROM ledger_transactions WHERE gateway_tx_id = $1 FOR UPDATE',
-        [gateway_tx_id]
-      );
-      const tx = txRes.rows[0];
-      if (!tx) throw new Error('TX_NOT_FOUND');
-      if (tx.status === 'confirmed') return;
-
-      await client.query(
-        "UPDATE ledger_transactions SET status = 'confirmed' WHERE id = $1",
-        [tx.id]
-      );
-
-      if (tx.reference_type === 'points_package' && user_id && Number(points_to_credit) > 0) {
-        await client.query(
-          `INSERT INTO points_transactions (user_id, event_id, delta, reason)
-           VALUES ($1, $2, $3, 'Confirmed ZELOS Points package purchase')`,
-          [user_id, event_id || null, Number.parseInt(points_to_credit, 10)]
-        );
-      }
-
-      if (tx.reference_type === 'prize_escrow' && event_id) {
-        await client.query(
-          `INSERT INTO ledger_accounts (event_id, account_type, currency, balance)
-           VALUES ($1, 'prize_escrow', 'BASE', $2)`,
-          [event_id, tx.amount]
-        );
-        await client.query('UPDATE events SET escrow_funded = TRUE WHERE id = $1', [event_id]);
-      }
-    });
-
-    return res.json({ ok: true });
+    if (payload.event !== 'charge.success' || !payload.data?.reference) return res.json({ received: true });
+    const verified = await paymentGateway.verifyTransaction(String(payload.data.reference));
+    await settlePaystackPayment(String(payload.data.reference), verified);
+    return res.json({ received: true, processed: true });
   } catch (err) {
-    if (err.message === 'TX_NOT_FOUND') {
-      return res.status(404).json({ error: 'Transaction not found.' });
-    }
-    return res.status(400).json({ error: 'Webhook processing failed.', detail: err.message });
+    if (err.message === 'TX_NOT_FOUND') return res.status(404).json({ error: 'Payment reference not found.' });
+    console.error('Paystack webhook processing failed:', err.message);
+    return res.status(400).json({ error: 'Webhook processing failed.' });
   }
 });
 
