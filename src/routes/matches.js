@@ -45,6 +45,7 @@ router.post(
   attachUploadHash,
   async (req, res) => {
     try {
+      if (!req.file) return res.status(400).json({ error: 'Upload a screenshot of the match result to continue.' });
       const scoreA = Number.parseInt(req.body?.claimed_score_a, 10);
       const scoreB = Number.parseInt(req.body?.claimed_score_b, 10);
 
