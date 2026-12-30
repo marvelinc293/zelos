@@ -71,6 +71,11 @@ CREATE TABLE IF NOT EXISTS users (
   role user_role NOT NULL DEFAULT 'user',
   avatar_url TEXT,
   gender VARCHAR(32),
+  country VARCHAR(100),
+  phone_number VARCHAR(32),
+  whatsapp_number VARCHAR(32),
+  google_sub VARCHAR(255) UNIQUE,
+  username_color VARCHAR(16) NOT NULL DEFAULT '#F3F5F9',
   onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
   profile_bio TEXT,
   unique_player_id VARCHAR(24) NOT NULL UNIQUE,
@@ -80,6 +85,14 @@ CREATE TABLE IF NOT EXISTS users (
   suspended_until TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_cosmetics (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  cosmetic_key VARCHAR(64) NOT NULL,
+  purchased_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, cosmetic_key)
 );
 
 CREATE TABLE IF NOT EXISTS auth_tokens (
