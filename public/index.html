@@ -403,6 +403,19 @@
     .game-showcase-info{position:relative;z-index:1;padding:14px;display:grid;gap:8px;color:#fff}
     .game-logo-row{display:flex;align-items:center;gap:8px;font-weight:850;font-size:14px}
     .game-logo-row img{width:34px;height:34px;object-fit:contain;padding:3px;background:#101522;border:1px solid #ffffff44;border-radius:8px}
+    .event-list-card{overflow:hidden;display:flex;flex-direction:column;gap:0}
+    .event-card-media{position:relative;width:100%;height:190px;overflow:hidden;background:#111827}
+    .event-card-media>img{display:block;width:100%;height:100%;object-fit:cover}
+    .event-card-game-icon{position:absolute;left:12px;top:12px;display:flex;align-items:center;justify-content:center;width:48px;height:48px;padding:5px;border-radius:12px;background:rgba(8,12,20,.88);border:1px solid #ffffff55;box-shadow:0 5px 18px #0008}
+    .event-card-game-icon img{width:100%;height:100%;object-fit:contain}
+    .event-card-rewards{display:grid;grid-template-columns:1fr repeat(3,minmax(0,1fr));align-items:center;gap:8px;padding:12px 14px;background:var(--bg-soft);border-bottom:1px solid var(--border)}
+    .event-card-rewards-title{font-size:9px;font-weight:850;letter-spacing:.7px;color:var(--text-secondary)}
+    .event-reward-place{display:grid;gap:3px;text-align:center}
+    .event-reward-place span{font-size:10px;color:var(--text-secondary)}
+    .event-reward-place strong{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+    .event-list-card .card-top{padding:14px 16px 8px}
+    .event-list-card .card-body{padding:10px 16px 16px}
+    @media(max-width:520px){.event-card-media{height:165px}.event-card-rewards{grid-template-columns:1fr repeat(3,minmax(0,1fr));gap:4px;padding:10px 8px}.event-card-rewards-title{font-size:8px}.event-reward-place strong{font-size:11px}}
     .game-showcase-info small{font-size:10px;color:#cbd5e1}
     .game-host-button{width:100%;padding:9px 10px;border:0;border-radius:8px;background:var(--zelos-accent-gradient,linear-gradient(120deg,#a78bfa,#22c55e));color:#10131b;font-weight:850;font-size:11px;cursor:pointer}
     .nav-right{position:relative}
@@ -1185,13 +1198,18 @@ installGameImageFallbacks(document);
       if(activeTournamentCategory==='live') list=list.filter(ev=>ev.status==='live'||ev.has_live_stream);
       if(!list.length){grid.innerHTML='<div class="panel" style="grid-column:1/-1;">No tournaments in this category yet.</div>';return;}
       grid.innerHTML=list.map(ev=>{
-        const status=String(ev.status||'open').toUpperCase(), prize=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' total':'3 / 2 / 1 ZP';
+        const status=String(ev.status||'open').toUpperCase();
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=safeText(ev.game_icon_asset||gameAsset(game));
-        return '<article class="card">'+(ev.image_url?'<img src="'+safeText(ev.image_url)+'" alt="'+safeText(ev.title)+'" loading="lazy">':'')+
-          '<div class="card-top"><div class="game-logo-row"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' logo">'+safeText(ev.game_name)+'</div><span class="event-state">'+safeText(status)+'</span><h3 class="card-title">'+safeText(ev.title)+'</h3>'+
+        const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[3,2,1];
+        const unit=ev.prize_mode==='custom'?'₦':' ZP';
+        const rewardMarkup=['1st','2nd','3rd'].map((place,i)=>'<div class="event-reward-place"><span>'+place+'</span><strong>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+unit)+'</strong></div>').join('');
+        const tournamentImage=ev.image_url||game?.cover_asset||asset;
+        return '<article class="card event-list-card"><div class="event-card-media"><img src="'+safeText(tournamentImage)+'" alt="'+safeText(ev.title)+' tournament image" loading="lazy"><span class="event-card-game-icon"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' game icon"></span></div>'+
+          '<div class="event-card-rewards"><div class="event-card-rewards-title">REWARD BREAKDOWN</div>'+rewardMarkup+'</div>'+
+          '<div class="card-top"><span class="event-state">'+safeText(status)+'</span><h3 class="card-title">'+safeText(ev.title)+'</h3>'+
           '<div class="card-meta">Hosted by @'+safeText(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div>'+
           '<div class="card-meta">'+safeText(ev.competition_format?.label||'Competition format pending')+'</div></div>'+
-          '<div class="card-body"><div><div class="card-meta">Winner rewards</div><strong>'+prize+'</strong><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_zp_fee||0)>0?Number(ev.entry_zp_fee)+' ZP entry fee':(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString()))+'</div></div>'+
+          '<div class="card-body"><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_zp_fee||0)>0?Number(ev.entry_zp_fee)+' ZP entry fee':(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString()))+'</div>'+
           '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">View tournament</button></div></article>';
       }).join('');
       grid.querySelectorAll('.details-btn').forEach(btn=>btn.addEventListener('click',()=>openEventDetails(btn.dataset.id)));
