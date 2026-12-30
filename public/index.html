@@ -1667,7 +1667,7 @@ function installGameImageFallbacks(root){
       window.scrollTo({top:0,behavior:'smooth'});
     }
     document.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{
-      if(!state.user && ['createEventPanel','messagesPanel','notificationsPanel','streamsPanel'].includes(btn.dataset.target)){
+      if(!state.user && ['createEventPanel','messagesPanel','notificationsPanel','streamsPanel','storePanel'].includes(btn.dataset.target)){
         openAuth('login');notify('Sign in to access this page.');return;
       }
       navigateMenuPage(btn.dataset.target);
@@ -1785,7 +1785,7 @@ function installGameImageFallbacks(root){
       try{
         const r=await api('/api/profiles/me/dashboard'),p=r.profile||{};
         document.getElementById('myProfileSummary').innerHTML=
-          '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;"><img src="'+safeText(p.avatar_url||'/default-avatar.svg')+'" alt="" width="72" height="72" style="border-radius:50%;object-fit:cover;"><div><strong>'+safeText(p.display_name||p.username)+'</strong><div>@'+safeText(p.username)+'</div></div></div>'+
+          '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;"><img src="'+safeText(p.avatar_url||'/default-avatar.svg')+'" alt="" width="72" height="72" style="border-radius:50%;object-fit:cover;"><div><strong data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">'+safeText(p.display_name||p.username)+'</strong><div data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">@'+safeText(p.username)+'</div></div></div>'+
           '<div class="stats-grid"><article class="stat-card"><strong>'+safeText(r.zelos_points||0)+'</strong><span>ZELOS Points</span></article><article class="stat-card"><strong>₦'+Number(r.wallet_balance||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><span>Wallet balance</span></article><article class="stat-card"><strong>₦'+Number(r.game_income||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><span>Confirmed game income</span></article></div>'+
           '<h3>Overall performance</h3><ul><li>'+safeText((r.rankings||[]).reduce((n,s)=>n+Number(s.wins||0),0))+' wins</li><li>'+safeText((r.rankings||[]).reduce((n,s)=>n+Number(s.losses||0),0))+' losses</li><li>'+safeText((r.rankings||[]).reduce((n,s)=>n+Number(s.draws||0),0))+' draws</li></ul>'+
           '<h3>Individual game performance</h3><ul>'+(r.rankings||[]).map(s=>'<li>'+safeText(s.game_name||'Game')+': '+safeText(s.wins)+' wins, '+safeText(s.losses)+' losses, '+safeText(s.draws)+' draws, '+safeText(s.points)+' points, '+safeText(s.elo_rating)+' rating</li>').join('')+'</ul>';
