@@ -923,7 +923,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <label class="auth-field"><span>Tournament visibility</span><select name="visibility" id="eventVisibility" class="field-select"><option value="public">Public — visible to everyone</option><option value="private">Private — requires an access code</option></select></label>
           <label class="auth-field"><span>Private access code (optional)</span><input name="access_code" id="customAccessCode" class="field-input" type="text" minlength="4" maxlength="32" pattern="[A-Za-z0-9-]+" placeholder="Leave blank to generate a secure code"><small class="auth-note">Only used for private tournaments. Share the code or code link with invited players.</small></label>
           <label class="auth-field"><span>Participant capacity</span><select name="max_players" id="eventCapacity" class="field-select" required><option value="4">4 participants</option><option value="8" selected>8 participants</option><option value="16">16 participants</option><option value="32">32 participants</option><option value="64">64 participants</option><option value="128">128 participants</option><option value="256">256 participants</option></select></label>
-          <label class="auth-field" id="zpEntryFeeField"><span>Default participant entry fee</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="10" step="1" value="5" readonly><small class="auth-note">Small games: 1 ZP. Average games: 5 ZP. High-tier shooter games: 10 ZP. Hosts cannot change this default.</small></label>
+          <label class="auth-field" id="zpEntryFeeField"><span>Default participant entry fee</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="10" step="1" value="1" readonly><small class="auth-note">Small tournaments (up to 16 players): 1 ZP per participant. Medium: 5 ZP. Large: 10 ZP. Monetary tournaments also have a separate naira ticket price set by the host.</small></label>
           <label class="auth-field" id="monetaryEntryFeeField" hidden><span>Monetary entry fee per participant (₦)</span><input name="entry_fee" id="eventCashEntryFee" class="field-input" type="number" min="1" max="1000000" step="0.01" value="100"><small class="auth-note">For monetary events, enter the naira amount each participant must pay. ZELOS handles payment and records.</small></label>
           <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
@@ -1496,7 +1496,7 @@ installGameImageFallbacks(document);
       } catch (err) { notify(err.message, true); }
     });
 
-    const HOSTING_PRICE_UI={monetary:{4:2,8:5,16:10,32:20,64:40,128:100,256:200},non_monetary:{4:1,8:3,16:5,32:10,64:20,128:40,256:60}};
+    const HOSTING_PRICE_UI={monetary:{4:5,8:5,16:5,32:20,64:20,128:20,256:20},non_monetary:{4:1,8:1,16:1,32:3,64:5,128:10,256:20}};
     const BASIC_PRIZE_CAP_UI={4:5000,8:5000,16:7000,32:10000,64:15000,128:25000,256:50000};
     function competitionOptionsForGame(game){
       if(!game)return [];
@@ -1521,26 +1521,26 @@ installGameImageFallbacks(document);
       const options=competitionOptionsForGame(game);
       select.innerHTML=options.map(o=>'<option value="'+o[0]+'">'+safeText(o[1])+'</option>').join('');
     }
-    function defaultEntryZpFeeForGame(game){
-      const category=String(game?.category||'').toLowerCase();
-      if(category.includes('small')||category.includes('card, board')||category.includes('casual'))return 1;
-      if(category.includes('battle royale')||category.includes('shooter'))return 10;
-      return 5;
+    function defaultEntryZpFeeForGame(game,size,type){
+      if(type==='monetary')return Number(size)<=16?5:10;
+      if(Number(size)<=16)return 1;
+      if(Number(size)<=64)return 5;
+      return 10;
     }
     function updateEventCostSummary(){
       const size=Number(document.getElementById('eventCapacity')?.value||8);
       const type=document.getElementById('eventRewardType')?.value||'non_monetary';
       const game=state.games.find(g=>String(g.id)===String(document.getElementById('createGameSelect')?.value));
       const cost=HOSTING_PRICE_UI[type]?.[size]||0,cap=BASIC_PRIZE_CAP_UI[size]||0;
-      const zpFee=defaultEntryZpFeeForGame(game);
+      const zpFee=defaultEntryZpFeeForGame(game,size,type);
       const zpField=document.getElementById('zpEntryFeeField');
       const cashField=document.getElementById('monetaryEntryFeeField');
-      document.getElementById('eventEntryZpFee').value=type==='monetary'?0:zpFee;
-      zpField.hidden=type==='monetary';
+      document.getElementById('eventEntryZpFee').value=zpFee;
+      zpField.hidden=false;
       cashField.hidden=type!=='monetary';
       document.getElementById('eventCashEntryFee').required=type==='monetary';
       const entryText=type==='monetary'
-        ? 'Monetary entry fee: ₦'+Number(document.getElementById('eventCashEntryFee').value||0).toLocaleString('en-NG')+' per participant. The host sets this naira amount.'
+        ? 'ZP entry charge: '+zpFee+' ZP per participant, plus monetary ticket fee: ₦'+Number(document.getElementById('eventCashEntryFee').value||0).toLocaleString('en-NG')+' per participant. The host sets this naira amount.'
         : 'Automatic entry fee for '+(game?.name||'this game')+': '+zpFee+' ZP per participant. This amount is set by ZELOS and cannot be changed by the host.';
       document.getElementById('eventCostSummary').textContent='Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). '+(type==='monetary'?'Basic prize ceiling: ₦'+cap.toLocaleString('en-NG')+'. Higher prize pools require a ZP upgrade charge. ':'Non-monetary events use ZELOS Points or non-cash prizes. ')+entryText;
     }
@@ -1599,13 +1599,13 @@ installGameImageFallbacks(document);
         fd.set('reward_type',document.getElementById('eventRewardType').value);
         const selectedGame=state.games.find(g=>String(g.id)===String(fd.get('game_id')));
         const isMonetary=fd.get('reward_type')==='monetary';
-        fd.set('entry_zp_fee',isMonetary?'0':String(defaultEntryZpFeeForGame(selectedGame)));
+        fd.set('entry_zp_fee',String(defaultEntryZpFeeForGame(selectedGame,Number(document.getElementById('eventCapacity').value),isMonetary?'monetary':'non_monetary')));
         fd.set('entry_fee',isMonetary?String(Number(document.getElementById('eventCashEntryFee').value||0)):'0');
         if(isMonetary && Number(fd.get('entry_fee'))<=0){notify('Enter a monetary entry fee in naira.',true);return;}
         if(isMonetary && !confirm('MONETARY EVENT — NO REFUNDS. Registration fees and host prize deposits are non-refundable, except where a refund or reversal is legally required. Monetary events cannot be deleted. Permanent player, event and financial records will be retained. Continue?')) return;
         fd.set('no_refund_ack',isMonetary?'true':'false');
         fd.set('competition_format',JSON.stringify({id:document.getElementById('competitionFormatSelect').value}));
-        const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:Number(document.getElementById('prizeFirst').value||0),second:Number(document.getElementById('prizeSecond').value||0),third:Number(document.getElementById('prizeThird').value||0)} : {first:3,second:2,third:1,unit:'ZP'};
+        const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:Number(document.getElementById('prizeFirst').value||0),second:Number(document.getElementById('prizeSecond').value||0),third:Number(document.getElementById('prizeThird').value||0)} : {first:5,second:3,third:2,unit:'ZP'};
         fd.set('prize_mode',prizeMode); fd.set('prize_details',JSON.stringify(prizeDetails));
         fd.set('prize_total',prizeMode === 'custom' ? String(prizeDetails.first+prizeDetails.second+prizeDetails.third) : '0');
         const res = await api('/api/events', { method: 'POST', body: fd });
