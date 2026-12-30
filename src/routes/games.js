@@ -61,7 +61,7 @@ async function getOnlineGameArtwork(name, slug) {
           const details = payload?.[steamId]?.data;
           if (payload?.[steamId]?.success && details?.name && normalizeGameTitle(details.name) === normalizeGameTitle(name)) {
             const cover = details.header_image || details.capsule_image;
-            if (cover && /^https:\\/\\//i.test(cover)) return { cover, icon: cover, source: 'Steam Store' };
+            if (cover && /^https:\/\//i.test(cover)) return { cover, icon: cover, source: 'Steam Store' };
           }
         }
       }
@@ -69,7 +69,7 @@ async function getOnlineGameArtwork(name, slug) {
       if (appId) {
         const details = await gplay.app({ appId, country: 'ng', lang: 'en' });
         const cover = details.headerImage;
-        if (cover && /^https:\\/\\//i.test(cover)) {
+        if (cover && /^https:\/\//i.test(cover)) {
           return { cover, icon: details.icon || cover, source: details.url || appId };
         }
       }
@@ -101,7 +101,7 @@ async function getOnlineGameArtwork(name, slug) {
           const requestedTitle = normalizeGameTitle(wikiTitle);
           const actualTitle = normalizeGameTitle(page.title || '');
           const image = page.originalimage?.source || page.thumbnail?.source;
-          if (actualTitle === requestedTitle && image && /^https:\\/\\//i.test(image)) {
+          if (actualTitle === requestedTitle && image && /^https:\/\//i.test(image)) {
             return { cover: image, icon: image, source: page.content_urls?.desktop?.page || 'Wikipedia' };
           }
         }
@@ -114,7 +114,7 @@ async function getOnlineGameArtwork(name, slug) {
       const exact = (search || []).find(item => item.appId && normalizeGameTitle(item.title) === normalizeGameTitle(name));
       if (exact) {
         const details = await gplay.app({ appId: exact.appId, country: 'ng', lang: 'en' });
-        if (details.headerImage && /^https:\\/\\//i.test(details.headerImage)) {
+        if (details.headerImage && /^https:\/\//i.test(details.headerImage)) {
           return { cover: details.headerImage, icon: details.icon || details.headerImage, source: details.url || exact.appId };
         }
       }
