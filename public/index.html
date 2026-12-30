@@ -759,6 +759,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .zp-package-card{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:14px!important;background:linear-gradient(145deg,#171d2a,#101522);border-color:rgba(255,197,47,.17)}.zp-package-coin{width:42px;height:42px;object-fit:contain;flex:0 0 42px}.zp-package-card>div{min-width:0;flex:1}.zp-package-card>div strong{font-size:16px}.zp-package-card>div p{margin-top:5px;color:#ffdb78;font-weight:700}.zp-package-card .btn-gold{flex:0 0 auto}
     .zp-pill img{width:19px;height:19px;object-fit:contain}
     @media(max-width:600px){.zp-wallet-hero{min-height:170px;padding:18px 15px;gap:5px}.zp-wallet-copy{max-width:68%}.zp-wallet-copy h2{font-size:22px}.zp-wallet-copy p{font-size:12px}.zp-wallet-pouch{width:34%;max-height:145px;margin-right:-5px}.zp-wallet-rate{font-size:10px;padding:5px 8px;gap:5px}.zp-wallet-rate small{display:block}.zp-package-card{gap:9px;padding:11px!important}.zp-package-coin{width:34px;height:34px;flex-basis:34px}.zp-package-card>div strong{font-size:14px}.zp-package-card .btn-gold{padding:0 10px;font-size:11px}}
+
+    .register-game-tools{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr minmax(125px,.8fr);gap:8px;padding:9px;background:#101522;border-bottom:1px solid var(--border)}
+    .register-game-tools .field-input{width:100%;min-width:0}
+    .register-game-options{display:grid;gap:5px;padding:8px}
+    .register-game-option{display:grid;grid-template-columns:18px 28px minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 9px;border:1px solid transparent;border-radius:9px;cursor:pointer}
+    .register-game-option:hover{background:rgba(167,139,250,.10);border-color:var(--border)}
+    .register-game-option img{width:27px;height:27px;object-fit:contain;border-radius:6px}
+    .register-game-option span{min-width:0;overflow-wrap:anywhere;font-size:12px}
+    .register-game-option small{color:var(--text-muted);font-size:10px;text-align:right}
+    .register-game-option[hidden]{display:none!important}
+    @media(max-width:480px){.register-game-tools{grid-template-columns:1fr}.register-game-option{grid-template-columns:18px 26px minmax(0,1fr)}.register-game-option small{grid-column:3}}
 </style>
 </head>
 <body>
@@ -1354,8 +1365,8 @@ installGameImageFallbacks(document);
       try{const fd=new FormData(e.target);if(window.activeEventRewardType==='monetary'&&!confirm('NO REFUNDS: monetary event registration fees are non-refundable, except where legally required. Permanent player and event records will be retained. Continue?'))return;fd.set('no_refund_ack',window.activeEventRewardType==='monetary'?'true':'false');await api('/api/events/'+encodeURIComponent(activeEventForJoin)+'/register',{method:'POST',body:fd});notify('Your team has joined the tournament.');e.target.reset();await openEventDetails(activeEventForJoin);await init();}
       catch(err){notify(err.message,true);}
     });
-    document.querySelectorAll('.category-tab').forEach(btn=>btn.addEventListener('click',()=>{
-      activeTournamentCategory=btn.dataset.category;document.querySelectorAll('.category-tab').forEach(b=>b.classList.toggle('active',b===btn));renderEvents();
+    document.querySelectorAll('#tournamentCategories .category-tab').forEach(btn=>btn.addEventListener('click',()=>{
+      activeTournamentCategory=btn.dataset.category;document.querySelectorAll('#tournamentCategories .category-tab').forEach(b=>b.classList.toggle('active',b===btn));renderEvents();
     }));
 
     async function init() {
@@ -1651,7 +1662,23 @@ installGameImageFallbacks(document);
         if (option) option.selected = event.target.checked;
         syncRegisterGamePicker();
       }
+      if (event.target.id === 'registerGameCategory') filterRegisterGames();
     });
+    document.getElementById('registerGamesMenu').addEventListener('input', event => {
+      if (event.target.id === 'registerGameSearch') filterRegisterGames();
+    });
+    function filterRegisterGames() {
+      const q=String(document.getElementById('registerGameSearch')?.value||'').trim().toLowerCase();
+      const category=String(document.getElementById('registerGameCategory')?.value||'');
+      let shown=0;
+      document.querySelectorAll('#registerGamesMenu .register-game-option').forEach(item=>{
+        const visible=(!q||item.dataset.gameName.includes(q))&&(!category||item.dataset.gameCategory===category);
+        item.hidden=!visible;if(visible)shown++;
+      });
+      let empty=document.getElementById('registerGamesNoResults');
+      if(!empty){empty=document.createElement('p');empty.id='registerGamesNoResults';empty.className='auth-note';empty.textContent='No games match your search.';document.querySelector('#registerGamesMenu .register-game-options')?.append(empty);}
+      empty.hidden=shown>0;
+    }
     showRegisterStep(0);
 
     let pendingVerificationEmail = '';
@@ -1970,7 +1997,7 @@ installGameImageFallbacks(document);
       const registerGames = document.getElementById('registerFavoriteGames');
       if (registerGames) {
         registerGames.innerHTML = options;
-        document.getElementById('registerGamesMenu').innerHTML = state.games.map(g => '<label class="register-game-option"><input type="checkbox" value="' + g.id + '"><img src="'+safeText(g.icon_asset||'/default-game.svg')+'" alt="'+safeText(g.name)+' logo"><span>' + safeText(g.name) + '</span></label>').join('');
+        document.getElementById('registerGamesMenu').innerHTML = '<div class="register-game-tools"><input type="search" id="registerGameSearch" class="field-input" placeholder="Search games…" aria-label="Search favourite games"><select id="registerGameCategory" class="field-input" aria-label="Filter games by category"><option value="">All categories</option>'+[...new Set(state.games.map(g=>String(g.category||'Other').trim()))].sort().map(c=>'<option value="'+safeText(c)+'">'+safeText(c)+'</option>').join('')+'</select></div><div class="register-game-options">'+state.games.map(g => '<label class="register-game-option" data-game-name="'+safeText(g.name.toLowerCase())+'" data-game-category="'+safeText(String(g.category||'Other').trim())+'"><input type="checkbox" value="' + g.id + '"><img src="'+safeText(g.icon_asset||'/default-game.svg')+'" alt="'+safeText(g.name)+' logo"><span>' + safeText(g.name) + '</span><small>'+safeText(g.category||'Other')+'</small></label>').join('')+'</div>';
         syncRegisterGamePicker();
       }
       document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
