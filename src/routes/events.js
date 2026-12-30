@@ -522,6 +522,13 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
         pushJobs.push({userId:item.user_id,payload:{title:notice.title,body:notice.body,url:'/?event='+event.id,tag:'results-'+event.id}});
       }
       await client.query("UPDATE events SET status = 'completed', completed_at = NOW(), updated_at = NOW() WHERE id = $1", [event.id]);
+      await client.query(
+        `INSERT INTO event_records (event_id, record_type, snapshot)
+         SELECT e.id, 'final_results', jsonb_build_object(
+           'event', jsonb_build_object('id',e.id,'title',e.title,'game_id',e.game_id,'event_type',e.event_type,'reward_type',e.reward_type,'visibility',e.visibility,'max_players',e.max_players,'entry_fee',e.entry_fee,'prize_total',e.prize_total,'prize_details',e.prize_details,'starts_at',e.starts_at,'ends_at',e.ends_at,'completed_at',e.completed_at),
+           'players', COALESCE((SELECT jsonb_agg(jsonb_build_object('user_id',er.user_id,'username',u.username,'team_name',er.team_name,'registered_at',er.registered_at,'final_position',er.final_position,'placement_points_awarded',er.placement_points_awarded) ORDER BY er.final_position NULLS LAST,er.registered_at) FROM event_registrations er JOIN users u ON u.id=er.user_id WHERE er.event_id=e.id),'[]'::jsonb),
+           'matches', COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.round_number,m.match_order) FROM matches m WHERE m.event_id=e.id),'[]'::jsonb),
+           'captured_at', NOW()) FROM events e WHERE e.id=$1`, [event.id]);
       return { participants_awarded:normalized.length, push_jobs:pushJobs };
     });
     await Promise.all((result.push_jobs||[]).map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
@@ -829,6 +836,18 @@ router.post('/:id/start', requireAuth, async (req, res) => {
     const [code, msg] = map[err.message] || [400, err.message];
     return res.status(code).json({ error: msg });
   }
+});
+
+router.get('/:id/records', requireAuth, async (req,res) => {
+  try {
+    const access = await query("SELECT e.host_id, EXISTS(SELECT 1 FROM event_registrations er WHERE er.event_id=e.id AND er.user_id=$2) AS is_player FROM events e WHERE e.id=$1",[req.params.id,req.user.id]);
+    const row=access.rows[0];
+    if(!row) return res.status(404).json({error:'Event not found.'});
+    if(row.host_id!==req.user.id && !row.is_player && req.user.role!=='admin') return res.status(403).json({error:'Only the event host, registered players or an administrator can view event records.'});
+    const records=await query('SELECT record_type,snapshot,created_at FROM event_records WHERE event_id=$1 ORDER BY created_at DESC',[req.params.id]);
+    const participants=await query("SELECT er.user_id,u.username,er.team_name,er.registered_at,er.final_position,er.placement_points_awarded FROM event_registrations er JOIN users u ON u.id=er.user_id WHERE er.event_id=$1 ORDER BY er.final_position NULLS LAST,er.registered_at",[req.params.id]);
+    return res.json({records:records.rows,players:participants.rows});
+  } catch(err) { return res.status(500).json({error:'Could not load event records.'}); }
 });
 
 router.get('/:id/standings', async (req, res) => {
