@@ -184,7 +184,6 @@ router.post('/google', async (req, res) => {
       );
       user = created.rows[0];
       await client.query("INSERT INTO ledger_accounts (owner_id, account_type, currency, balance) VALUES ($1, 'user_wallet', 'BASE', 0)", [user.id]);
-      await client.query("INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, 5, 'Welcome bonus: 5 ZP')", [user.id]);
       return user;
     });
     if (account.onboarding_completed === false) {
