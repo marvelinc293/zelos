@@ -921,6 +921,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <label class="auth-field"><span>Competition format</span><select name="competition_format" id="competitionFormatSelect" class="field-select" required><option value="">Choose a game first</option></select></label>
           <div class="auth-note" id="eventCostSummary" style="grid-column:1/-1;padding:12px;border:1px solid var(--border);border-radius:12px;">Hosting cost will be calculated from event type and participant capacity.</div>
           <label class="auth-field"><span>Tournament visibility</span><select name="visibility" id="eventVisibility" class="field-select"><option value="public">Public — visible to everyone</option><option value="private">Private — requires an access code</option></select></label>
+          <label class="auth-field" id="promoteTournamentField" style="grid-column:1/-1;"><span><input type="checkbox" name="promote_to_top" id="promoteTournament" value="true"> Promote my public tournament — 10 ZP</span><small class="auth-note">Optional. Your public tournament gets priority placement in the top discovery carousel until the tournament ends. Standard public listing remains free.</small></label>
           <label class="auth-field"><span>Private access code (optional)</span><input name="access_code" id="customAccessCode" class="field-input" type="text" minlength="4" maxlength="32" pattern="[A-Za-z0-9-]+" placeholder="Leave blank to generate a secure code"><small class="auth-note">Only used for private tournaments. Share the code or code link with invited players.</small></label>
           <label class="auth-field"><span>Participant capacity</span><select name="max_players" id="eventCapacity" class="field-select" required><option value="4">4 participants</option><option value="8" selected>8 participants</option><option value="16">16 participants</option><option value="32">32 participants</option><option value="64">64 participants</option><option value="128">128 participants</option><option value="256">256 participants</option></select></label>
           <label class="auth-field" id="zpEntryFeeField"><span>Default participant entry fee</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="10" step="1" value="1" readonly><small class="auth-note">Small tournaments (up to 16 players): 1 ZP per participant. Medium: 5 ZP. Large: 10 ZP. Monetary tournaments also have a separate naira ticket price set by the host.</small></label>
@@ -939,7 +940,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           </div>
           <div style="grid-column:1/-1;"><strong>Winner rewards</strong>
             <label class="auth-field"><span>Are there custom rewards for winners?</span><select name="prize_mode" id="prizeMode" class="field-select"><option value="zelos_points">No — ZELOS Points</option><option value="custom">Yes — custom prizes</option></select></label>
-            <p id="defaultPrizeNote" class="auth-note">1st: 3 ZP · 2nd: 2 ZP · 3rd: 1 ZP</p>
+            <p id="defaultPrizeNote" class="auth-note">1st: 5 ZP · 2nd: 3 ZP · 3rd: 2 ZP</p>
             <div id="customPrizeFields" class="form-grid" hidden>
               <label class="auth-field"><span>1st place (₦)</span><input id="prizeFirst" class="field-input" type="number" min="0" step="0.01" value="0"></label>
               <label class="auth-field"><span>2nd place (₦)</span><input id="prizeSecond" class="field-input" type="number" min="0" step="0.01" value="0"></label>
@@ -1256,13 +1257,13 @@ installGameImageFallbacks(document);
     document.getElementById('enablePushButton').addEventListener('click',enablePushNotifications);
     document.getElementById('markAllNotificationsRead').addEventListener('click',async()=>{try{await api('/api/notifications/read-all',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}});
     function renderHomeCarousels(){
-      const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
+      const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(new Date(b.promoted_until||0).getTime()>Date.now())-Number(new Date(a.promoted_until||0).getTime()>Date.now())||Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
       const pageSize=3,totalPages=Math.max(1,Math.ceil(publicEvents.length/pageSize));featuredPage=Math.min(featuredPage,totalPages-1);
       const featured=publicEvents.slice(featuredPage*pageSize,(featuredPage+1)*pageSize);
       document.getElementById('featuredCarousel').innerHTML=featured.length?featured.map(ev=>{
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
-        const reward=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' prize pool':'3 / 2 / 1 ZELOS Points';
-        return '<article class="feature-card"><img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background" loading="lazy"><div class="feature-game feature-game-badge"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo"><span>'+safeText(ev.game_name)+'</span></div><div class="feature-card-content"><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
+        const reward=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' prize pool':'5 / 3 / 2 ZELOS Points';
+        return '<article class="feature-card">'+(ev.promoted_until&&new Date(ev.promoted_until).getTime()>Date.now()?'<span class="event-state" style="position:absolute;z-index:2;top:12px;right:12px;">PROMOTED</span>':'')+'<img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background" loading="lazy"><div class="feature-game feature-game-badge"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo"><span>'+safeText(ev.game_name)+'</span></div><div class="feature-card-content"><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
       }).join(''):'<article class="spotlight-empty"><div class="spotlight-empty-art" aria-hidden="true"></div><div class="spotlight-empty-copy"><span class="eyebrow">YOUR NEXT MATCH STARTS HERE</span><h3>Build your competitive legacy.</h3><p>No public tournaments have been published yet. Explore the game arenas or create the first competition for your community.</p><button type="button" class="btn-gold" id="emptyCreateTournament">Create a tournament</button></div></article>';
       document.querySelectorAll('#featuredPagination .carousel-page').forEach(x=>x.remove());
       document.getElementById('featuredPagination').innerHTML=Array.from({length:totalPages},(_,i)=>'<button type="button" class="carousel-page '+(i===featuredPage?'active':'')+'" data-page="'+i+'" aria-label="Featured page '+(i+1)+'"></button>').join('');
@@ -1532,6 +1533,10 @@ installGameImageFallbacks(document);
       const type=document.getElementById('eventRewardType')?.value||'non_monetary';
       const game=state.games.find(g=>String(g.id)===String(document.getElementById('createGameSelect')?.value));
       const cost=HOSTING_PRICE_UI[type]?.[size]||0,cap=BASIC_PRIZE_CAP_UI[size]||0;
+      const promotionSelected=Boolean(document.getElementById('promoteTournament')?.checked);
+      const visibility=document.getElementById('eventVisibility')?.value||'public';
+      const promotionField=document.getElementById('promoteTournamentField');
+      if(promotionField){promotionField.hidden=visibility!=='public';if(visibility!=='public'&&document.getElementById('promoteTournament'))document.getElementById('promoteTournament').checked=false;}
       const zpFee=defaultEntryZpFeeForGame(game,size,type);
       const zpField=document.getElementById('zpEntryFeeField');
       const cashField=document.getElementById('monetaryEntryFeeField');
@@ -1542,10 +1547,12 @@ installGameImageFallbacks(document);
       const entryText=type==='monetary'
         ? 'ZP entry charge: '+zpFee+' ZP per participant, plus monetary ticket fee: ₦'+Number(document.getElementById('eventCashEntryFee').value||0).toLocaleString('en-NG')+' per participant. The host sets this naira amount.'
         : 'Automatic entry fee for '+(game?.name||'this game')+': '+zpFee+' ZP per participant. This amount is set by ZELOS and cannot be changed by the host.';
-      document.getElementById('eventCostSummary').textContent='Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). '+(type==='monetary'?'Basic prize ceiling: ₦'+cap.toLocaleString('en-NG')+'. Higher prize pools require a ZP upgrade charge. ':'Non-monetary events use ZELOS Points or non-cash prizes. ')+entryText;
+      document.getElementById('eventCostSummary').textContent='Hosting: '+cost+' ZP (₦'+(cost*55).toLocaleString('en-NG')+'). '+(promotionSelected&&visibility==='public'?'Promotion: 10 ZP. Total creation and promotion: '+(cost+10)+' ZP. ':'') +(type==='monetary'?'Basic prize ceiling: ₦'+cap.toLocaleString('en-NG')+'. Higher prize pools require a ZP upgrade charge. ':'Non-monetary events use ZELOS Points or non-cash prizes. ')+entryText;
     }
     document.getElementById('createGameSelect').addEventListener('change',()=>{renderCompetitionFormats();renderSelectedGamePreview();updateEventCostSummary();});
     document.getElementById('eventCapacity').addEventListener('change',updateEventCostSummary);
+    document.getElementById('eventVisibility').addEventListener('change',updateEventCostSummary);
+    document.getElementById('promoteTournament').addEventListener('change',updateEventCostSummary);
     document.getElementById('eventCashEntryFee').addEventListener('input',updateEventCostSummary);
     document.getElementById('eventRewardType').addEventListener('change',()=>{
       const monetary=document.getElementById('eventRewardType').value==='monetary';
@@ -1609,7 +1616,7 @@ installGameImageFallbacks(document);
         fd.set('prize_mode',prizeMode); fd.set('prize_details',JSON.stringify(prizeDetails));
         fd.set('prize_total',prizeMode === 'custom' ? String(prizeDetails.first+prizeDetails.second+prizeDetails.third) : '0');
         const res = await api('/api/events', { method: 'POST', body: fd });
-        notify(res.event.visibility==='private' ? `Created private tournament: ${res.event.title}. Access code: ${res.event.access_code}` : `Created event: ${res.event.title}`);
+        notify(res.event.visibility==='private' ? `Created private tournament: ${res.event.title}. Access code: ${res.event.access_code}` : `Created event: ${res.event.title}${res.promotion?.enabled?' — promoted in the top carousel for 10 ZP.':''}`);
         e.target.reset();
         await init();
       } catch (err) {
