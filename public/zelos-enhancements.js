@@ -30,6 +30,18 @@
     body.registration-required .zelos-ai-launcher,body.registration-required .zelos-ai-window{display:none!important}
     @media(max-width:620px){body.registration-required #profileSetupPanel{padding:22px 16px 40px}body.registration-required #profileSetupPanel form{grid-template-columns:1fr}}
 
+    .game-picker{position:relative;width:100%;min-width:0}
+    .game-picker-toggle{display:block;width:100%;min-height:48px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+    .game-picker-menu{position:relative;z-index:20;width:100%;max-width:100%;max-height:min(46vh,360px);margin-top:8px;padding:10px;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border:1px solid #3b4560;border-radius:12px;background:#101827;box-shadow:0 12px 30px #0008}
+    .register-game-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;position:sticky;top:-10px;z-index:2;padding:2px 0 10px;background:#101827}
+    .register-game-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;min-width:0}
+    .register-game-option{display:grid;grid-template-columns:22px 34px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:5px;padding:8px;min-width:0;max-width:100%;border:1px solid #303b52;border-radius:10px;background:#172235;box-sizing:border-box;cursor:pointer}
+    .register-game-option input{grid-row:1/3;width:18px;height:18px;min-height:0}
+    .register-game-option img{grid-row:1/3;width:30px;height:30px;object-fit:contain}
+    .register-game-option span,.register-game-option small{min-width:0;overflow-wrap:anywhere}
+    .register-game-option small{color:#9eabc1;font-size:10px}
+    .register-game-option[hidden]{display:none!important}
+    @media(max-width:420px){.register-game-options{grid-template-columns:minmax(0,1fr)}.game-picker-menu{max-height:42vh;padding:8px}.register-game-option{grid-template-columns:22px 32px minmax(0,1fr)}}
     .zelos-ai-launcher{position:fixed;right:20px;bottom:20px;left:auto;z-index:99980;width:58px;height:54px;display:grid;place-items:center;border:1px solid #8b78bd;border-radius:17px;background:linear-gradient(145deg,#25213d,#17152a);color:#e8ddff;box-shadow:0 8px 28px #0008;cursor:pointer;transition:transform .18s ease,background .18s ease}.zelos-ai-launcher:hover{transform:translateY(-2px);background:linear-gradient(145deg,#352b56,#211a3c)}.zelos-ai-launcher svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .zelos-ai-window{position:fixed;right:20px;left:auto;bottom:88px;z-index:99980;width:min(360px,calc(100vw - 32px));height:min(510px,calc(100dvh - 125px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #41415c;border-radius:18px;background:#0c1220;color:#f5f5fa;box-shadow:0 18px 55px #000b}
     .zelos-ai-window[hidden]{display:none!important}@media(max-width:420px){.zelos-ai-launcher{right:14px;bottom:16px}.zelos-ai-window{right:12px;bottom:80px;width:calc(100vw - 24px);height:min(480px,calc(100dvh - 105px))}}.zelos-ai-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#171c31;border-bottom:1px solid #343750}
@@ -196,7 +208,7 @@
             body: JSON.stringify({ credential: response.credential, csrf: config.csrf })
           });
           localStorage.setItem('zelos_token', result.token);
-          window.location.assign(result.is_new_user ? '/register?complete=1' : '/');
+          window.dispatchEvent(new CustomEvent('zelos:google-authenticated', { detail: result }));
         } catch (error) {
           const toast = document.getElementById('toast');
           if (toast) { toast.textContent = error.message; toast.style.display = 'block'; }
