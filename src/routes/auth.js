@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth, signAuthToken } from '../middleware/auth.js';
-import { sendVerificationCode } from '../lib/mailer.js';
+import { sendVerificationCode, sendPasswordResetCode } from '../lib/mailer.js';
 import { singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
@@ -195,6 +195,89 @@ router.post('/google', async (req, res) => {
     if (err.message === 'GOOGLE_ACCOUNT_CONFLICT') return res.status(409).json({ error: 'This email is linked to a different Google account. Sign in using your original method.' });
     console.error('ZELOS Google sign-in failed:', err.message);
     return res.status(401).json({ error: 'Google sign-in failed. Please try again.' });
+  }
+});
+
+
+// Password reset is initiated with a username; the code is sent only to the
+// verified email address already stored on that account.
+router.post('/forgot-password', async (req, res) => {
+  const generic = { ok: true, message: 'If the account exists and has a verified email address, a password reset code will be sent.' };
+  try {
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,32}$/.test(username)) return res.json(generic);
+    const found = await query(
+      `SELECT id, email, email_verified,
+        (SELECT created_at FROM auth_tokens WHERE user_id = users.id AND purpose = 'reset_password' ORDER BY created_at DESC LIMIT 1) AS last_code_sent_at
+       FROM users WHERE lower(username) = $1 LIMIT 1`, [username]
+    );
+    const user = found.rows[0];
+    if (!user || !user.email_verified || !user.email) return res.json(generic);
+    if (user.last_code_sent_at && Date.now() - new Date(user.last_code_sent_at).getTime() < 60000) return res.json(generic);
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    await withTransaction(async client => {
+      await client.query(
+        "UPDATE auth_tokens SET used_at = NOW() WHERE user_id = $1 AND purpose = 'reset_password' AND used_at IS NULL",
+        [user.id]
+      );
+      await client.query(
+        "INSERT INTO auth_tokens (user_id, token_hash, purpose, expires_at, attempts) VALUES ($1, $2, 'reset_password', NOW() + INTERVAL '15 minutes', 0)",
+        [user.id, hashToken(`${user.email.toLowerCase()}:${code}`)]
+      );
+    });
+    try {
+      await sendPasswordResetCode(user.email, code);
+    } catch (mailError) {
+      console.error('ZELOS password reset email failed:', mailError?.message || 'Unknown email delivery error');
+      await query("UPDATE auth_tokens SET used_at = NOW() WHERE user_id = $1 AND purpose = 'reset_password' AND used_at IS NULL", [user.id]);
+    }
+    return res.json(generic);
+  } catch (err) {
+    console.error('ZELOS password reset request failed:', err?.message || 'Unknown error');
+    return res.json(generic);
+  }
+});
+
+router.post('/reset-password', async (req, res) => {
+  try {
+    const username = String(req.body?.username || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    const newPassword = req.body?.new_password;
+    if (!/^[a-z0-9_]{3,32}$/.test(username) || !/^\\d{6}$/.test(code) ||
+        typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+      return res.status(400).json({ error: 'Enter your username, the six-digit email code, and a new password of at least 8 characters.' });
+    }
+    const userResult = await query('SELECT id, email FROM users WHERE lower(username) = $1 AND email_verified = TRUE LIMIT 1', [username]);
+    const user = userResult.rows[0];
+    if (!user) return res.status(400).json({ error: 'The code is invalid or has expired. Request a new code.' });
+    const tokenHash = hashToken(`${String(user.email).toLowerCase()}:${code}`);
+    const passwordHash = await bcrypt.hash(newPassword, env.bcryptRounds);
+    const result = await withTransaction(async client => {
+      const found = await client.query(
+        `SELECT id, attempts, expires_at, used_at FROM auth_tokens
+         WHERE user_id = $1 AND purpose = 'reset_password' AND token_hash = $2
+         ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [user.id, tokenHash]
+      );
+      const token = found.rows[0];
+      if (!token || token.used_at || new Date(token.expires_at).getTime() <= Date.now() || token.attempts >= 5) {
+        await client.query(
+          `UPDATE auth_tokens SET attempts = LEAST(attempts + 1, 5)
+           WHERE user_id = $1 AND purpose = 'reset_password' AND used_at IS NULL
+             AND expires_at > NOW() AND attempts < 5`, [user.id]
+        );
+        return false;
+      }
+      await client.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [passwordHash, user.id]);
+      await client.query("UPDATE auth_tokens SET used_at = NOW() WHERE user_id = $1 AND purpose = 'reset_password' AND used_at IS NULL", [user.id]);
+      return true;
+    });
+    if (!result) return res.status(400).json({ error: 'The code is invalid or has expired. Request a new code.' });
+    return res.json({ ok: true, message: 'Your password has been updated. Sign in with your username and new password.' });
+  } catch (err) {
+    console.error('ZELOS password reset failed:', err?.message || 'Unknown error');
+    return res.status(500).json({ error: 'Could not update your password. Please try again.' });
   }
 });
 
