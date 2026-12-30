@@ -2082,23 +2082,30 @@ installGameImageFallbacks(document);
       applyTheme(activeTheme.mode,activeTheme.accents);
       document.getElementById('themePaymentStatus').textContent='Free default ZELOS theme restored. No ZP charged.';
     });
-    document.getElementById('addRoundDeadline').addEventListener('click', () => {
-      const list = document.getElementById('roundDeadlineList');
-      const round = list.querySelectorAll('[data-round-deadline]').length + 1;
-      const row = document.createElement('div');
-      row.className = 'round-deadline-row';
-      row.dataset.roundDeadline = String(round);
-      row.innerHTML = '<strong>Round ' + round + '</strong><input class="field-input" type="datetime-local" aria-label="Round ' + round + ' submission deadline" required /><button type="button" class="btn-gold remove-round">Remove</button>';
-      list.appendChild(row);
-      row.querySelector('.remove-round').addEventListener('click', () => {
-        row.remove();
-        Array.from(list.querySelectorAll('[data-round-deadline]')).forEach((item, index) => {
-          item.dataset.roundDeadline = String(index + 1);
-          item.querySelector('strong').textContent = 'Round ' + (index + 1);
-          item.querySelector('input').setAttribute('aria-label', 'Round ' + (index + 1) + ' submission deadline');
+    // Round-deadline controls are optional: older/newer form layouts may not
+    // include them. Never let an absent optional control abort the entire
+    // homepage script before init() can load the games and tournament feeds.
+    const addRoundDeadlineButton = document.getElementById('addRoundDeadline');
+    const roundDeadlineList = document.getElementById('roundDeadlineList');
+    if (addRoundDeadlineButton && roundDeadlineList) {
+      addRoundDeadlineButton.addEventListener('click', () => {
+        const list = roundDeadlineList;
+        const round = list.querySelectorAll('[data-round-deadline]').length + 1;
+        const row = document.createElement('div');
+        row.className = 'round-deadline-row';
+        row.dataset.roundDeadline = String(round);
+        row.innerHTML = '<strong>Round ' + round + '</strong><input class="field-input" type="datetime-local" aria-label="Round ' + round + ' submission deadline" required /><button type="button" class="btn-gold remove-round">Remove</button>';
+        list.appendChild(row);
+        row.querySelector('.remove-round').addEventListener('click', () => {
+          row.remove();
+          Array.from(list.querySelectorAll('[data-round-deadline]')).forEach((item, index) => {
+            item.dataset.roundDeadline = String(index + 1);
+            item.querySelector('strong').textContent = 'Round ' + (index + 1);
+            item.querySelector('input').setAttribute('aria-label', 'Round ' + (index + 1) + ' submission deadline');
+          });
         });
       });
-    });
+    }
 
 
     document.getElementById('viewProfileForm').addEventListener('submit', async (e) => {
