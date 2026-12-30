@@ -251,7 +251,6 @@ router.post(
       if (normalizedRewardType === 'monetary' && requestedCashEntryFee <= 0) {
         return res.status(400).json({ error: 'Enter the monetary entry fee amount in naira.' });
       }
-      const entryZpFee = normalizedRewardType === 'monetary' ? 0 : null;
       let competitionFormat = {};
       try {
         competitionFormat = typeof rawCompetitionFormat === 'string'
@@ -679,6 +678,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
       if (!ev) throw new Error('NOT_FOUND');
       if (ev.status !== 'open') throw new Error('NOT_OPEN');
       if (ev.reward_type === 'monetary' && req.body?.no_refund_ack !== 'true' && req.body?.no_refund_ack !== true) throw new Error('NO_REFUND_ACK');
+      if (ev.reward_type === 'monetary') throw new Error('MONETARY_CHECKOUT_REQUIRED');
       if (new Date(ev.registration_deadline).getTime() < Date.now()) throw new Error('REG_CLOSED');
       if (Number(ev.entry_zp_fee || 0) > 0) {
         await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
@@ -770,7 +770,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
     await Promise.all((reg.push_jobs || []).map(job => deliverPush(job.userId,job.payload).catch(() => null)));
     return res.status(201).json({registration:reg.registration, auto_started:reg.auto_started});
   } catch(err) {
-    const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.'],INSUFFICIENT_ENTRY_ZP:[402,'You do not have enough ZP to enter this event.'],NO_REFUND_ACK:[400,'You must acknowledge the monetary event no-refund policy before entering.']};
+    const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.'],INSUFFICIENT_ENTRY_ZP:[402,'You do not have enough ZP to enter this event.'],NO_REFUND_ACK:[400,'You must acknowledge the monetary event no-refund policy before entering.'],MONETARY_CHECKOUT_REQUIRED:[503,'Monetary entry checkout is not yet available. No registration or payment was taken.']};
     const [status,message]=map[err.message]||[400,err.message];
     return res.status(status).json({error:message});
   }
