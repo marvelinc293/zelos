@@ -24,13 +24,31 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: 'Authentication required.' });
     }
 
-    const payload = jwt.verify(token, env.jwtSecret);
-    const result = await query(
-      `SELECT id, username, display_name, email, role, unique_player_id, email_verified,
-              free_host_slots_used, penalty_level, suspended_until, onboarding_completed, gender, avatar_url
-       FROM users WHERE id = $1`,
-      [payload.sub]
-    );
+    let payload;
+    try {
+      payload = jwt.verify(token, env.jwtSecret);
+    } catch (error) {
+      console.warn('ZELOS auth token rejected:', error.name || 'INVALID_TOKEN');
+      return res.status(401).json({ error: 'Your sign-in has expired. Please sign in again.' });
+    }
+
+    let result;
+    try {
+      result = await query(
+        `SELECT id, username, display_name, email, role, unique_player_id, email_verified,
+                free_host_slots_used, penalty_level, suspended_until, onboarding_completed, gender, avatar_url
+         FROM users WHERE id = $1`,
+        [payload.sub]
+      );
+    } catch (error) {
+      // A database outage is not an invalid password/token. Keep the user's
+      // session intact and return a retryable service error instead of 401.
+      console.error('ZELOS auth user lookup failed:', error.code || error.message || 'DATABASE_ERROR');
+      return res.status(503).json({
+        error: 'Account services are temporarily unavailable. Your sign-in has not been cleared; please retry.',
+        code: 'AUTH_SERVICE_UNAVAILABLE'
+      });
+    }
 
     const user = result.rows[0];
     if (!user) {
@@ -50,8 +68,9 @@ export async function requireAuth(req, res, next) {
 
     req.user = user;
     return next();
-  } catch {
-    return res.status(401).json({ error: 'Invalid or expired authentication token.' });
+  } catch (error) {
+    console.error('ZELOS auth middleware failed unexpectedly:', error.code || error.message || 'AUTH_ERROR');
+    return res.status(500).json({ error: 'Could not verify the account right now. Please retry.' });
   }
 }
 
