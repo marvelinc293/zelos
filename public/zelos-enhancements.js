@@ -144,6 +144,7 @@
       if (!color) return;
       const username = String(result.profile?.username || '');
       const displayName = String(result.profile?.display_name || '');
+      window.zelosUsernameColor = color;
       const names = new Set([username, '@' + username, displayName].filter(Boolean));
       const paintNames = () => {
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -156,11 +157,12 @@
         nodes.forEach(node => {
           const span = document.createElement('span');
           span.dataset.zelosColour = 'true';
-          span.style.color = color;
+          span.style.color = window.zelosUsernameColor || '#F3F5F9';
           span.textContent = node.nodeValue;
           node.parentNode?.replaceChild(span, node);
         });
       };
+      document.querySelectorAll('[data-zelos-colour]').forEach(span => { span.style.color = color; });
       paintNames();
       if (!window.zelosNameColourObserver) {
         window.zelosNameColourObserver = new MutationObserver(paintNames);
