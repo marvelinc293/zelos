@@ -39,8 +39,8 @@ router.post('/register', (req, res, next) => {
         typeof password !== 'string' || password.length < 8 ||
         !/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername) ||
         !cleanDisplayName || cleanDisplayName.length > 64 ||
-        !String(country || '').trim() || !/^\\+?[0-9 ()-]{7,24}$/.test(String(phone_number || '').trim()) ||
-        !/^\\+?[0-9 ()-]{7,24}$/.test(String(whatsapp_number || '').trim()) ||
+        !String(country || '').trim() || !/^\+?[0-9 ()-]{7,24}$/.test(String(phone_number || '').trim()) ||
+        !/^\+?[0-9 ()-]{7,24}$/.test(String(whatsapp_number || '').trim()) ||
         !['female','male','non_binary','prefer_not_to_say'].includes(cleanGender) ||
         gameIds.length === 0) {
       return res.status(400).json({ error: 'Complete your name, username, email, password, gender, and at least one favourite game. Profile image is optional.' });
