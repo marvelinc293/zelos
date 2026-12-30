@@ -30,6 +30,12 @@
     body.registration-required .zelos-ai-launcher,body.registration-required .zelos-ai-window{display:none!important}
     @media(max-width:620px){body.registration-required #profileSetupPanel{padding:22px 16px 40px}body.registration-required #profileSetupPanel form{grid-template-columns:1fr}}
 
+    .profile-favorite-picker{grid-column:1/-1;width:100%;min-width:0}
+    .profile-favorite-toggle{display:block;width:100%;min-height:48px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+    .profile-favorite-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-height:260px;margin-top:8px;padding:10px;overflow:auto;box-sizing:border-box;border:1px solid #3b4560;border-radius:12px;background:#101827}
+    .profile-favorite-option{display:flex;align-items:center;gap:8px;min-width:0;padding:9px;border:1px solid #303b52;border-radius:9px;background:#172235;overflow-wrap:anywhere}
+    .profile-favorite-option input{flex:0 0 18px;width:18px;height:18px;min-height:0}
+    @media(max-width:420px){.profile-favorite-options{grid-template-columns:minmax(0,1fr);max-height:220px}}
     .game-picker{position:relative;width:100%;min-width:0}
     .game-picker-toggle{display:block;width:100%;min-height:48px;text-align:left;white-space:normal;overflow-wrap:anywhere}
     .game-picker-menu{position:relative;z-index:20;width:100%;max-width:100%;max-height:min(46vh,360px);margin-top:8px;padding:10px;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border:1px solid #3b4560;border-radius:12px;background:#101827;box-shadow:0 12px 30px #0008}
