@@ -224,6 +224,7 @@ router.post(
         prize_details: rawPrizeDetails,
         prize_total,
         reward_type,
+        no_refund_ack,
         competition_format: rawCompetitionFormat,
       } = req.body || {};
 
@@ -233,6 +234,7 @@ router.post(
       const tierNum = Number.parseInt(tier_rank || '1', 10);
       const normalizedType = event_type === 'league' ? 'league' : 'tournament';
       const normalizedRewardType = reward_type === 'monetary' ? 'monetary' : 'non_monetary';
+      if (normalizedRewardType === 'monetary' && no_refund_ack !== 'true' && no_refund_ack !== true) return res.status(400).json({ error: 'You must acknowledge the monetary event no-refund policy before creating this event.' });
       const entryZpFee = Number.parseInt(entry_zp_fee || '0', 10);
       if (!Number.isInteger(entryZpFee) || entryZpFee < 0 || entryZpFee > 5000) return res.status(400).json({ error: 'ZP entry fee must be between 0 and 5,000.' });
       let competitionFormat = {};
@@ -423,7 +425,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
       const event = found.rows[0];
       if (!event) throw new Error('NOT_FOUND');
       if (event.host_id !== req.user.id && req.user.role !== 'admin') throw new Error('FORBIDDEN');
-      if (Number(event.entry_fee)>0 || Number(event.guaranteed_prize_pool)>0 || Number(event.prize_total)>0 || event.escrow_funded) throw new Error('HAS_MONEY');
+      if (event.reward_type === 'monetary' || Number(event.entry_fee)>0 || Number(event.guaranteed_prize_pool)>0 || Number(event.prize_total)>0 || event.escrow_funded) throw new Error('HAS_MONEY');
       const ledger = await client.query(`SELECT 1 FROM ledger_accounts la
         LEFT JOIN ledger_transactions lt ON lt.debit_account_id=la.id OR lt.credit_account_id=la.id
         WHERE la.event_id=$1 AND (la.balance<>0 OR lt.id IS NOT NULL) LIMIT 1`,[event.id]);
@@ -433,7 +435,7 @@ router.delete('/:id', requireAuth, async (req, res) => {
     });
     return res.json({ok:true,event_id:deleted.id});
   } catch(err) {
-    const map={NOT_FOUND:[404,'Tournament not found.'],FORBIDDEN:[403,'Only the host or an administrator can delete this tournament.'],HAS_MONEY:[409,'This tournament cannot be deleted because money or a prize commitment is attached to it.']};
+    const map={NOT_FOUND:[404,'Tournament not found.'],FORBIDDEN:[403,'Only the host or an administrator can delete this tournament.'],HAS_MONEY:[409,'Monetary events cannot be deleted. They remain permanently available for records and audit.']};
     const [status,message]=map[err.message]||[500,'Could not delete tournament.'];
     return res.status(status).json({error:message});
   }
@@ -653,6 +655,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
       const ev = evRes.rows[0];
       if (!ev) throw new Error('NOT_FOUND');
       if (ev.status !== 'open') throw new Error('NOT_OPEN');
+      if (ev.reward_type === 'monetary' && req.body?.no_refund_ack !== 'true' && req.body?.no_refund_ack !== true) throw new Error('NO_REFUND_ACK');
       if (new Date(ev.registration_deadline).getTime() < Date.now()) throw new Error('REG_CLOSED');
       if (Number(ev.entry_zp_fee || 0) > 0) {
         await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
@@ -744,7 +747,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
     await Promise.all((reg.push_jobs || []).map(job => deliverPush(job.userId,job.payload).catch(() => null)));
     return res.status(201).json({registration:reg.registration, auto_started:reg.auto_started});
   } catch(err) {
-    const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.'],INSUFFICIENT_ENTRY_ZP:[402,'You do not have enough ZP to enter this event.']};
+    const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.'],INSUFFICIENT_ENTRY_ZP:[402,'You do not have enough ZP to enter this event.'],NO_REFUND_ACK:[400,'You must acknowledge the monetary event no-refund policy before entering.']};
     const [status,message]=map[err.message]||[400,err.message];
     return res.status(status).json({error:message});
   }
