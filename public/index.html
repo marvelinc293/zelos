@@ -771,6 +771,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .register-game-option small{color:var(--text-muted);font-size:10px;text-align:right}
     .register-game-option[hidden]{display:none!important}
     @media(max-width:480px){.register-game-tools{grid-template-columns:1fr}.register-game-option{grid-template-columns:18px 26px minmax(0,1fr)}.register-game-option small{grid-column:3}}
+
+    /* Light theme navigation contrast: keep every menu label readable on white. */
+    html[data-theme="light"] .menu-panel,
+    html[data-theme="light"] .profile-menu {
+      background: #ffffff !important;
+      color: #202235 !important;
+      border-color: #d7d9e2 !important;
+    }
+    html[data-theme="light"] .menu-panel button,
+    html[data-theme="light"] .profile-menu button {
+      color: #25243a !important;
+    }
+    html[data-theme="light"] .menu-panel button:hover,
+    html[data-theme="light"] .menu-panel button.active,
+    html[data-theme="light"] .profile-menu button:hover {
+      background: #eeeaf7 !important;
+      color: #452078 !important;
+    }
+    html[data-theme="light"] .menu-panel button::before {
+      background: #eeeaf7 !important;
+      color: #452078 !important;
+    }
+    html[data-theme="light"] .menu-toggle {
+      background: #ffffff !important;
+      color: #202235 !important;
+      border-color: #c9cbd6 !important;
+    }
+    html[data-theme="light"] .menu-toggle span {
+      color: #166534 !important;
+    }
 </style>
 </head>
 <body>
