@@ -68,7 +68,11 @@ router.get('/:username', async (req, res) => {
     overall.elo_rating=overall.rating;
     overall.matches=Number(overall.wins||0)+Number(overall.losses||0)+Number(overall.draws||0);
     overall.win_rate=overall.matches?Math.round(Number(overall.wins||0)/overall.matches*100):0;
-    return res.json({profile:user,rankings,overall});
+    const favoritesRes = await query(
+      'SELECT g.id,g.name FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',
+      [user.id]
+    );
+    return res.json({profile:user,rankings,overall,favorite_games:favoritesRes.rows});
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load profile.' });
   }
