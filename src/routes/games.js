@@ -43,7 +43,6 @@ const steamApps = {
   'tekken-8': 1778820,
   'street-fighter-6': 1364780,
   'mortal-kombat-1': 1971870,
-  'teamfight-tactics': 0
 };
 
 async function getOnlineGameArtwork(name, slug) {
@@ -106,12 +105,12 @@ router.get('/art/:slug', async (req, res) => {
     } catch { res.status(500).type('text/plain').send('Artwork unavailable'); }
   };
   try {
-    const found = await query("SELECT name FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
+    const found = await query("SELECT name, slug FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
     const game = found.rows[0];
     if (!game) return res.status(404).type('text/plain').send('Game artwork not found');
     const artwork = await getOnlineGameArtwork(game.name, game.slug);
     const imageUrl = req.query.type === 'logo' ? artwork?.icon : artwork?.cover;
-    if (!imageUrl || !/^https:\/\/(?:upload\.wikimedia\.org|play-lh\.googleusercontent\.com)\//i.test(imageUrl)) return sendFallback();
+    if (!imageUrl || !/^https:\/\/(?:upload\.wikimedia\.org|play-lh\.googleusercontent\.com|shared\.akamai\.steamstatic\.com|cdn\.akamai\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|steamcdn-a\.akamaihd\.net)\//i.test(imageUrl)) return sendFallback();
     const upstream = await fetch(imageUrl, {
       headers: { 'User-Agent': 'ZELOS/1.0 (game artwork proxy; contact: support@zelos.name.ng)', 'Accept': 'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8' },
       signal: AbortSignal.timeout(12000)
