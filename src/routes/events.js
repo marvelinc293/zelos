@@ -127,7 +127,7 @@ router.get('/', async (req, res) => {
     }
     const rows = await query(
       `SELECT e.id, e.title, e.event_type, e.visibility, e.image_url, e.max_players,
-              e.entry_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
+              e.entry_fee, e.entry_zp_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
               e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank, e.rules_text, e.round_submission_deadlines,
               e.prize_mode, e.prize_details, e.prize_total, e.reward_type, e.competition_format, e.hosting_cost_zp, e.promoted_until, e.search_count, e.created_at,
               g.id AS game_id, g.name AS game_name, g.category AS game_category,
@@ -210,6 +210,7 @@ router.post(
         visibility,
         max_players,
         entry_fee,
+        entry_zp_fee,
         guaranteed_prize_pool,
         registration_deadline,
         starts_at,
@@ -232,6 +233,8 @@ router.post(
       const tierNum = Number.parseInt(tier_rank || '1', 10);
       const normalizedType = event_type === 'league' ? 'league' : 'tournament';
       const normalizedRewardType = reward_type === 'monetary' ? 'monetary' : 'non_monetary';
+      const entryZpFee = Number.parseInt(entry_zp_fee || '0', 10);
+      if (!Number.isInteger(entryZpFee) || entryZpFee < 0 || entryZpFee > 5000) return res.status(400).json({ error: 'ZP entry fee must be between 0 and 5,000.' });
       let competitionFormat = {};
       try {
         competitionFormat = typeof rawCompetitionFormat === 'string'
@@ -358,16 +361,16 @@ router.post(
              host_id, game_id, title, event_type, visibility, access_code,
              access_code_expires_at, image_url, image_hash, max_players,
              entry_fee, guaranteed_prize_pool, escrow_funded,
-             prize_mode, prize_details, prize_total, reward_type, competition_format, hosting_cost_zp,
+             prize_mode, prize_details, prize_total, reward_type, entry_zp_fee, competition_format, hosting_cost_zp,
              registration_deadline, starts_at, ends_at, status,
              replay_saving_enabled, replay_price, tier_rank, rules_text, round_submission_deadlines
            ) VALUES (
              $1, $2, $3, $4, $5, $6,
              $7::timestamptz, $8, $9, $10,
              $11, $12, FALSE,
-             $13, $14::jsonb, $15, $16, $17::jsonb, $18,
-             $19::timestamptz, $20::timestamptz, $21::timestamptz, 'open',
-             $22, $23, $24, $25, $26::jsonb
+             $13, $14::jsonb, $15, $16, $17, $18::jsonb, $19,
+             $20::timestamptz, $21::timestamptz, $22::timestamptz, 'open',
+             $23, $24, $25, $26, $27::jsonb
            ) RETURNING *`,
           [
             host.id,
@@ -386,6 +389,7 @@ router.post(
             JSON.stringify(prizeDetails),
             normalizedPrizeTotal,
             normalizedRewardType,
+            entryZpFee,
             JSON.stringify(competitionFormat),
             hostingCostZp,
             registration_deadline,
@@ -650,6 +654,13 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
       if (!ev) throw new Error('NOT_FOUND');
       if (ev.status !== 'open') throw new Error('NOT_OPEN');
       if (new Date(ev.registration_deadline).getTime() < Date.now()) throw new Error('REG_CLOSED');
+      if (Number(ev.entry_zp_fee || 0) > 0) {
+        const balanceRes = await client.query(
+          'SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1',
+          [req.user.id]
+        );
+        if (Number(balanceRes.rows[0]?.balance || 0) < Number(ev.entry_zp_fee)) throw new Error('INSUFFICIENT_ENTRY_ZP');
+      }
       const countRes = await client.query("SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_id=$1 AND status='registered'",[ev.id]);
       if (countRes.rows[0].cnt >= ev.max_players) throw new Error('FULL');
       const inserted = await client.query(
@@ -658,6 +669,12 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
         [ev.id,req.user.id,teamName,teamLogo]
       );
       if (!inserted.rows.length) throw new Error('ALREADY_REGISTERED');
+      if (Number(ev.entry_zp_fee || 0) > 0) {
+        await client.query(
+          'INSERT INTO points_transactions (user_id, event_id, delta, reason) VALUES ($1, $2, $3, $4)',
+          [req.user.id, ev.id, -Number(ev.entry_zp_fee), 'Event entry fee: ' + Number(ev.entry_zp_fee) + ' ZP']
+        );
+      }
 
       const updatedCount = await client.query(
         "SELECT COUNT(*)::int AS cnt FROM event_registrations WHERE event_id=$1 AND status='registered'",
@@ -726,7 +743,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
     await Promise.all((reg.push_jobs || []).map(job => deliverPush(job.userId,job.payload).catch(() => null)));
     return res.status(201).json({registration:reg.registration, auto_started:reg.auto_started});
   } catch(err) {
-    const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.']};
+    const map={NOT_FOUND:[404,'Event not found.'],NOT_OPEN:[400,'Event is not open for registration.'],REG_CLOSED:[400,'Registration deadline has passed.'],FULL:[400,'Event has reached maximum player capacity.'],ALREADY_REGISTERED:[409,'You are already registered for this event.'],INSUFFICIENT_ENTRY_ZP:[402,'You do not have enough ZP to enter this event.']};
     const [status,message]=map[err.message]||[400,err.message];
     return res.status(status).json({error:message});
   }
