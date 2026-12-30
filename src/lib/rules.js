@@ -6,8 +6,8 @@ export const ALLOWED_TOURNAMENT_SIZES = Object.freeze([4, 8, 16, 32, 64, 128, 25
 export const FREE_HOST_SLOTS_LIMIT = 4;
 
 export const DEFAULT_FEE_SPLIT = Object.freeze({
-  platformPercent: 15,
-  bonusPoolPercent: 5,
+  platformPercent: 18,
+  bonusPoolPercent: 2,
   hostPrizePercent: 80,
 });
 
