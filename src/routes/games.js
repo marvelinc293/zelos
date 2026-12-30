@@ -73,6 +73,41 @@ async function getOnlineGameArtwork(name, slug) {
           return { cover, icon: details.icon || cover, source: details.url || appId };
         }
       }
+      // Prefer an exact Wikipedia game page image when no verified store artwork exists.
+      // The page title is checked against the requested game before accepting its image.
+      const wikipediaTitles = {
+        'ea-sports-fc': 'EA Sports FC',
+        'nba-2k': 'NBA 2K',
+        'mlb-the-show': 'MLB The Show',
+        'madden-nfl': 'Madden NFL',
+        'valorant': 'Valorant',
+        'fortnite': 'Fortnite',
+        'league-of-legends': 'League of Legends',
+        'wild-rift': 'League of Legends: Wild Rift',
+        'teamfight-tactics': 'Teamfight Tactics',
+        'mario-kart-8-dx': 'Mario Kart 8',
+        'gran-turismo-7': 'Gran Turismo 7',
+        'super-smash-bros-ultimate': 'Super Smash Bros. Ultimate',
+        'f1-series': 'F1 25'
+      };
+      const wikiTitle = wikipediaTitles[slug] || name;
+      try {
+        const wikiResponse = await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(wikiTitle), {
+          headers: { 'User-Agent': 'ZELOS/1.0 (game artwork; contact: support@zelos.name.ng)', 'Accept': 'application/json' },
+          signal: AbortSignal.timeout(8000)
+        });
+        if (wikiResponse.ok) {
+          const page = await wikiResponse.json();
+          const requestedTitle = normalizeGameTitle(wikiTitle);
+          const actualTitle = normalizeGameTitle(page.title || '');
+          const image = page.originalimage?.source || page.thumbnail?.source;
+          if (actualTitle === requestedTitle && image && /^https:\\/\\//i.test(image)) {
+            return { cover: image, icon: image, source: page.content_urls?.desktop?.page || 'Wikipedia' };
+          }
+        }
+      } catch (error) {
+        console.warn('Wikipedia artwork lookup failed for', name, error?.message || error);
+      }
       // For games without a verified store identifier, only accept an exact title
       // match. Never substitute a similarly named game or a random screenshot.
       const search = await gplay.search({ term: String(name), num: 12, country: 'ng', lang: 'en' });
