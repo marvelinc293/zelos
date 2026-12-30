@@ -62,8 +62,8 @@ router.post('/register', (req, res, next) => {
 
       const created = await client.query(
         `INSERT INTO users (username, display_name, email, password_hash, role, unique_player_id,
-           avatar_url, gender, onboarding_completed)
-         VALUES ($1, $2, $3, $4, 'user', $5, $6, $7, TRUE)
+           avatar_url, gender, country, phone_number, whatsapp_number, onboarding_completed)
+         VALUES ($1, $2, $3, $4, 'user', $5, $6, $7, $8, $9, $10, TRUE)
          RETURNING id, username, display_name, email, role, unique_player_id, email_verified`,
         [cleanUsername, cleanDisplayName, cleanEmail, passwordHash, makePlayerId(), avatarUrl, cleanGender, String(country).trim(), String(phone_number).trim(), String(whatsapp_number).trim()]
       );
