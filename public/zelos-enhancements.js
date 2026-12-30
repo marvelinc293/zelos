@@ -185,6 +185,8 @@
     } catch {}
   }
 
+  window.zelosRefreshNameColour = applyUsernameColour;
+
   // Wait for the main page's inline app script to finish wiring its controls.
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { setupGoogleSignIn(); applyUsernameColour(); });
