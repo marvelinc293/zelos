@@ -608,7 +608,7 @@ router.get('/:id', async (req, res) => {
     await ensureCapacityStarted(req.params.id);
     const evRes = await query(
       `SELECT e.id, e.host_id, e.game_id, e.title, e.event_type, e.visibility,
-              e.image_url, e.max_players, e.entry_fee, e.guaranteed_prize_pool,
+              e.image_url, e.max_players, e.entry_fee, e.entry_zp_fee, e.reward_type, e.guaranteed_prize_pool,
               e.escrow_funded, e.registration_deadline, e.starts_at, e.ends_at, e.actual_started_at, e.completed_at,
               e.status, e.replay_saving_enabled, e.replay_price, e.is_featured, e.tier_rank,
               e.rules_text, e.round_submission_deadlines, e.prize_mode, e.prize_details, e.prize_total,
