@@ -518,6 +518,12 @@
     .fixture-teams b{font-size:18px;white-space:nowrap}
     .fixture-meta{display:flex;justify-content:space-between;gap:10px;margin:8px 0;color:var(--text-secondary);font-size:11px}
     .fixture-status{font-weight:800;color:var(--gold-bright);text-transform:capitalize}
+    .fixture-team.team-eliminated{filter:grayscale(1);opacity:.48}
+    .fixture-team.team-eliminated img{filter:grayscale(1)}
+    .winner-mark{display:inline-block;margin-left:4px;font-size:14px}
+    .match-spectate-control{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--border)}
+    .match-spectate-control small{color:var(--text-secondary);font-size:11px}
+
     .inline-match-submit{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
     .match-score-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .match-score-fields label,.match-evidence-label{display:grid;gap:6px;font-size:12px;color:var(--text-secondary)}
@@ -1363,11 +1369,31 @@ installGameImageFallbacks(document);
           }catch(err){standingsMarkup='<section class="event-standings"><h3>League table</h3><p>Standings are temporarily unavailable. Reopen the tournament to retry.</p></section>';}
         }
         const rounds=[...new Set(matchList.map(m=>Number(m.round_number)))].sort((a,b)=>a-b);
-        const fixturesMarkup='<section class="event-fixtures"><h3>'+(ev.event_type==='league'?'Fixtures & results':'Tournament bracket & matches')+'</h3>'+(matchList.length?rounds.map(round=>'<div class="fixture-round"><h4>'+(ev.event_type==='league'?'Matchday ':'Round ')+round+'</h4>'+matchList.filter(m=>Number(m.round_number)===round).map(match=>{const a=participantById.get(match.player_a_id),b=participantById.get(match.player_b_id);const nameA=a?.team_name||a?.username||'TBD';const nameB=b?.team_name||b?.username||'TBD';const teamA='<span class="fixture-team"><img src="'+safe(a?.team_logo_url||a?.avatar_url||'/default-avatar.svg')+'" alt=""><span>'+safe(nameA)+'</span></span>';const teamB='<span class="fixture-team"><img src="'+safe(b?.team_logo_url||b?.avatar_url||'/default-avatar.svg')+'" alt=""><span>'+safe(nameB)+'</span></span>';const score=match.score_a===null||match.score_a===undefined?'—':match.score_a+' : '+match.score_b;const form=canSubmitMatch(match)?'<form class="inline-match-submit" data-match-id="'+match.id+'" enctype="multipart/form-data"><div class="match-score-fields"><label>Score for '+safe(nameA)+'<input name="claimed_score_a" type="number" min="0" max="999" required></label><label>Score for '+safe(nameB)+'<input name="claimed_score_b" type="number" min="0" max="999" required></label></div><label class="match-evidence-label">Upload game result screenshot<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label><button class="btn-gold" type="submit">Submit result for AI review</button><small>Both players must submit matching scores and evidence before confirmation.</small></form>':(!state.user?'<div class="match-login-required"><p>Sign in with the account registered for this match to submit its score and screenshot.</p><button type="button" class="btn-gold" data-match-login>Sign in to submit result</button></div>':'');return '<article class="fixture-card"><div class="fixture-teams">'+teamA+'<b>'+safe(score)+'</b>'+teamB+'</div><div class="fixture-meta"><span>Match '+match.match_order+'</span><span class="fixture-status">'+safe(statusLabel(match.status))+'</span></div>'+(match.status==='completed'&&match.winner_id?'<small>Winner: '+safe((participantById.get(match.winner_id)?.team_name)||participantById.get(match.winner_id)?.username||'Winner')+'</small>':match.status==='draw'?'<small>Match ended in a draw.</small>':'')+form+'</article>';}).join('')+'</div>').join(''):'<p>Fixtures have not been generated yet. They will appear here when the tournament starts.</p>')+'</section>';
+        const fixturesMarkup='<section class="event-fixtures"><h3>'+(ev.event_type==='league'?'Fixtures & results':'Tournament bracket & matches')+'</h3>'+(matchList.length?rounds.map(round=>'<div class="fixture-round"><h4>'+(ev.event_type==='league'?'Matchday ':'Round ')+round+'</h4>'+matchList.filter(m=>Number(m.round_number)===round).map(match=>{const a=participantById.get(match.player_a_id),b=participantById.get(match.player_b_id);const nameA=a?.team_name||a?.username||'TBD';const nameB=b?.team_name||b?.username||'TBD';const aLost=match.status==='completed'&&match.winner_id&&match.winner_id!==match.player_a_id;const bLost=match.status==='completed'&&match.winner_id&&match.winner_id!==match.player_b_id;const teamA='<span class="fixture-team '+(aLost?'team-eliminated':'')+'"><img src="'+safe(a?.team_logo_url||a?.avatar_url||'/default-avatar.svg')+'" alt=""><span>'+safe(nameA)+(match.status==='completed'&&match.winner_id===match.player_a_id?' <b class="winner-mark" aria-label="Winner">🏆</b>':'')+'</span></span>';const teamB='<span class="fixture-team '+(bLost?'team-eliminated':'')+'"><img src="'+safe(b?.team_logo_url||b?.avatar_url||'/default-avatar.svg')+'" alt=""><span>'+safe(nameB)+(match.status==='completed'&&match.winner_id===match.player_b_id?' <b class="winner-mark" aria-label="Winner">🏆</b>':'')+'</span></span>';const score=match.score_a===null||match.score_a===undefined?'—':match.score_a+' : '+match.score_b;const form=canSubmitMatch(match)?'<form class="inline-match-submit" data-match-id="'+match.id+'" enctype="multipart/form-data"><div class="match-score-fields"><label>Score for '+safe(nameA)+'<input name="claimed_score_a" type="number" min="0" max="999" required></label><label>Score for '+safe(nameB)+'<input name="claimed_score_b" type="number" min="0" max="999" required></label></div><label class="match-evidence-label">Upload game result screenshot<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label><button class="btn-gold" type="submit">Submit result for AI review</button><small>Both players must submit matching scores and evidence before confirmation.</small></form>':(!state.user?'<div class="match-login-required"><p>Sign in with the account registered for this match to submit its score and screenshot.</p><button type="button" class="btn-gold" data-match-login>Sign in to submit result</button></div>':'');return '<article class="fixture-card"><div class="fixture-teams">'+teamA+'<b>'+safe(score)+'</b>'+teamB+'</div><div class="fixture-meta"><span>Match '+match.match_order+'</span><span class="fixture-status">'+safe(statusLabel(match.status))+'</span></div>'+(match.status==='completed'&&match.winner_id?'<small>Winner: '+safe((participantById.get(match.winner_id)?.team_name)||participantById.get(match.winner_id)?.username||'Winner')+'</small>':match.status==='draw'?'<small>Match ended in a draw.</small>':'')+form+(ev.visibility==='public'&&state.user&&!['completed','draw'].includes(match.status)?'<div class="match-spectate-control"><button type="button" class="quiet-button match-spectate-button" data-match-spectate="'+match.id+'">Spectate this match</button><small data-match-spectate-status="'+match.id+'">Follow this match and receive confirmed score alerts.</small></div>':'')+'</article>';}).join('')+'</div>').join(''):'<p>Fixtures have not been generated yet. They will appear here when the tournament starts.</p>')+'</section>';
         const eventProgress=document.createElement('div');
         eventProgress.innerHTML=standingsMarkup+fixturesMarkup;
         document.getElementById('eventDetailsContent').appendChild(eventProgress);
         eventProgress.querySelectorAll('[data-match-login]').forEach(button=>button.addEventListener('click',()=>openAuth('login')));
+        eventProgress.querySelectorAll('[data-match-spectate]').forEach(async button=>{
+          const matchId=button.dataset.matchSpectate;
+          const status=document.querySelector('[data-match-spectate-status="'+matchId+'"]');
+          try{
+            const current=await api('/api/matches/'+encodeURIComponent(matchId)+'/spectate-status');
+            button.textContent=current.is_spectating?'Stop spectating':'Spectate this match';
+            if(status)status.textContent=Number(current.spectator_count||0)+' spectators · confirmed score alerts enabled';
+            button.addEventListener('click',async()=>{
+              button.disabled=true;
+              try{
+                const method=button.textContent==='Stop spectating'?'DELETE':'POST';
+                const updated=await api('/api/matches/'+encodeURIComponent(matchId)+'/spectate',{method});
+                button.textContent=updated.is_spectating?'Stop spectating':'Spectate this match';
+                if(status)status.textContent=Number(updated.spectator_count||0)+' spectators · '+(updated.is_spectating?'score alerts enabled':'you are no longer following');
+                notify(updated.is_spectating?'You are now spectating this match.':'Match spectating stopped.');
+              }catch(err){notify(err.message,true);}finally{button.disabled=false;}
+            });
+          }catch(err){button.disabled=true;if(status)status.textContent=err.message;}
+        });
+
         eventProgress.querySelectorAll('.inline-match-submit').forEach(form=>form.addEventListener('submit',async e=>{
           e.preventDefault();
           const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Submitting for review…';
@@ -1402,6 +1428,16 @@ installGameImageFallbacks(document);
             }
           } catch(err){spectatorButton.disabled=true;spectatorStatus.textContent=err.message;}
         }
+        if(window.zelosMatchRefresh)clearInterval(window.zelosMatchRefresh);
+        let lastMatchState=JSON.stringify(matchList.map(m=>[m.id,m.player_a_id,m.player_b_id,m.status,m.score_a,m.score_b,m.winner_id]));
+        window.zelosMatchRefresh=setInterval(async()=>{
+          if(!document.getElementById('eventDetailsPanel').classList.contains('is-open'))return;
+          try{
+            const latest=await api('/api/events/'+encodeURIComponent(id)+(accessCode?'?access_code='+encodeURIComponent(accessCode):''));
+            const next=JSON.stringify((latest.matches||[]).map(m=>[m.id,m.player_a_id,m.player_b_id,m.status,m.score_a,m.score_b,m.winner_id]));
+            if(next!==lastMatchState){lastMatchState=next;await openEventDetails(id,accessCode);}
+          }catch(error){console.warn('Live match refresh failed:',error.message);}
+        },12000);
         activeEventForJoin=id;
         if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);
         const updateEventTimer=()=>{
@@ -1438,7 +1474,7 @@ installGameImageFallbacks(document);
         document.getElementById('eventDetailsPanel').scrollIntoView({behavior:'smooth'});
       } catch(err){notify(err.message,true);}
     }
-    document.getElementById('closeEventDetails').addEventListener('click',()=>{document.getElementById('eventDetailsPanel').classList.remove('is-open');if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);});
+    document.getElementById('closeEventDetails').addEventListener('click',()=>{document.getElementById('eventDetailsPanel').classList.remove('is-open');if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);if(window.zelosMatchRefresh)clearInterval(window.zelosMatchRefresh);});
     document.getElementById('teamJoinForm').addEventListener('submit',async e=>{
       e.preventDefault();if(!state.user){openAuth('login');return;}
       try{const fd=new FormData(e.target);if(window.activeEventRewardType==='monetary'&&!confirm('NO REFUNDS: monetary event registration fees are non-refundable, except where legally required. Permanent player and event records will be retained. Continue?'))return;fd.set('no_refund_ack',window.activeEventRewardType==='monetary'?'true':'false');await api('/api/events/'+encodeURIComponent(activeEventForJoin)+'/register',{method:'POST',body:fd});notify('Your team has joined the tournament.');e.target.reset();await openEventDetails(activeEventForJoin);await init();}
