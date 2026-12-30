@@ -5,39 +5,87 @@ import { requireAuth } from '../middleware/auth.js';
 const router = express.Router();
 
 const onlineArtworkCache = new Map();
-const googlePlaySearchCache = new Map();
 import gplay from 'google-play-scraper';
 
 function normalizeGameTitle(value) {
   return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-async function getOnlineGameArtwork(name) {
-  const key = normalizeGameTitle(name);
+// Exact store identifiers prevent similarly named apps (especially Free Fire variants)
+// from silently supplying artwork for the wrong game.
+const googlePlayApps = {
+  'efootball': 'jp.konami.pesam',
+  'ea-sports-fc': 'com.ea.gp.fifamobile',
+  'dream-league-soccer': 'com.firsttouchgames.dls7',
+  'pubg-mobile': 'com.tencent.ig',
+  'call-of-duty-mobile': 'com.activision.callofduty.shooter',
+  'free-fire': 'com.dts.freefireth',
+  'mobile-legends': 'com.mobile.legends',
+  'honor-of-kings': 'com.levelinfinite.sgameGlobal',
+  'clash-royale': 'com.supercell.clashroyale',
+  'brawl-stars': 'com.supercell.brawlstars',
+  'asphalt-legends-unite': 'com.gameloft.android.ANMP.GloftA9HM',
+  'chess-com': 'com.chess',
+  'lichess': 'org.lichess.mobileapp',
+  'ludo-king': 'com.ludo.king',
+  '8-ball-pool': 'com.miniclip.eightballpool',
+  'hearthstone': 'com.blizzard.wtcg',
+  'marvel-snap': 'com.nvsgames.snap',
+  'uno-mobile': 'com.matteljv.uno',
+  'carrom-pool': 'com.miniclip.carrom'
+};
+const steamApps = {
+  'rocket-league': 252950,
+  'apex-legends': 1172470,
+  'counter-strike-2': 730,
+  'overwatch-2': 2357570,
+  'dota-2': 570,
+  'tekken-8': 1778820,
+  'street-fighter-6': 1364780,
+  'mortal-kombat-1': 1971870,
+  'teamfight-tactics': 0
+};
+
+async function getOnlineGameArtwork(name, slug) {
+  const key = normalizeGameTitle(slug || name);
   if (onlineArtworkCache.has(key)) return onlineArtworkCache.get(key);
   const promise = (async () => {
     try {
-      const search = await gplay.search({ term: String(name), num: 8, country: 'ng', lang: 'en' });
-      const candidates = (search || []).filter(item => item.appId && item.title);
-      candidates.sort((a,b) => {
-        const score = item => {
-          const title = normalizeGameTitle(item.title);
-          return title === key ? 0 : title.startsWith(key) || key.startsWith(title) ? 1 : 4;
-        };
-        return score(a)-score(b);
-      });
-      const best = candidates[0];
-      if (best && (normalizeGameTitle(best.title) === key ||
-          normalizeGameTitle(best.title).startsWith(key) ||
-          key.startsWith(normalizeGameTitle(best.title)))) {
-        const details = await gplay.app({ appId: best.appId, country: 'ng', lang: 'en' });
-        const cover = details.headerImage || details.screenshots?.[0] || details.icon;
-        if (cover && /^https:\/\//i.test(cover)) {
-          return { cover, icon: details.icon || cover, screenshots: details.screenshots || [], source: details.url || best.appId };
+      const steamId = steamApps[slug];
+      if (steamId) {
+        const response = await fetch('https://store.steampowered.com/api/appdetails?appids=' + steamId + '&l=english', {
+          headers: { 'User-Agent': 'ZELOS/1.0 game artwork' },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (response.ok) {
+          const payload = await response.json();
+          const details = payload?.[steamId]?.data;
+          if (payload?.[steamId]?.success && details?.name && normalizeGameTitle(details.name) === normalizeGameTitle(name)) {
+            const cover = details.header_image || details.capsule_image;
+            if (cover && /^https:\\/\\//i.test(cover)) return { cover, icon: cover, source: 'Steam Store' };
+          }
+        }
+      }
+      const appId = googlePlayApps[slug];
+      if (appId) {
+        const details = await gplay.app({ appId, country: 'ng', lang: 'en' });
+        const cover = details.headerImage;
+        if (cover && /^https:\\/\\//i.test(cover)) {
+          return { cover, icon: details.icon || cover, source: details.url || appId };
+        }
+      }
+      // For games without a verified store identifier, only accept an exact title
+      // match. Never substitute a similarly named game or a random screenshot.
+      const search = await gplay.search({ term: String(name), num: 12, country: 'ng', lang: 'en' });
+      const exact = (search || []).find(item => item.appId && normalizeGameTitle(item.title) === normalizeGameTitle(name));
+      if (exact) {
+        const details = await gplay.app({ appId: exact.appId, country: 'ng', lang: 'en' });
+        if (details.headerImage && /^https:\\/\\//i.test(details.headerImage)) {
+          return { cover: details.headerImage, icon: details.icon || details.headerImage, source: details.url || exact.appId };
         }
       }
     } catch (error) {
-      console.warn('Google Play artwork lookup failed for', name, error?.message || error);
+      console.warn('Verified game artwork lookup failed for', name, error?.message || error);
     }
     return null;
   })().catch(() => null);
@@ -50,9 +98,9 @@ router.get('/art/:slug', async (req, res) => {
   const esc = value => String(value || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
   const sendFallback = async () => {
     try {
-      const found = await query("SELECT name FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
+      const found = await query("SELECT name, category, slug FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
       if (!found.rows[0]) return res.status(404).type('text/plain').send('Game artwork not found');
-      const title = esc(found.rows[0].name);
+      const title = esc(found.rows[0].name); const category = esc(found.rows[0].category || 'Competitive Gaming');
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#38245f"/><stop offset=".55" stop-color="#182b45"/><stop offset="1" stop-color="#07111d"/></linearGradient><radialGradient id="r"><stop stop-color="#a78bfa" stop-opacity=".55"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient></defs><rect width="720" height="420" fill="url(#g)"/><circle cx="560" cy="100" r="260" fill="url(#r)"/><path d="M0 330L720 150V420H0Z" fill="#07111d" opacity=".78"/><path d="M0 285L720 105" stroke="#a3ff12" stroke-opacity=".35" stroke-width="3"/><text x="38" y="190" font-size="34" font-family="Arial,sans-serif" font-weight="800" fill="#fff">' + title + '</text><text x="40" y="225" font-size="14" font-family="Arial,sans-serif" letter-spacing="3" fill="#c4b5fd">ZELOS GAME ARENA</text></svg>';
       res.set('Cache-Control', 'public, max-age=3600').type('image/svg+xml').send(svg);
     } catch { res.status(500).type('text/plain').send('Artwork unavailable'); }
@@ -61,7 +109,7 @@ router.get('/art/:slug', async (req, res) => {
     const found = await query("SELECT name FROM games WHERE slug=$1 AND status='active'", [req.params.slug]);
     const game = found.rows[0];
     if (!game) return res.status(404).type('text/plain').send('Game artwork not found');
-    const artwork = await getOnlineGameArtwork(game.name);
+    const artwork = await getOnlineGameArtwork(game.name, game.slug);
     const imageUrl = req.query.type === 'logo' ? artwork?.icon : artwork?.cover;
     if (!imageUrl || !/^https:\/\/(?:upload\.wikimedia\.org|play-lh\.googleusercontent\.com)\//i.test(imageUrl)) return sendFallback();
     const upstream = await fetch(imageUrl, {
