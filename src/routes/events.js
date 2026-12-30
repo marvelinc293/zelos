@@ -38,7 +38,7 @@ function competitionFormatOptions(game) {
       { id: 'single_elimination', label: 'Single-elimination bracket' },
     ];
   }
-  if (name.includes('pubg') || name.includes('free fire') || name.includes('fortnite') || name.includes('apex')) {
+  if (name.includes('pubg') || name.includes('free fire') || name.includes('fortnite') || name.includes('apex') || name.includes('blood strike')) {
     return [
       { id: 'br_solo', label: 'Battle Royale — Solo' },
       { id: 'br_duo', label: 'Battle Royale — Duo' },
