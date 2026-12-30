@@ -144,4 +144,75 @@ router.post('/payments/webhook', async (req, res) => {
   }
 });
 
+
+const USERNAME_COSMETICS = [
+  { key: 'name-purple', name: 'Royal Purple', color: '#B58CFF', price: 150, tier: 'Classic' },
+  { key: 'name-blue', name: 'Electric Blue', color: '#49A6FF', price: 150, tier: 'Classic' },
+  { key: 'name-green', name: 'Victory Green', color: '#39D98A', price: 150, tier: 'Classic' },
+  { key: 'name-pink', name: 'Neon Pink', color: '#FF6EC7', price: 180, tier: 'Classic' },
+  { key: 'name-cyan', name: 'Ice Cyan', color: '#42E8E0', price: 220, tier: 'Rare' },
+  { key: 'name-red', name: 'Crimson', color: '#FF647C', price: 220, tier: 'Rare' },
+  { key: 'name-gold', name: 'Champion Gold', color: '#F5C451', price: 300, tier: 'Epic' },
+  { key: 'name-white', name: 'Platinum', color: '#F3F5F9', price: 300, tier: 'Epic' },
+];
+
+router.get('/store/items', requireAuth, async (req, res) => {
+  try {
+    const [owned, profile] = await Promise.all([
+      query('SELECT cosmetic_key FROM user_cosmetics WHERE user_id = $1', [req.user.id]),
+      query('SELECT username_color FROM users WHERE id = $1', [req.user.id]),
+    ]);
+    const ownedKeys = new Set(owned.rows.map(row => row.cosmetic_key));
+    return res.json({
+      items: USERNAME_COSMETICS.map(item => ({ ...item, owned: ownedKeys.has(item.key), equipped: profile.rows[0]?.username_color === item.color })),
+      active_color: profile.rows[0]?.username_color || '#F3F5F9',
+    });
+  } catch {
+    return res.status(500).json({ error: 'Could not load the ZELOS store.' });
+  }
+});
+
+router.post('/store/purchase', requireAuth, async (req, res) => {
+  try {
+    const item = USERNAME_COSMETICS.find(entry => entry.key === String(req.body?.item_key || ''));
+    if (!item) return res.status(404).json({ error: 'That store item is unavailable.' });
+    const result = await withTransaction(async client => {
+      await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+      const existing = await client.query('SELECT id FROM user_cosmetics WHERE user_id = $1 AND cosmetic_key = $2', [req.user.id, item.key]);
+      if (existing.rows.length) {
+        await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
+        return { already_owned: true, balance: null };
+      }
+      const balanceResult = await client.query('SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1', [req.user.id]);
+      const balance = Number(balanceResult.rows[0]?.balance || 0);
+      if (balance < item.price) throw new Error('INSUFFICIENT_ZP');
+      await client.query('INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)', [req.user.id, -item.price, 'Store purchase: ' + item.name]);
+      await client.query('INSERT INTO user_cosmetics (user_id, cosmetic_key) VALUES ($1, $2)', [req.user.id, item.key]);
+      await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
+      return { already_owned: false, balance: balance - item.price };
+    });
+    const current = result.balance === null
+      ? await query('SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1', [req.user.id])
+      : null;
+    return res.json({ ok: true, item, already_owned: result.already_owned, balance: result.balance ?? current.rows[0].balance });
+  } catch (err) {
+    if (err.message === 'INSUFFICIENT_ZP') return res.status(409).json({ error: 'You do not have enough ZP for this item.' });
+    if (err.code === '23505') return res.status(409).json({ error: 'This item is already in your collection.' });
+    return res.status(500).json({ error: 'Could not complete the store purchase.' });
+  }
+});
+
+router.post('/store/equip', requireAuth, async (req, res) => {
+  try {
+    const item = USERNAME_COSMETICS.find(entry => entry.key === String(req.body?.item_key || ''));
+    if (!item) return res.status(404).json({ error: 'That store item is unavailable.' });
+    const owned = await query('SELECT id FROM user_cosmetics WHERE user_id = $1 AND cosmetic_key = $2', [req.user.id, item.key]);
+    if (!owned.rows.length) return res.status(403).json({ error: 'Purchase this colour before equipping it.' });
+    await query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
+    return res.json({ ok: true, active_color: item.color });
+  } catch {
+    return res.status(500).json({ error: 'Could not equip this username colour.' });
+  }
+});
+
 export default router;
