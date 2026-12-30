@@ -144,9 +144,13 @@
       if (!color) return;
       const chip = document.getElementById('authBtn');
       if (chip) {
+        chip.dataset.usernameColor = color;
         chip.style.color = color; chip.style.borderColor = color;
         if (!chip.dataset.colourObserver) {
-          const observer = new MutationObserver(() => { chip.style.color = color; chip.style.borderColor = color; });
+          const observer = new MutationObserver(() => {
+            const current = chip.dataset.usernameColor || '#F3F5F9';
+            chip.style.color = current; chip.style.borderColor = current;
+          });
           observer.observe(chip, { childList: true, subtree: true });
           chip.dataset.colourObserver = 'active';
         }
