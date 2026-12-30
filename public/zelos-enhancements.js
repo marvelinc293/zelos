@@ -12,6 +12,32 @@
 
   const style = document.createElement('style');
   style.textContent = `
+    body.registration-required{overflow:hidden!important;background:#080c14!important}
+    body.registration-required>header,body.registration-required>footer{display:none!important}
+    body.registration-required main.container{width:100%;max-width:none;margin:0;padding:0}
+    body.registration-required main.container>*:not(#profileSetupPanel){display:none!important}
+    body.registration-required #profileSetupPanel{display:block!important;position:fixed;inset:0;z-index:99990;margin:0;padding:clamp(20px,5vw,56px);overflow:auto;border:0;border-radius:0;background:radial-gradient(ellipse at top,#1a2440 0%,#080c14 62%);box-shadow:none}
+    body.registration-required #profileSetupPanel:before{content:'ZELOS  /  ACCOUNT REGISTRATION';display:block;margin:0 auto 22px;max-width:760px;color:#bda6ff;font-size:12px;font-weight:800;letter-spacing:.16em}
+    body.registration-required #profileSetupPanel h3,body.registration-required #profileSetupPanel>p,body.registration-required #profileSetupPanel form{max-width:760px;margin-left:auto;margin-right:auto}
+    body.registration-required #profileSetupPanel h3{font-size:clamp(25px,4vw,36px);margin-bottom:8px}
+    body.registration-required #profileSetupPanel>p{margin-bottom:24px;color:#aeb8ca;line-height:1.6}
+    body.registration-required #profileSetupPanel form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    body.registration-required #profileSetupPanel form>*{min-width:0}
+    body.registration-required #profileSetupPanel form>label[style],body.registration-required #profileSetupPanel #favoriteGamesSelect,body.registration-required #profileSetupPanel button{grid-column:1/-1}
+    body.registration-required #profileSetupPanel input,body.registration-required #profileSetupPanel select{width:100%;min-height:48px}
+    body.registration-required #profileSetupPanel #favoriteGamesSelect{min-height:160px}
+    body.registration-required #profileSetupPanel button{min-height:50px;margin-top:8px}
+    body.registration-required .zelos-ai-launcher,body.registration-required .zelos-ai-window{display:none!important}
+    @media(max-width:620px){body.registration-required #profileSetupPanel{padding:22px 16px 40px}body.registration-required #profileSetupPanel form{grid-template-columns:1fr}}
+
+    .zelos-ai-launcher{position:fixed;left:18px;bottom:20px;z-index:99980;width:58px;height:58px;border:1px solid #d2baff;border-radius:50%;background:linear-gradient(145deg,#a78bfa,#6d28d9);color:#fff;font-size:16px;font-weight:900;box-shadow:0 10px 34px #0008;cursor:pointer}
+    .zelos-ai-window{position:fixed;left:18px;bottom:90px;z-index:99980;width:min(360px,calc(100vw - 32px));height:min(510px,calc(100dvh - 125px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #41415c;border-radius:18px;background:#0c1220;color:#f5f5fa;box-shadow:0 18px 55px #000b}
+    .zelos-ai-window[hidden]{display:none!important}.zelos-ai-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#171c31;border-bottom:1px solid #343750}
+    .zelos-ai-head strong,.zelos-ai-head small{display:block}.zelos-ai-head small{margin-top:3px;color:#aeb4c7;font-size:11px}.zelos-ai-close{border:0;background:transparent;color:#fff;font-size:25px;cursor:pointer}
+    .zelos-ai-messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}.zelos-ai-bubble{max-width:90%;padding:10px 12px;border-radius:13px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+    .zelos-ai-bot{align-self:flex-start;background:#1b263b;color:#e6eaf4}.zelos-ai-user{align-self:flex-end;background:#5535a6;color:white}
+    .zelos-ai-prompts{display:flex;gap:7px;overflow:auto;padding:0 12px 10px}.zelos-ai-prompts button{flex:0 0 auto;border:1px solid #4d426c;border-radius:18px;background:#19162a;color:#d7c8ff;padding:7px 10px;font-size:11px}
+    .zelos-ai-form{display:flex;gap:8px;padding:12px;border-top:1px solid #343750}.zelos-ai-form input{flex:1;min-width:0;border:1px solid #414b60;border-radius:10px;background:#121a2a;color:white;padding:11px}.zelos-ai-form button{border:0;border-radius:10px;background:#8b5cf6;color:white;padding:0 14px;font-weight:700}.zelos-ai-form button:disabled{opacity:.55}
     .store-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:18px}
     .store-item{background:#111722;border:1px solid rgba(167,139,250,.18);border-radius:15px;padding:15px;display:flex;flex-direction:column;gap:10px;min-width:0}
     .store-preview{height:132px;border-radius:10px;background:#090d16;display:grid;place-items:center;border:1px solid rgba(255,255,255,.06);font-size:48px;font-weight:950;letter-spacing:-2px}
@@ -170,7 +196,7 @@
             body: JSON.stringify({ credential: response.credential, csrf: config.csrf })
           });
           localStorage.setItem('zelos_token', result.token);
-          window.location.assign('/');
+          window.location.assign(result.is_new_user ? '/register?complete=1' : '/');
         } catch (error) {
           const toast = document.getElementById('toast');
           if (toast) { toast.textContent = error.message; toast.style.display = 'block'; }
@@ -276,9 +302,39 @@
 
   window.zelosRefreshNameColour = applyUsernameColour;
 
+
+  // Floating ZELOS AI helper: UI is local and the Gemini request is lazy (only on send).
+  function setupZelosAI() {
+    if (document.getElementById('zelosAiLauncher')) return;
+    const launcher = document.createElement('button');
+    launcher.id = 'zelosAiLauncher'; launcher.className = 'zelos-ai-launcher';
+    launcher.type = 'button'; launcher.setAttribute('aria-label','Open ZELOS AI help'); launcher.textContent = 'AI';
+    const panel = document.createElement('section');
+    panel.className = 'zelos-ai-window'; panel.hidden = true; panel.setAttribute('aria-label','ZELOS AI assistant');
+    panel.innerHTML = '<header class="zelos-ai-head"><div><strong>ZELOS AI</strong><small>Help with ZELOS</small></div><button type="button" class="zelos-ai-close" aria-label="Close chat">×</button></header><div class="zelos-ai-messages" aria-live="polite"><div class="zelos-ai-bubble zelos-ai-bot">Hello! I can help you understand ZELOS, tournaments, registration, ZP and rewards.</div></div><div class="zelos-ai-prompts"><button type="button">How do I join a tournament?</button><button type="button">How do ZP work?</button></div><form class="zelos-ai-form"><input maxlength="1200" aria-label="Ask ZELOS AI" placeholder="Ask a question…" required><button type="submit">Send</button></form>';
+    document.body.append(launcher,panel);
+    const messages=panel.querySelector('.zelos-ai-messages'), form=panel.querySelector('form'), input=form.querySelector('input');
+    const close=()=>{panel.hidden=true;launcher.setAttribute('aria-expanded','false');};
+    const add=(value,kind)=>{const node=document.createElement('div');node.className='zelos-ai-bubble '+(kind==='user'?'zelos-ai-user':'zelos-ai-bot');node.textContent=value;messages.appendChild(node);messages.scrollTop=messages.scrollHeight;return node;};
+    launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)input.focus();});
+    panel.querySelector('.zelos-ai-close').addEventListener('click',close);
+    panel.querySelectorAll('.zelos-ai-prompts button').forEach(b=>b.addEventListener('click',()=>{input.value=b.textContent;form.requestSubmit();}));
+    form.addEventListener('submit',async ev=>{
+      ev.preventDefault();const message=input.value.trim();if(!message)return;
+      add(message,'user');input.value='';const waiting=add('Thinking…','bot');const send=form.querySelector('button[type="submit"]');send.disabled=true;
+      try{
+        const response=await fetch('/api/assistant/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'The assistant is temporarily unavailable.');
+        waiting.textContent=data.reply||'I could not prepare an answer. Please try again.';
+      }catch(err){waiting.textContent=err.message||'Connection issue. Please try again.';}
+      finally{send.disabled=false;messages.scrollTop=messages.scrollHeight;input.focus();}
+    });
+  }
+
   // Wait for the main page's inline app script to finish wiring its controls.
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour(); });
+    document.addEventListener('DOMContentLoaded', () => { setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour(); setupZelosAI(); });
   } else {
     setupGoogleSignIn(); setupForgotPassword(); applyUsernameColour();
   }
