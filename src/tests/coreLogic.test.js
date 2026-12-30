@@ -61,16 +61,16 @@ test('Access code validation rejects expired codes and completed/cancelled event
   );
 });
 
-test('Entry-fee split calculates 15% platform / 5% bonus pool / 80% host plus gateway charge', () => {
+test('Entry-fee split calculates 18% platform / 2% player pool / 80% host plus gateway charge', () => {
   const breakdown = calculateEntryFeeBreakdown(
     1000,
-    { platformPercent: 15, bonusPoolPercent: 5, hostPrizePercent: 80 },
+    { platformPercent: 18, bonusPoolPercent: 2, hostPrizePercent: 80 },
     2,
     10
   );
 
-  assert.equal(breakdown.platformRevenue, 150);
-  assert.equal(breakdown.participantBonusPool, 50);
+  assert.equal(breakdown.platformRevenue, 180);
+  assert.equal(breakdown.participantBonusPool, 20);
   assert.equal(breakdown.hostPrizeShare, 800);
   assert.equal(breakdown.gatewayCharge, 30);
   assert.equal(breakdown.totalPayable, 1030);
