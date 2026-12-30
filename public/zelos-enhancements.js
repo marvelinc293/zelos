@@ -142,6 +142,30 @@
       const result = await api('/api/profiles/me/dashboard');
       const color = result.profile?.username_color;
       if (!color) return;
+      const username = String(result.profile?.username || '');
+      const displayName = String(result.profile?.display_name || '');
+      const names = new Set([username, '@' + username, displayName].filter(Boolean));
+      const paintNames = () => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (node.parentElement?.closest('[data-zelos-colour]')) continue;
+          if (names.has(node.nodeValue.trim())) nodes.push(node);
+        }
+        nodes.forEach(node => {
+          const span = document.createElement('span');
+          span.dataset.zelosColour = 'true';
+          span.style.color = color;
+          span.textContent = node.nodeValue;
+          node.parentNode?.replaceChild(span, node);
+        });
+      };
+      paintNames();
+      if (!window.zelosNameColourObserver) {
+        window.zelosNameColourObserver = new MutationObserver(paintNames);
+        window.zelosNameColourObserver.observe(document.body, { childList: true, subtree: true });
+      }
       const chip = document.getElementById('authBtn');
       if (chip) {
         chip.dataset.usernameColor = color;
