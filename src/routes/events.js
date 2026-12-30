@@ -338,9 +338,8 @@ router.post(
       const endMs = new Date(ends_at).getTime();
       const registrationMs = new Date(registration_deadline).getTime();
       if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !Number.isFinite(registrationMs) ||
-          registrationMs > startMs || startMs >= endMs ||
-          false) {
-        return res.status(400).json({ error: 'Registration must close before the tournament starts, the end must be after the start, and round deadlines must fall within the tournament dates.' });
+          registrationMs > startMs || startMs >= endMs) {
+        return res.status(400).json({ error: 'Registration must close before the tournament starts, and the end must be after the start.' });
       }
 
       const roundDeadlines = scheduleRoundsWithAI({
