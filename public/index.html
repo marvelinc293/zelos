@@ -1099,18 +1099,27 @@ function gameFallbackImage(title,logo){
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 function installGameImageFallbacks(root){
- root.querySelectorAll('img[alt]').forEach(img=>{
+ const selector='.game-cover,.game-logo-row img,.selected-game-cover img,.selected-game-logo img,.event-game-cover,.event-game-heading img,.feature-game-badge img,.live-game-badge img,#registerGamesMenu img';
+ const images=[...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];
+ images.forEach(img=>{
   if(img.dataset.fallbackBound)return;
   img.dataset.fallbackBound='1';
   img.addEventListener('error',()=>{
    if(img.dataset.fallbackUsed)return;
    img.dataset.fallbackUsed='1';
-   const label=img.alt.replace(/\s+(cover art|cover|logo)$/i,'').trim()||'Game';
+   const label=img.alt.replace(/\\s+(cover art|cover|logo)$/i,'').trim()||'Game';
    img.src=gameFallbackImage(label,/logo/i.test(img.alt));
    img.style.display='';
   });
  });
 }
+const gameImageObserver=new MutationObserver(records=>{
+ records.forEach(record=>record.addedNodes.forEach(node=>{
+  if(node.nodeType===1)installGameImageFallbacks(node);
+ }));
+});
+gameImageObserver.observe(document.body,{childList:true,subtree:true});
+installGameImageFallbacks(document);
     function setBadge(id,count){const el=document.getElementById(id);if(!el)return;const n=Math.max(0,Number(count)||0);el.textContent=n>99?'99+':String(n);el.hidden=n===0;}
     function updateUnreadBadges(){setBadge('menuUnreadBadge',state.unreadNotifications+state.unreadMessages);setBadge('notificationsUnreadBadge',state.unreadNotifications);setBadge('messagesUnreadBadge',state.unreadMessages);}
     async function refreshNotifications(){if(!state.user)return;try{const r=await api('/api/notifications');state.unreadNotifications=r.unread_notifications||0;state.unreadMessages=r.unread_messages||0;updateUnreadBadges();const list=document.getElementById('notificationList');if(list){list.innerHTML=(r.notifications||[]).map(n=>'<article class="notification-item '+(!n.read_at?'unread':'')+'" data-notification-id="'+safeText(n.id)+'"><strong>'+safeText(n.title)+'</strong><p>'+safeText(n.body||'')+'</p>'+(n.type==='user_challenge'&&!n.read_at&&n.data?.challenge_id?'<div class="notification-actions"><button type="button" class="btn-gold challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="accepted">Accept</button><button type="button" class="quiet-button challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="declined">Decline</button></div>':'')+'<small>'+new Date(n.created_at).toLocaleString()+'</small></article>').join('')||'<p class="auth-note">You have no notifications yet.</p>';list.querySelectorAll('.notification-item.unread').forEach(item=>item.addEventListener('click',async ev=>{if(ev.target.closest('.challenge-response'))return;try{await api('/api/notifications/'+encodeURIComponent(item.dataset.notificationId)+'/read',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}}));list.querySelectorAll('.challenge-response').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{const r=await api('/api/social/challenges/'+encodeURIComponent(btn.dataset.id)+'/respond',{method:'PATCH',body:JSON.stringify({decision:btn.dataset.decision})});const notification=btn.closest('.notification-item');if(notification?.dataset.notificationId)await api('/api/notifications/'+encodeURIComponent(notification.dataset.notificationId)+'/read',{method:'PATCH'});notify(r.challenge.status==='accepted'?'Challenge accepted and scheduled.':'Challenge declined.');await refreshNotifications();}catch(err){btn.disabled=false;notify(err.message,true);}}));}}catch(err){if(err.status!==401)console.warn('Notification refresh failed:',err.message);}}
