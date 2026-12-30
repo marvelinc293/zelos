@@ -835,7 +835,8 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
             "UPDATE events SET status='live', actual_started_at=COALESCE(actual_started_at,NOW()), updated_at=NOW() WHERE id=$1",
             [ev.id]
           );
-          const recipients = [...new Set([...playerIds, ev.host_id])];
+          const spectatorRows = await client.query('SELECT user_id FROM event_spectators WHERE event_id=$1',[ev.id]);
+          const recipients = [...new Set([...playerIds, ...spectatorRows.rows.map(row=>row.user_id), ev.host_id])];
           for (const userId of recipients) {
             const notice = await createNotification(client,userId,{
               type:'tournament_started',
