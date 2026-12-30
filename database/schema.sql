@@ -181,6 +181,7 @@ CREATE TABLE IF NOT EXISTS events (
   prize_details JSONB NOT NULL DEFAULT '{"first":3,"second":2,"third":1,"unit":"ZP"}'::jsonb,
   prize_total NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (prize_total >= 0),
   reward_type VARCHAR(24) NOT NULL DEFAULT 'non_monetary',
+  entry_zp_fee INTEGER NOT NULL DEFAULT 0 CHECK (entry_zp_fee >= 0),
   competition_format JSONB NOT NULL DEFAULT '{}'::jsonb,
   hosting_cost_zp INTEGER NOT NULL DEFAULT 0 CHECK (hosting_cost_zp >= 0),
   promoted_until TIMESTAMPTZ,
