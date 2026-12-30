@@ -1567,10 +1567,23 @@ installGameImageFallbacks(document);
           window.zelosNotificationRefresh=setInterval(refreshNotifications,30000);
         }catch(err){
           console.error('Session initialization failed:',err);
-          state.user=null;state.token='';localStorage.removeItem('zelos_token');
-          document.body.classList.add('signed-out');document.getElementById('profileMenu').hidden=true;
-          document.getElementById('authBtn').textContent='Sign In';
-          notify('Your session expired. Please sign in again.',true);
+          if (err.status === 401 || err.status === 403) {
+            // Only a definitive authentication rejection should clear a session.
+            state.user=null;state.token='';localStorage.removeItem('zelos_token');
+            document.body.classList.add('signed-out');document.getElementById('profileMenu').hidden=true;
+            document.getElementById('authBtn').textContent='Sign In';
+            notify(err.message || 'Your session expired. Please sign in again.',true);
+          } else {
+            // A 5xx/network failure must never send a successfully signed-in user
+            // back to the sign-in screen or erase their saved token.
+            document.body.classList.remove('signed-out','auth-page');
+            document.getElementById('authPanel').hidden=true;
+            if (state.user) {
+              const authButton=document.getElementById('authBtn');
+              authButton.innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username||'My profile');
+            }
+            notify('Your sign-in is saved, but account services are temporarily unavailable. Please retry shortly.',true);
+          }
         }
       }
     }
@@ -1757,7 +1770,10 @@ installGameImageFallbacks(document);
           body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
         });
         state.token = res.token;
+        state.user = res.user;
         localStorage.setItem('zelos_token', res.token);
+        const signedInButton = document.getElementById('authBtn');
+        if (signedInButton) signedInButton.innerHTML = '<img src="' + safeText(res.user.avatar_url || '/default-avatar.svg') + '" alt=""> ' + safeText(res.user.username || 'My profile');
         notify(`Signed in as ${res.user.username}`);
         document.body.classList.remove('auth-page');
         history.replaceState({}, document.title, '/');
@@ -2406,6 +2422,14 @@ installGameImageFallbacks(document);
 
     const initialPath = window.location.pathname;
     if (initialPath === '/signin' || initialPath === '/register' || initialPath === '/verify-email') setAuthPage(initialPath === '/register' ? 'register' : initialPath === '/verify-email' ? 'verify' : 'login', false);
+    // Last-resort UI watchdog: never leave homepage placeholders spinning forever,
+    // even if a browser/network request stalls outside the normal API timeout.
+    window.setTimeout(() => {
+      const featured=document.getElementById('featuredCarousel');
+      const arenas=document.getElementById('gameShowcaseGrid');
+      if(featured?.textContent.includes('Loading')) featured.innerHTML='<div class="carousel-empty">Tournaments are taking longer than expected. <button type="button" class="quiet-button" onclick="location.reload()">Retry</button></div>';
+      if(arenas?.textContent.includes('Loading')) arenas.innerHTML='<div class="carousel-empty">Game arenas are taking longer than expected. <button type="button" class="quiet-button" onclick="location.reload()">Retry</button></div>';
+    }, 8000);
     init().then(()=>{
       const profileMatch=window.location.pathname.match(/^\/profile\/([A-Za-z0-9_]{3,32})\/?$/);
       if(profileMatch){
