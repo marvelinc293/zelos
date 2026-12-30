@@ -28,14 +28,24 @@ async function settlePaystackPayment(reference, verified) {
     const tx = found.rows[0];
     if (!tx) throw new Error('TX_NOT_FOUND');
     if (tx.status === 'confirmed') return { alreadyProcessed: true, points: Number(tx.metadata?.points_to_credit || 0) };
-    const expectedKobo = Math.round(Number(tx.amount) * 100) + Math.round(Number(tx.gateway_fee || 0) * 100);
-    if (Number(verified.amount) !== expectedKobo) throw new Error('PAYMENT_AMOUNT_MISMATCH');
+    // Paystack's dashboard "Pass fees to customers" option adds the exact
+    // processing fee to the customer's checkout total. ZELOS must still
+    // receive the original product price in full.
+    const baseKobo = Math.round(Number(tx.amount) * 100);
+    const paystackFeeKobo = Number(verified.fees);
+    if (!Number.isSafeInteger(paystackFeeKobo) || paystackFeeKobo < 0 ||
+        Number(verified.amount) !== baseKobo + paystackFeeKobo) {
+      throw new Error('PAYMENT_FEE_NOT_PASSED');
+    }
     if (tx.reference_type !== 'points_package') throw new Error('UNSUPPORTED_PAYMENT_PURPOSE');
     const points = Number(tx.metadata?.points_to_credit);
     if (!Number.isInteger(points) || points < ZP_PACKAGE_STEP || points % ZP_PACKAGE_STEP !== 0) {
       throw new Error('INVALID_POINTS_PACKAGE');
     }
-    await client.query("UPDATE ledger_transactions SET status = 'confirmed' WHERE id = $1", [tx.id]);
+    await client.query(
+      "UPDATE ledger_transactions SET status = 'confirmed', gateway_fee = $2, metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb WHERE id = $1",
+      [tx.id, paystackFeeKobo / 100, JSON.stringify({ customer_total_ngn: Number(verified.amount) / 100, paystack_fee_ngn: paystackFeeKobo / 100 })]
+    );
     await client.query(
       'INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)',
       [tx.reference_id, points, 'Paystack purchase: ' + points + ' ZP']
