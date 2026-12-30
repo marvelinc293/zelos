@@ -20,6 +20,7 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || process.env.SESSION_SECRET || 'dev-secret-change-in-production',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   bcryptRounds: toInt(process.env.BCRYPT_ROUNDS, 12),
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiHeliumModel: process.env.GEMINI_HELIUM_MODEL || 'gemini-3.8-flash',
   paymentGatewayProvider: process.env.PAYMENT_GATEWAY_PROVIDER || 'disabled',
