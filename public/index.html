@@ -1325,7 +1325,7 @@ installGameImageFallbacks(document);
       grid.innerHTML=list.map(ev=>{
         const status=String(ev.status||'open').toUpperCase();
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=safeText(ev.game_icon_asset||gameAsset(game));
-        const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[3,2,1];
+        const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[5,3,2];
         const unit=ev.prize_mode==='custom'?'₦':' ZP';
         const rewardMarkup=['1st','2nd','3rd'].map((place,i)=>'<div class="event-reward-place"><span>'+place+'</span><strong>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+unit)+'</strong></div>').join('');
         const tournamentImage=ev.image_url||game?.cover_asset||asset;
@@ -1344,7 +1344,7 @@ installGameImageFallbacks(document);
       try {
         const result=await api('/api/events/'+encodeURIComponent(id)+(accessCode?'?access_code='+encodeURIComponent(accessCode):''));
         const ev=result.event;window.activeEventRewardType=ev.reward_type||'non_monetary';const safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-         const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[3,2,1];
+         const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[5,3,2];
          const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
          const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
          const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&ev.reward_type!=='monetary'&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
@@ -1485,7 +1485,13 @@ installGameImageFallbacks(document);
     }));
 
     async function init() {
-      const [eventsResult,gamesResult]=await Promise.allSettled([api('/api/events'),api('/api/games')]);
+      // Keep the homepage from waiting indefinitely if either feed stalls.
+      const homeRequest = (url) => {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 15000);
+        return api(url, { signal: controller.signal }).finally(() => window.clearTimeout(timer));
+      };
+      const [eventsResult,gamesResult]=await Promise.allSettled([homeRequest('/api/events'),homeRequest('/api/games')]);
       if(eventsResult.status==='fulfilled') state.events=eventsResult.value.events||[];
       else {state.events=[];console.error('Tournament feed failed:',eventsResult.reason);document.getElementById('featuredCarousel').innerHTML='<div class="carousel-empty">Tournament feed could not load. Please retry.</div>';document.getElementById('eventsGrid').innerHTML='<div class="panel" style="grid-column:1/-1">Tournament feed could not load. Please retry.</div>';}
       if(gamesResult.status==='fulfilled') state.games=gamesResult.value.games||[];
@@ -1493,10 +1499,41 @@ installGameImageFallbacks(document);
       const opts=state.games.map(g=>'<option value="'+g.id+'">'+safeText(g.name)+'</option>').join('');
       document.getElementById('gameSelect').innerHTML='<option value="">All Games</option>'+opts;
       document.getElementById('createGameSelect').innerHTML=opts;
-      renderCompetitionFormats();
-      updateEventCostSummary();
-      renderSelectedGamePreview();fillFavoriteGames();
-      renderEvents();renderHomeCarousels();renderGameShowcase();
+      // Render each homepage section before optional form/profile helpers.
+      // A failure in one widget must never leave the other sections on "Loading…".
+      try { renderHomeCarousels(); }
+      catch (error) {
+        console.error('Spotlight rendering failed:', error);
+        document.getElementById('featuredCarousel').innerHTML='<div class="carousel-empty">Spotlight is temporarily unavailable. Please retry.</div>';
+        document.getElementById('liveCarousel').innerHTML='<div class="carousel-empty">Live events are temporarily unavailable. Please retry.</div>';
+      }
+      try { renderGameShowcase(); }
+      catch (error) {
+        console.error('Game arena rendering failed:', error);
+        document.getElementById('gameShowcaseGrid').innerHTML='<div class="carousel-empty">Game arenas are temporarily unavailable. Please retry.</div>';
+      }
+      try { renderEvents(); }
+      catch (error) {
+        console.error('Competition list rendering failed:', error);
+        document.getElementById('eventsGrid').innerHTML='<div class="panel" style="grid-column:1/-1">Competitions are temporarily unavailable. Please retry.</div>';
+      }
+      try {
+        renderCompetitionFormats();
+        updateEventCostSummary();
+        renderSelectedGamePreview();
+        fillFavoriteGames();
+      } catch (error) {
+        console.error('Optional homepage form initialization failed:', error);
+      }
+      if(eventsResult.status==='rejected') {
+        document.getElementById('featuredCarousel').innerHTML='<div class="carousel-empty">Tournament feed could not load. <button type="button" class="quiet-button" id="retryHomeFeeds">Retry</button></div>';
+        document.getElementById('eventsGrid').innerHTML='<div class="panel" style="grid-column:1/-1">Tournament feed could not load. Please retry.</div>';
+      }
+      if(gamesResult.status==='rejected') {
+        document.getElementById('gameShowcaseGrid').innerHTML='<div class="carousel-empty">Game catalogue could not load. <button type="button" class="quiet-button" id="retryHomeFeedsGames">Retry</button></div>';
+      }
+      document.getElementById('retryHomeFeeds')?.addEventListener('click',()=>init());
+      document.getElementById('retryHomeFeedsGames')?.addEventListener('click',()=>init());
       if(state.token){
         try{
           const me=await api('/api/auth/me');state.user=me.user;
