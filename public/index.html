@@ -1999,7 +1999,32 @@ installGameImageFallbacks(document);
     let activeMessageUsername = '';
     function fillFavoriteGames() {
       const options = state.games.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
-      document.getElementById('favoriteGamesSelect').innerHTML = options;
+      const profileGames = document.getElementById('favoriteGamesSelect');
+      profileGames.innerHTML = options;
+      let profilePicker = document.getElementById('profileFavoritePicker');
+      if (!profilePicker) {
+        profilePicker = document.createElement('div');
+        profilePicker.id = 'profileFavoritePicker';
+        profilePicker.className = 'profile-favorite-picker';
+        profilePicker.innerHTML = '<button type="button" class="field-select profile-favorite-toggle" aria-expanded="false">Choose favourite games</button><div class="profile-favorite-options" hidden></div>';
+        profileGames.insertAdjacentElement('afterend', profilePicker);
+        profilePicker.querySelector('button').addEventListener('click', () => {
+          const menu = profilePicker.querySelector('.profile-favorite-options');
+          menu.hidden = !menu.hidden;
+          profilePicker.querySelector('button').setAttribute('aria-expanded', String(!menu.hidden));
+        });
+        profilePicker.addEventListener('change', event => {
+          if (!event.target.matches('input[type="checkbox"]')) return;
+          const option = Array.from(profileGames.options).find(item => item.value === event.target.value);
+          if (option) option.selected = event.target.checked;
+          syncProfileFavoritePicker();
+        });
+        profileGames.hidden = true;
+      }
+      profilePicker.querySelector('.profile-favorite-options').innerHTML = state.games.map(game =>
+        '<label class="profile-favorite-option"><input type="checkbox" value="' + game.id + '"><span>' + safeText(game.name) + '</span></label>'
+      ).join('');
+      syncProfileFavoritePicker();
       const registerGames = document.getElementById('registerFavoriteGames');
       if (registerGames) {
         registerGames.innerHTML = options;
@@ -2007,6 +2032,18 @@ installGameImageFallbacks(document);
         syncRegisterGamePicker();
       }
       document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
+    }
+    function syncProfileFavoritePicker() {
+      const select = document.getElementById('favoriteGamesSelect');
+      const picker = document.getElementById('profileFavoritePicker');
+      if (!select || !picker) return;
+      const selected = Array.from(select.selectedOptions);
+      picker.querySelector('.profile-favorite-toggle').textContent = selected.length
+        ? selected.map(option => option.textContent).join(', ')
+        : 'Choose favourite games';
+      picker.querySelectorAll('input[type="checkbox"]').forEach(box => {
+        box.checked = Array.from(select.options).some(option => option.value === box.value && option.selected);
+      });
     }
     function renderLeaderboard(data) {
       const rows = data.leaderboard || [];
@@ -2165,6 +2202,6 @@ installGameImageFallbacks(document);
       }
     });
   </script>
-<script src="/zelos-enhancements.js?v=13" defer></script>
+<script src="/zelos-enhancements.js?v=14" defer></script>
 </body>
 </html>
