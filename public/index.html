@@ -1803,6 +1803,7 @@ installGameImageFallbacks(document);
       document.body.classList.add('signed-out');document.getElementById('authPanel').hidden=true;
       document.body.classList.remove('auth-page');history.replaceState({},document.title,'/');
       document.getElementById('profileSetupPanel').style.display='none';
+      navigateMenuPage('home');
       notify('Signed out.');window.scrollTo({top:0,behavior:'smooth'});
     });
     document.getElementById('openMyProfile').addEventListener('click',async()=>{
@@ -1823,7 +1824,7 @@ installGameImageFallbacks(document);
       if(password===null)return;
       try{await api('/api/profiles/me',{method:'DELETE',body:JSON.stringify({password})});
         state.token='';state.user=null;localStorage.removeItem('zelos_token');notify('Your account has been deleted.');
-        document.body.classList.add('signed-out');history.replaceState({},document.title,'/');await init();
+        document.body.classList.add('signed-out');history.replaceState({},document.title,'/');navigateMenuPage('home');await init();
       }catch(err){notify(err.message,true);}
     });
 
