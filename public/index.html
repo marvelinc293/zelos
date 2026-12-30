@@ -484,6 +484,8 @@
     .profile-chart{margin:14px 0 4px;padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--bg-base)}
     .profile-chart-title{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px;font-size:12px;font-weight:800}
     .profile-chart-title small{color:var(--text-secondary);font-weight:600}
+    .profile-zp-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}.profile-zp-panel strong{display:block;font-size:24px;margin-top:5px}.profile-zp-panel .btn-gold{min-width:145px}
+    .profile-line-graph{display:block;width:100%;max-width:520px;height:auto;margin:10px auto 0;overflow:visible}.graph-axis{stroke:var(--border);stroke-width:1}.graph-line{fill:none;stroke:#9b7cff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.graph-dot{fill:#d7c8ff;stroke:#6d4fc3;stroke-width:2}.graph-value{fill:var(--text-primary);font-size:10px;font-weight:700}.graph-label{fill:var(--text-secondary);font-size:10px}
     .profile-bars{height:132px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;border-bottom:1px solid var(--border);padding:0 12px}
     .profile-bar-column{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-width:0}
     .profile-bar-value{font-size:11px;font-weight:800;color:var(--text-primary)}
@@ -939,9 +941,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <section class="panel menu-section requires-auth" id="myProfilePanel">
       <div class="chat-heading"><div><h2>My ZELOS profile</h2><p class="auth-note">Your private performance, game income and competitive record.</p></div><button type="button" class="quiet-button" id="shareMyProfile">Share profile</button><button type="button" class="quiet-button" id="shareMyProfileChat">Share in chat</button><button type="button" class="quiet-button" id="profilePageEdit">Edit profile</button><button type="button" class="quiet-button" id="profilePageDelete">Delete account</button><button type="button" class="quiet-button" id="profilePageLogout">Log out</button></div>
       <div id="myProfileSummary" class="card-meta">Loading profile…</div>
+      <div class="profile-zp-panel">
+        <div><span class="auth-note">Your ZELOS Points balance</span><strong id="profileZpBalance">— ZP</strong></div>
+        <button type="button" class="btn-gold" id="profileBuyZp">Buy ZP Coins</button>
+      </div>
       <form id="editMyProfileForm" class="form-grid" hidden>
         <h3>Edit profile</h3>
+        <label class="auth-field"><span>Username</span><input class="field-input" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" required></label>
         <label class="auth-field"><span>Display name</span><input class="field-input" name="display_name" maxlength="64" required></label>
+        <label class="auth-field" style="grid-column:1/-1"><span>Favourite games</span><select class="field-select" name="favorite_game_ids" id="editFavoriteGames" multiple size="7" required></select><small class="auth-note">Select all games you want displayed on your profile.</small></label>
         <label class="auth-field"><span>Profile image URL</span><input class="field-input" name="avatar_url" type="url" placeholder="https://…"></label>
         <label class="auth-field"><span>Current password (only to change password)</span><input class="field-input" name="current_password" type="password"></label>
         <label class="auth-field"><span>New password</span><input class="field-input" name="new_password" type="password" minlength="8"></label>
@@ -1674,7 +1682,7 @@ installGameImageFallbacks(document);
     });
     document.getElementById('profilePageEdit').addEventListener('click',()=>{
       const form=document.getElementById('editMyProfileForm');form.hidden=!form.hidden;
-      if(!form.hidden){form.elements.display_name.value=state.user?.display_name||'';form.elements.avatar_url.value=state.user?.avatar_url||'';}
+      if(!form.hidden){form.elements.username.value=state.user?.username||'';form.elements.display_name.value=state.user?.display_name||'';form.elements.avatar_url.value=state.user?.avatar_url||'';}
     });
     document.getElementById('profilePageDelete').addEventListener('click',()=>document.getElementById('deleteMyAccount').click());
     document.getElementById('profilePageLogout').addEventListener('click',()=>document.getElementById('logoutButton').click());
@@ -1695,6 +1703,7 @@ installGameImageFallbacks(document);
       document.getElementById('profileMenu').hidden=true;
       await openMyProfile();navigateMenuPage('myProfilePanel');
       const form=document.getElementById('editMyProfileForm');form.hidden=false;
+      form.elements.username.value=state.user?.username||'';
       form.elements.display_name.value=state.user?.display_name||'';
       form.elements.avatar_url.value=state.user?.avatar_url||'';
     });
@@ -1865,7 +1874,9 @@ installGameImageFallbacks(document);
         const r=await api('/api/profiles/me/dashboard'),p=r.profile||{},o=r.overall||{},m=o.medals||{};
         const medalStrip=medals=>'<div class="profile-medals"><span class="medal gold-medal" title="Gold medals"><b>G</b><strong>'+safeText(medals.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b>S</b><strong>'+safeText(medals.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b>B</b><strong>'+safeText(medals.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Total trophies"><b>T</b><strong>'+safeText(o.trophies||0)+'</strong></span></div>';
         const values=[Number(o.wins)||0,Number(o.draws)||0,Number(o.losses)||0],max=Math.max(1,...values);
-        const chart=values.map((v,i)=>'<div class="profile-bar-column"><strong class="profile-bar-value">'+v+'</strong><div class="profile-bar '+(i===1?'draw':i===2?'loss':'')+'" style="height:'+Math.max(v?4:2,v/max*100)+'%"></div><span class="profile-bar-label">'+['Wins','Draws','Losses'][i]+'</span></div>').join('');
+        const chartPoints=values.map((v,i)=>({x:24+i*126,y:116-(v/max)*88,value:v,label:['Wins','Draws','Losses'][i]}));
+        const chartLine=chartPoints.map(p=>p.x+','+p.y).join(' ');
+        const chart='<svg class="profile-line-graph" viewBox="0 0 300 150" role="img" aria-label="Match results line graph: '+chartPoints.map(p=>p.label+' '+p.value).join(', ')+'"><line x1="12" y1="118" x2="288" y2="118" class="graph-axis"/><line x1="12" y1="18" x2="12" y2="118" class="graph-axis"/><polyline points="'+chartLine+'" class="graph-line"/>'+chartPoints.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4.5" class="graph-dot"/><text x="'+p.x+'" y="'+Math.max(12,p.y-10)+'" text-anchor="middle" class="graph-value">'+p.value+'</text><text x="'+p.x+'" y="140" text-anchor="middle" class="graph-label">'+p.label+'</text>').join('')+'</svg>';
         const gameRows=(r.rankings||[]).map(s=>{const w=Number(s.wins)||0,d=Number(s.draws)||0,l=Number(s.losses)||0,t=Math.max(1,w+d+l),gm=s.medals||{};return '<article class="profile-game-row"><div class="profile-game-name">'+safeText(s.game_name||'Game')+'</div><div class="profile-game-metrics"><span><b>'+w+'</b> W</span><span><b>'+d+'</b> D</span><span><b>'+l+'</b> L</span><span><b>'+safeText(s.points||0)+'</b> pts</span><span><b>'+safeText(s.rating||100)+'</b> rating</span></div><div class="profile-game-bar" role="img" aria-label="'+w+' wins, '+d+' draws, '+l+' losses"><span class="wins" style="width:'+(w/t*100)+'%"></span><span class="draws" style="width:'+(d/t*100)+'%"></span><span class="losses" style="width:'+(l/t*100)+'%"></span></div>'+medalStrip(gm)+'</article>';}).join('');
         document.getElementById('myProfileSummary').innerHTML=
           '<div style="display:flex;align-items:center;gap:14px;margin:14px 0;"><img src="'+safeText(p.avatar_url||'/default-avatar.svg')+'" alt="" width="72" height="72" style="border-radius:50%;object-fit:cover;"><div><strong data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">'+safeText(p.display_name||p.username)+'</strong><div data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">@'+safeText(p.username)+'</div></div></div>'+
@@ -1873,18 +1884,27 @@ installGameImageFallbacks(document);
           '<section class="profile-overall-card"><div class="profile-overall-heading"><span>Overall competitive rating</span><strong>'+safeText(o.rating||100)+' <small>rating</small></strong></div><div class="profile-overall-stats"><span><b>'+safeText(o.wins||0)+'</b> Wins</span><span><b>'+safeText(o.draws||0)+'</b> Draws</span><span><b>'+safeText(o.losses||0)+'</b> Losses</span><span><b>'+safeText(o.win_rate||0)+'%</b> Win rate</span></div>'+medalStrip(m)+'<p class="profile-rating-note">Rating starts at 100: +10 per win, +3 per draw, -5 per loss, +100 per gold, +60 per silver and +30 per bronze medal.</p></section>'+
           '<div class="profile-chart"><div class="profile-chart-title"><span>Match performance</span><small>Wins · Draws · Losses</small></div><div class="profile-bars">'+chart+'</div></div>'+
           '<h3>Individual game performance</h3>'+(gameRows||'<p>No completed match records yet. Your rating starts at 100.</p>');
+        document.getElementById('profileZpBalance').textContent=Number(r.zelos_points||0).toLocaleString('en-NG')+' ZP';
         const form=document.getElementById('editMyProfileForm');
+        form.elements.username.value=p.username||'';
         form.elements.display_name.value=p.display_name||'';
         form.elements.avatar_url.value=p.avatar_url||'';
+        const favoriteSelect=form.elements.favorite_game_ids;
+        favoriteSelect.innerHTML=state.games.map(g=>'<option value="'+g.id+'">'+safeText(g.name)+'</option>').join('');
+        const selectedIds=new Set((r.favorite_games||[]).map(g=>String(g.id)));
+        Array.from(favoriteSelect.options).forEach(option=>{option.selected=selectedIds.has(option.value);});
         form.hidden=true;
       }catch(err){notify(err.message,true);}
     }
+    document.getElementById('profileBuyZp').addEventListener('click',()=>openWalletPanel());
     document.getElementById('shareMyProfile').addEventListener('click',()=>shareProfile(state.user?.username||''));
     document.getElementById('shareMyProfileChat').addEventListener('click',()=>shareProfileInChat(state.user?.username||''));
     document.getElementById('editMyProfileForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget;
-      const payload=Object.fromEntries(new FormData(form));
-      Object.keys(payload).forEach(k=>{if(!payload[k])delete payload[k];});
+      const data=new FormData(form);
+      const payload={username:String(data.get('username')||'').trim(),display_name:String(data.get('display_name')||'').trim(),
+        avatar_url:String(data.get('avatar_url')||''),favorite_game_ids:data.getAll('favorite_game_ids').map(Number)};
+      if(data.get('new_password')){payload.current_password=data.get('current_password');payload.new_password=data.get('new_password');}
       try{const r=await api('/api/profiles/me',{method:'PATCH',body:JSON.stringify(payload)});
         state.user={...state.user,...r.user};notify('Profile updated.');
         await openMyProfile();document.getElementById('authBtn').innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username);
@@ -2017,6 +2037,6 @@ installGameImageFallbacks(document);
       }
     });
   </script>
-<script src="/zelos-enhancements.js?v=9" defer></script>
+<script src="/zelos-enhancements.js?v=10" defer></script>
 </body>
 </html>
