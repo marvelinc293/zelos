@@ -763,6 +763,55 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       .profile-actions button{width:100%;flex:none}
     }
   
+    /* Responsive profile polish: keep profile sections readable and evenly spaced on phones. */
+    #publicProfilePanel{box-sizing:border-box}
+    #publicProfilePanel .toolbar{display:flex;align-items:stretch;gap:10px;min-width:0}
+    #publicProfileResults{display:grid;gap:14px;box-sizing:border-box;overflow-wrap:break-word;word-break:normal;text-align:left}
+    #publicProfileResults *{box-sizing:border-box}
+    #publicProfileResults .profile-hero{display:flex;align-items:center;gap:14px;padding:8px 2px;flex-wrap:nowrap}
+    #publicProfileResults .profile-identity{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:5px}
+    #publicProfileResults .profile-identity strong,#publicProfileResults .profile-identity span{display:block;max-width:100%;overflow-wrap:break-word;word-break:normal;line-height:1.35}
+    #publicProfileResults .profile-overall-card,#publicProfileResults .profile-favourite-games,#publicProfileResults .profile-chart{width:100%;min-width:0;margin:0}
+    #publicProfileResults .profile-overall-card{padding:16px}
+    #publicProfileResults .profile-overall-stats{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+    #publicProfileResults .profile-medals{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+    #publicProfileResults .profile-leaderboard-tabs{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+    #publicProfileResults .profile-game-row{width:100%;min-width:0;padding:14px 0}
+    #publicProfileResults .profile-game-metrics{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;line-height:1.5}
+    #publicProfileResults .profile-chart{padding:14px}
+    #publicProfileResults .profile-chart-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    #publicProfileResults .profile-bars{display:block;height:auto;min-height:0;padding:8px 0;border:0}
+    #publicProfileResults .profile-line-graph{width:100%;height:auto;max-width:520px;margin:8px auto 0}
+    #publicProfileResults .profile-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+    #publicProfileResults .profile-actions button{width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:break-word}
+    @media(max-width:600px){
+      #publicProfilePanel{padding:16px 12px}
+      #publicProfilePanel .toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+      #publicProfilePanel .toolbar>*{width:100%;min-width:0}
+      #publicProfileResults{gap:12px}
+      #publicProfileResults .profile-hero{align-items:center;flex-wrap:nowrap;gap:12px}
+      #publicProfileResults .profile-hero img{width:62px;height:62px;flex:0 0 62px}
+      #publicProfileResults .profile-identity strong{font-size:18px;line-height:1.25}
+      #publicProfileResults .profile-identity span{font-size:13px}
+      #publicProfileResults .profile-overall-card{padding:14px}
+      #publicProfileResults .profile-overall-heading{display:flex;align-items:flex-start;flex-direction:column;gap:6px}
+      #publicProfileResults .profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 10px}
+      #publicProfileResults .profile-favourite-games{padding:13px}
+      #publicProfileResults .profile-game-chip{max-width:100%;overflow-wrap:break-word}
+      #publicProfileResults .profile-leaderboard-tabs{gap:6px;padding:4px}
+      #publicProfileResults .profile-tab{padding:11px 6px;font-size:11px;line-height:1.3}
+      #publicProfileResults .profile-chart{padding:11px}
+      #publicProfileResults .profile-chart-title{align-items:flex-start;flex-direction:column}
+      #publicProfileResults .profile-medals{gap:7px}
+      #publicProfileResults .medal{font-size:11px}
+      #publicProfileResults .profile-game-metrics{gap:7px 12px}
+    }
+    @media(max-width:360px){
+      #publicProfileResults .profile-hero img{width:54px;height:54px;flex-basis:54px}
+      #publicProfileResults .profile-overall-card{padding:12px}
+      #publicProfileResults .profile-tab{font-size:10px}
+    }
+
     /* ZELOS wallet artwork and coin-first purchase cards. */
     .zp-wallet-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:220px;margin:4px 0 18px;padding:24px 26px;overflow:hidden;border:1px solid rgba(245,183,49,.25);border-radius:18px;background:radial-gradient(ellipse at 80% 55%,rgba(205,139,23,.2),transparent 42%),linear-gradient(120deg,#111a2c,#0b1020 65%,#19152a)}
     .zp-wallet-copy{position:relative;z-index:1;max-width:470px}.zp-wallet-copy h2{margin:8px 0;font-size:clamp(23px,3vw,32px);line-height:1.12;color:#fff}.zp-wallet-copy p{max-width:390px;color:var(--text-secondary);font-size:13px;line-height:1.6}
