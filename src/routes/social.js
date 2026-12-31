@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { deliverPush } from '../lib/notifications.js';
+import { awardFirstTimeOverallTopThree } from '../lib/leaderboardRewards.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
@@ -241,6 +242,7 @@ router.get('/leaderboards', async (req, res) => {
        ORDER BY average_points_per_game DESC, elo_rating DESC, wins DESC LIMIT $1`,
       [limit]
     );
+    await awardFirstTimeOverallTopThree(overall.rows);
     return res.json({ leaderboard: rows.rows, overall: overall.rows });
   } catch (err) {
     return res.status(500).json({ error: 'Could not load leaderboards.' });
