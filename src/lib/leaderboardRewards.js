@@ -60,6 +60,11 @@ export async function awardFirstTimeOverallTopThree(players) {
   await deliverJobs(jobs);
 }
 
+export async function checkFirstTimeOverallTopThree() {
+  const top = await query(overallTopThreeSql);
+  await awardFirstTimeOverallTopThree(top.rows);
+}
+
 export async function runDailyOverallLeaderboardRewards() {
   const jobs = await withTransaction(async client => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('zelos:daily-overall-leaderboard-rewards'))");
