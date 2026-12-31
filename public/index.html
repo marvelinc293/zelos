@@ -1280,19 +1280,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     #myProfilePanel .profile-performance-highlight .profile-overall-heading>span{font-size:15px;font-weight:850;color:#e9ddff}
     #myProfilePanel .profile-performance-highlight .profile-overall-heading>strong{font-size:clamp(27px,4vw,38px);font-weight:950;color:#f5d477;text-shadow:0 2px 14px rgba(245,212,119,.2)}
     #myProfilePanel .profile-performance-highlight .profile-overall-heading small{font-size:10px;letter-spacing:.1em}
-    #myProfilePanel .profile-performance-highlight .profile-overall-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
-    #myProfilePanel .profile-performance-highlight .profile-overall-stats>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;padding:13px 6px;border-radius:13px;background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.09);text-align:center}
-    #myProfilePanel .profile-performance-highlight .profile-overall-stats b{font-size:clamp(19px,2.5vw,27px);font-weight:950;color:#fff;line-height:1.15}
-    #myProfilePanel .profile-performance-highlight .profile-overall-stats strong{font-size:10px;letter-spacing:.09em;color:#cbd5e1}
-    #myProfilePanel .profile-result-win b{color:#86efac!important}
-    #myProfilePanel .profile-result-draw b{color:#93c5fd!important}
-    #myProfilePanel .profile-result-loss b{color:#fca5a5!important}
-    #myProfilePanel .profile-result-rate b{color:#d8b4fe!important}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:112px;padding:18px 10px;border-radius:16px;text-align:center;border:1px solid transparent;box-shadow:0 8px 22px rgba(0,0,0,.12)}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats b{font-size:clamp(24px,3vw,34px);font-weight:950;line-height:1.12;letter-spacing:-.025em}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats strong{font-size:11px;font-weight:900;letter-spacing:.11em}
+    #myProfilePanel .profile-result-win{background:rgba(22,163,74,.13)!important;border-color:rgba(74,222,128,.35)!important}
+    #myProfilePanel .profile-result-win b,#myProfilePanel .profile-result-win strong{color:#22c55e!important}
+    #myProfilePanel .profile-result-draw{background:rgba(148,163,184,.15)!important;border-color:rgba(203,213,225,.32)!important}
+    #myProfilePanel .profile-result-draw b,#myProfilePanel .profile-result-draw strong{color:#cbd5e1!important}
+    #myProfilePanel .profile-result-loss{background:rgba(220,38,38,.13)!important;border-color:rgba(248,113,113,.34)!important}
+    #myProfilePanel .profile-result-loss b,#myProfilePanel .profile-result-loss strong{color:#ef4444!important}
+    #myProfilePanel .profile-result-rate{background:rgba(147,51,234,.13)!important;border-color:rgba(192,132,252,.34)!important}
+    #myProfilePanel .profile-result-rate b,#myProfilePanel .profile-result-rate strong{color:#c084fc!important}
     @media(max-width:650px){
       #myProfilePanel .profile-highlight-grid{grid-template-columns:1fr 1fr;gap:9px}
       #myProfilePanel .profile-highlight-card{min-height:112px;padding:12px}
       #myProfilePanel .profile-highlight-grid .profile-zp-highlight{grid-column:1/-1}
-      #myProfilePanel .profile-performance-highlight .profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+      #myProfilePanel .profile-performance-highlight .profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+      #myProfilePanel .profile-performance-highlight .profile-overall-stats>span{min-height:102px;padding:15px 8px}
     }
 
   </style>
