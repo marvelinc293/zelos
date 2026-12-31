@@ -15,6 +15,7 @@ import adminRoutes from './routes/admin.js';
 import socialRoutes from './routes/social.js';
 import notificationRoutes from './routes/notifications.js';
 import assistantRoutes from './routes/assistant.js';
+import liveStreamRoutes, { expireLiveMatchStreams } from './routes/liveStreams.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,6 +61,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/social', socialRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/assistant', assistantRoutes);
+app.use('/api/live-streams', liveStreamRoutes);
 
 app.get('*', (_req, res) => {
   return res.sendFile(path.join(publicDir, 'index.html'));
@@ -77,6 +79,9 @@ if (env.nodeEnv !== 'test') {
     );
     runTournamentScheduler();
     setInterval(runTournamentScheduler, 30 * 1000);
+    const expireStreams = () => expireLiveMatchStreams().catch(err => console.error('ZELOS stream expiry error:', err?.message || err));
+    expireStreams();
+    setInterval(expireStreams, 15 * 1000);
   });
 }
 
