@@ -4185,24 +4185,39 @@ installGameImageFallbacks(document);
     document.getElementById('broadcastCreateForm').addEventListener('submit',async e=>{
       e.preventDefault();const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
       const status=document.getElementById('broadcastCreateStatus');let capture=null,room=null,streamId=null;
+      const nativeShare=window.ZelosAndroidScreenShare;
       try{
-        if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser does not support screen capture. Use a supported desktop browser; native Android screen capture requires the ZELOS Android app integration.');
-        capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
-        const lk=await import('https://esm.sh/livekit-client@2.26.3');
+        if(nativeShare){
+          await new Promise((resolve,reject)=>{
+            window.__zelosCapturePermissionResult=granted=>{delete window.__zelosCapturePermissionResult;granted?resolve():reject(new Error('Android screen-capture permission was cancelled.'));};
+            nativeShare.requestCapturePermission();
+          });
+        }else{
+          if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser does not support screen capture. Use the ZELOS Android app or a supported desktop browser.');
+          capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+        }
+        const lk=nativeShare?null:await import('https://esm.sh/livekit-client@2.26.3');
         const created=await api('/api/live-streams/broadcasts',{method:'POST',body:JSON.stringify({visibility:document.getElementById('broadcastVisibility').value,title:document.getElementById('broadcastTitleInput').value.trim()})});
-        streamId=created.stream.id;room=new lk.Room({adaptiveStream:true,dynacast:true});
-        await room.connect(created.livekit_url,created.token);
-        const track=capture.getVideoTracks()[0];await room.localParticipant.publishTrack(track,{source:lk.Track.Source.ScreenShare});
+        streamId=created.stream.id;
+        let track=null;
+        if(nativeShare){
+          await new Promise((resolve,reject)=>{
+            window.__zelosNativeStreamResult=(ok,message)=>{delete window.__zelosNativeStreamResult;ok?resolve():reject(new Error(message||'Android screen sharing failed.'));};
+            nativeShare.connectAndPublish(created.livekit_url,created.token);
+          });
+        }else{
+          room=new lk.Room({adaptiveStream:true,dynacast:true});await room.connect(created.livekit_url,created.token);
+          track=capture.getVideoTracks()[0];await room.localParticipant.publishTrack(track,{source:lk.Track.Source.ScreenShare});
+        }
         await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/published',{method:'POST'});
-        status.innerHTML='<p><strong>Your screen is live.</strong> 1 ZP charged.</p>'+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video><button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
-        const preview=document.getElementById('ownBroadcastPreview');preview.srcObject=capture;
+        status.innerHTML='<p><strong>Your screen is live.</strong> 1 ZP charged.</p>'+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+(nativeShare?'<p>ZELOS is sharing your Android screen. Use Stop my live stream to end capture.</p>':'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
+        if(!nativeShare){const preview=document.getElementById('ownBroadcastPreview');preview.srcObject=capture;}
         document.getElementById('copyBroadcastCode')?.addEventListener('click',()=>navigator.clipboard?.writeText(created.stream.access_code).catch(()=>notify('Copy the access code manually.',true)));
-        const stop=async()=>{capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';await refreshPublicBroadcasts();};
-        document.getElementById('stopOwnBroadcast').addEventListener('click',stop);track.onended=stop;
-        button.hidden=true;notify('Your live stream is active. 1 ZP charged.');
-        await refreshPublicBroadcasts();
+        const stop=async()=>{if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';button.hidden=false;button.disabled=false;await refreshPublicBroadcasts();};
+        document.getElementById('stopOwnBroadcast').addEventListener('click',stop);if(track)track.onended=stop;
+        button.hidden=true;notify('Your live stream is active. 1 ZP charged.');await refreshPublicBroadcasts();
       }catch(err){
-        capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
+        if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
         if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
         status.textContent=err.message||'Could not create your live stream.';button.disabled=false;notify(status.textContent,true);
       }
