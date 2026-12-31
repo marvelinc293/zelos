@@ -26,16 +26,16 @@ router.get('/:username', async (req, res) => {
     if (!user) return res.status(404).json({ error: 'Player profile not found.' });
     const statsRes = await query(
       `SELECT ps.game_id, g.name AS game_name, ps.wins, ps.losses, ps.draws,
-              ps.points, ps.elo_rating
+              (ps.wins * 3 + ps.draws)::int AS points, ps.elo_rating
        FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id
-       WHERE ps.user_id=$1 ORDER BY ps.points DESC,ps.elo_rating DESC`,
+       WHERE ps.user_id=$1 ORDER BY (ps.wins * 3 + ps.draws) DESC,ps.elo_rating DESC`,
       [user.id]
     );
     const overallRes = await query(
       `SELECT COALESCE(SUM(wins),0)::int AS wins,
               COALESCE(SUM(losses),0)::int AS losses,
               COALESCE(SUM(draws),0)::int AS draws,
-              COALESCE(SUM(points),0)::int AS points,
+              (COALESCE(SUM(wins),0) * 3 + COALESCE(SUM(draws),0))::int AS points,
               COALESCE(ROUND(AVG(elo_rating)),1200)::int AS elo_rating
        FROM player_stats WHERE user_id=$1`,[user.id]
     );
