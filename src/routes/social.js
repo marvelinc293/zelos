@@ -208,6 +208,18 @@ router.post('/calls/:username', requireAuth, async (req,res) => {
   }catch(err){console.error('ZELOS call start failed:',err?.message||err);return res.status(500).json({error:'Could not start the call.'});}
 });
 
+
+router.get('/calls/config', requireAuth, (_req,res) => {
+  let configured=[];
+  try {
+    const raw=process.env.WEBRTC_ICE_SERVERS;
+    if(raw)configured=JSON.parse(raw);
+  } catch { return res.status(503).json({error:'WEBRTC_ICE_SERVERS must contain valid JSON.'}); }
+  const defaults=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+  const iceServers=Array.isArray(configured)&&configured.length?configured:defaults;
+  return res.json({ice_servers:iceServers,relay_configured:iceServers.some(server=>String(server.urls||'').startsWith('turn:')||String(server.urls||'').startsWith('turns:'))});
+});
+
 router.get('/calls/incoming', requireAuth, async (req,res) => {
   try {
     await ensureCallSchema();
