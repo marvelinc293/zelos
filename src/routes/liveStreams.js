@@ -10,6 +10,53 @@ const configured = () => Boolean(livekitUrl() && process.env.LIVEKIT_API_KEY && 
 const livekitApi = () => new LiveKitAPI({ host: livekitUrl().replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), apiKey: process.env.LIVEKIT_API_KEY, secret: process.env.LIVEKIT_API_SECRET });
 const roomNameFor = (challengeId, streamId) => 'zelos-match-' + String(challengeId).replace(/[^a-zA-Z0-9-]/g, '') + '-' + streamId;
 
+ 
+// Authenticated, no-cost diagnostic for LiveKit Cloud token authentication.
+// This does not create a room, broadcast, database row, or ZP transaction.
+router.get('/diagnostics/livekit', requireAuth, async (_req, res) => {
+  try {
+    if (!configured()) return res.status(503).json({ ok: false, error: 'LiveKit environment is incomplete.' });
+    const wsUrl = livekitUrl();
+    const httpUrl = wsUrl.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+    const endpoint = new URL('/settings/regions', httpUrl);
+    const token = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
+      identity: 'zelos-livekit-diagnostic',
+      name: 'ZELOS diagnostic',
+      ttl: 300
+    });
+    token.addGrant({ roomJoin: true, room: 'zelos-diagnostic-check', canPublish: false, canSubscribe: false });
+    const jwt = await token.toJwt();
+    const payloadPart = jwt.split('.')[1] || '';
+    const payload = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8'));
+    const issuerMatchesApiKey = payload.iss === process.env.LIVEKIT_API_KEY;
+    const expiresInSeconds = Math.max(0, Number(payload.exp || 0) - Math.floor(Date.now() / 1000));
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + jwt },
+      signal: AbortSignal.timeout(10000)
+    });
+    return res.status(200).json({
+      ok: response.ok && issuerMatchesApiKey,
+      livekitHost: endpoint.host,
+      tokenIssuerMatchesApiKey: issuerMatchesApiKey,
+      tokenExpiresInSeconds: expiresInSeconds,
+      regionsHttpStatus: response.status,
+      livekitAcceptedToken: response.ok,
+      diagnostic: response.ok
+        ? 'The current server credentials successfully authenticated with LiveKit.'
+        : 'LiveKit rejected the test token. Check the API key and secret configured on the server.'
+    });
+  } catch (err) {
+    console.error('ZELOS LiveKit authentication diagnostic failed:', err?.name || 'DIAGNOSTIC_ERROR');
+    return res.status(502).json({
+      ok: false,
+      livekitAcceptedToken: false,
+      diagnostic: 'The server could not complete the LiveKit authentication check.',
+      errorType: err?.name || 'DIAGNOSTIC_ERROR'
+    });
+  }
+});
+
 // User-created ZELOS screen broadcasts. Public streams are listed; private streams require a share code.
 router.post('/broadcasts', requireAuth, async (req,res)=>{
   try{
