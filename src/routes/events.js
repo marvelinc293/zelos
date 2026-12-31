@@ -580,6 +580,49 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
           dedupeKey:'tournament-results:'+event.id
         });
         pushJobs.push({userId:item.user_id,payload:{title:notice.title,body:notice.body,url:'/?event='+event.id,tag:'results-'+event.id}});
+        // Award repeatable medal milestones in batches: 10 gold, 5 silver, or 10 bronze.
+        // Lock the player row so simultaneous event finalizations cannot pay the same batch twice.
+        await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[item.user_id]);
+        const medalTotals=await client.query(`
+          SELECT COUNT(*) FILTER (WHERE final_position=1)::int AS gold,
+                 COUNT(*) FILTER (WHERE final_position=2)::int AS silver,
+                 COUNT(*) FILTER (WHERE final_position=3)::int AS bronze
+          FROM event_registrations WHERE user_id=$1 AND final_position BETWEEN 1 AND 3
+        `,[item.user_id]);
+        const totals=medalTotals.rows[0]||{gold:0,silver:0,bronze:0};
+        const milestones=[
+          {kind:'gold',threshold:10,count:Number(totals.gold||0)},
+          {kind:'silver',threshold:5,count:Number(totals.silver||0)},
+          {kind:'bronze',threshold:10,count:Number(totals.bronze||0)}
+        ];
+        for(const milestone of milestones){
+          const earnedBatches=Math.floor(milestone.count/milestone.threshold);
+          if(!earnedBatches) continue;
+          const paid=await client.query(
+            `SELECT COUNT(*)::int AS batches FROM points_transactions
+             WHERE user_id=$1 AND reason LIKE $2`,
+            [item.user_id,'Medal milestone reward: '+milestone.kind+' batch %']
+          );
+          const alreadyPaid=Number(paid.rows[0]?.batches||0);
+          for(let batch=alreadyPaid+1;batch<=earnedBatches;batch++){
+            const reason='Medal milestone reward: '+milestone.kind+' batch '+batch;
+            await client.query(
+              'INSERT INTO points_transactions (user_id,delta,reason) VALUES ($1,10,$2)',
+              [item.user_id,reason]
+            );
+            const medalNotice=await createNotification(client,item.user_id,{
+              type:'medal_milestone_reward',
+              title:'Medal milestone reached — 10 ZP earned!',
+              body:'Congratulations! You have earned '+milestone.count+' '+milestone.kind+' medals and received 10 ZELOS Points for medal milestone '+batch+'. Keep competing: each new qualifying batch earns another 10 ZP.',
+              data:{medal:milestone.kind,medal_count:milestone.count,batch,points_awarded:10},
+              dedupeKey:'medal-milestone:'+milestone.kind+':'+batch
+            });
+            if(medalNotice) pushJobs.push({userId:item.user_id,payload:{
+              title:medalNotice.title,body:medalNotice.body,url:'/?notifications',
+              tag:'medal-milestone-'+milestone.kind+'-'+batch
+            }});
+          }
+        }
       }
       await client.query("UPDATE events SET status = 'completed', completed_at = NOW(), updated_at = NOW() WHERE id = $1", [event.id]);
       await client.query(
