@@ -344,6 +344,14 @@
       .toast{width:calc(100vw - 20px);max-width:560px}
     }
     #scheduledGamesList{display:grid;gap:12px}
+    .challenge-result-panel{margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:12px;background:#0b111b}
+    .challenge-result-panel h5{margin:0 0 9px;color:#e8e1ff;font-size:14px}
+    .challenge-result-form{display:grid;gap:10px;margin-top:12px}
+    .challenge-result-form .match-score-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .challenge-result-form label{display:grid;gap:6px;color:var(--text-secondary);font-size:12px}
+    .challenge-result-form input{min-width:0;width:100%;box-sizing:border-box}
+    .challenge-result-form small{color:var(--text-secondary);line-height:1.5}
+    @media(max-width:520px){.challenge-result-form .match-score-fields{grid-template-columns:1fr}}
     .scheduled-game-card{padding:15px;border:1px solid var(--border);border-radius:13px;background:linear-gradient(135deg,#141b29,#10141e)}
     .scheduled-game-card h4{margin:0 0 6px;color:#eee8ff}
     .scheduled-game-card p{margin:4px 0;color:var(--text-secondary);font-size:13px}
@@ -512,7 +520,9 @@
      .zelos-call-card{position:relative;width:min(900px,100%);height:min(760px,100dvh);min-height:420px;padding:18px;border:0;border-radius:0;background:#080d14;box-shadow:0 25px 90px #0009;display:flex;flex-direction:column;overflow:hidden}
      .zelos-call-heading{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 14px}.zelos-call-heading h3{font-size:18px;font-weight:800}.zelos-call-heading p{font-size:12px;color:#b7c1ce;margin-top:4px}
      .zelos-call-videos{position:relative;display:block;flex:1;min-height:0;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 50% 35%,#1d2a3b,#080d14 72%)}
-     .zelos-call-videos video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:18px;background:transparent}
+     .zelos-call-videos video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:18px;background:#000}
+     #remoteCallVideo:fullscreen{object-fit:contain;background:#000;border-radius:0}
+     .zelos-call-videos:has(#remoteCallVideo:fullscreen){overflow:visible}
      #remoteCallVideo{z-index:1}
      #localCallVideo{z-index:3;inset:auto 14px 14px auto;width:clamp(104px,25%,190px);height:clamp(145px,30%,245px);object-fit:cover;border:2px solid #ffffffa8;border-radius:16px;background:#111827;box-shadow:0 8px 28px #0009}
      .zelos-call-controls{position:relative;z-index:4;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:0;padding:18px 4px 6px}
@@ -1340,7 +1350,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
     <div class="zelos-call-overlay" id="zelosCallOverlay" hidden>
       <section class="zelos-call-card" id="zelosCallCard" role="dialog" aria-modal="true" aria-labelledby="zelosCallTitle">
-        <div class="zelos-call-heading"><div><h3 id="zelosCallTitle">ZELOS call</h3><p id="zelosCallStatus">Connecting…</p></div><button type="button" class="quiet-button" id="expandZelosCallButton" aria-label="Expand call to full screen">⛶ Full screen</button></div>
+        <div class="zelos-call-heading"><div><h3 id="zelosCallTitle">ZELOS call</h3><p id="zelosCallStatus">Connecting…</p></div><button type="button" class="quiet-button" id="expandSharedScreenButton" aria-label="Expand shared screen" title="Expand shared screen">⛶ Expand screen</button><button type="button" class="quiet-button" id="expandZelosCallButton" aria-label="Expand call to full screen">Full call</button></div>
         <div class="zelos-call-videos"><video id="remoteCallVideo" autoplay playsinline></video><video id="localCallVideo" autoplay muted playsinline></video></div>
         <div class="zelos-call-controls" id="zelosCallControls" hidden>
           <button type="button" class="quiet-button" id="toggleCallMuteButton">🎙 Mute</button>
@@ -2408,12 +2418,32 @@ installGameImageFallbacks(document);
         const rows=(result.challenges||[]).filter(c=>c.status==='accepted').sort((a,b)=>new Date(a.proposed_at)-new Date(b.proposed_at));
         list.innerHTML=rows.length?rows.map(c=>{
           const me=state.user.username;
-          const opponent=c.challenger_username===me?('@'+c.challenged_username):( '@'+c.challenger_username);
+          const isChallenger=c.challenger_username===me;
+          const opponent='@'+(isChallenger?c.challenged_username:c.challenger_username);
           const date=new Date(c.proposed_at);
           const when=Number.isNaN(date.getTime())?'Time not available':date.toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
           const past=date.getTime()<Date.now();
-          return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p></article>';
+          const subs=Array.isArray(c.result_submissions)?c.result_submissions:[];
+          const mySub=subs.find(x=>x.submitted_by===state.user.id);
+          const otherSub=subs.find(x=>x.submitted_by!==(state.user.id));
+          const status=c.result_status||'not_submitted';
+          const statusText=status==='completed'?'Result confirmed':status==='disputed'?'Suspended — scores do not match':status==='awaiting_opponent'?'Waiting for opponent submission':'Result not submitted';
+          const scoreRows=subs.map(x=>{
+            const who=x.submitted_by===state.user.id?'Your submission':'Opponent submission';
+            return '<p><strong>'+who+':</strong> '+safeText(String(x.own_score)+'–'+String(x.opponent_score))+'</p>';
+          }).join('');
+          const resultLine=status==='completed'?'<p><strong>Confirmed score (you–opponent):</strong> '+safeText(String(isChallenger?c.result_score_challenger:c.result_score_challenged)+'–'+String(isChallenger?c.result_score_challenged:c.result_score_challenger))+'</p>':'';
+          const form=status==='completed'?'':('<form class="challenge-result-form" data-challenge-id="'+safeText(c.id)+'" enctype="multipart/form-data"><div class="match-score-fields"><label>Your score<input name="own_score" type="number" min="0" max="999" inputmode="numeric" required value="'+(mySub?safeText(mySub.own_score):'')+'"></label><label>Opponent score<input name="opponent_score" type="number" min="0" max="999" inputmode="numeric" required value="'+(mySub?safeText(mySub.opponent_score):'')+'"></label></div><label class="match-evidence-label">Upload screenshot proof<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label><button class="btn-gold" type="submit">'+(mySub?'Correct and resubmit result':'Review and submit result')+'</button><small>Both players must submit the score from their own perspective. Your opponent’s scores must be the reverse of yours for automatic confirmation.</small></form>');
+          return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p><section class="challenge-result-panel"><h5>Match result</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+form+'</section></article>';
         }).join(''):'<p class="auth-note">No accepted challenges are scheduled yet. When a player accepts your challenge, it will appear here.</p>';
+        list.querySelectorAll('.challenge-result-form').forEach(form=>form.addEventListener('submit',async event=>{
+          event.preventDefault();
+          const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Submitting result…';
+          try{const fd=new FormData(form);const saved=await api('/api/social/challenges/'+encodeURIComponent(form.dataset.challengeId)+'/result',{method:'POST',body:fd});
+            notify(saved.result_status==='completed'?'Both score submissions match. The challenge result is confirmed.':saved.result_status==='disputed'?'Scores differ. The result is suspended until both players correct their submissions.':'Result saved. Waiting for your opponent to submit.');
+            await loadScheduledGames();
+          }catch(err){notify(err.message||'Could not submit result.',true);button.disabled=false;button.textContent='Review and submit result';}
+        }));
       }catch(err){list.innerHTML='<p class="auth-note">Could not load scheduled games. <button type="button" class="quiet-button" id="retryScheduledGames">Retry</button></p>';document.getElementById('retryScheduledGames')?.addEventListener('click',loadScheduledGames);}
     }
     document.getElementById('refreshScheduledGames')?.addEventListener('click',loadScheduledGames);
@@ -3061,6 +3091,15 @@ installGameImageFallbacks(document);
     document.getElementById('shareCallScreenButton').addEventListener('click',toggleCallScreenShare);
     document.getElementById('stopCallScreenButton').addEventListener('click',stopCallScreenShare);
     document.getElementById('expandZelosCallButton').addEventListener('click',toggleCallFullscreen);
+    document.getElementById('expandSharedScreenButton').addEventListener('click',async()=>{
+      const video=document.getElementById('remoteCallVideo');
+      try{
+        if(document.fullscreenElement===video){await document.exitFullscreen();return;}
+        if(video.requestFullscreen)await video.requestFullscreen();
+        else if(video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+        else throw new Error('Expanded video is not supported by this browser.');
+      }catch(err){notify(err.message||'Could not expand the shared screen.',true);}
+    });
     document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){document.getElementById('zelosCallCard').classList.remove('call-fullscreen');callOverlay.classList.remove('call-fullscreen');document.getElementById('expandZelosCallButton').textContent='⛶ Full screen';}});
     setInterval(checkIncomingDirectCalls,1200);
 
