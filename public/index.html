@@ -1446,7 +1446,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         return data;
       } finally {
         pendingRequests = Math.max(0, pendingRequests - 1);
-        if (pendingRequests === 0) loadingReleaseTimer = setTimeout(releaseBusyButtons, 350);
+        if (pendingRequests === 0) loadingReleaseTimer = setTimeout(releaseBusyButtons, 80);
       }
     }
 
@@ -2803,7 +2803,7 @@ installGameImageFallbacks(document);
       const config=await api('/api/social/calls/config');
       directCallPc=new RTCPeerConnection({iceServers:config.ice_servers});
       directCallPc.onicecandidate=e=>{if(e.candidate)api('/api/social/calls/'+encodeURIComponent(callId),{method:'PATCH',body:JSON.stringify({action:'ice',candidate:e.candidate.toJSON()})}).catch(err=>console.warn('Call ICE update failed:',err.message));};
-      directCallPc.ontrack=e=>{const video=document.getElementById('remoteCallVideo');if(video.srcObject!==e.streams[0])video.srcObject=e.streams[0];};
+      directCallPc.ontrack=e=>{const video=document.getElementById('remoteCallVideo');const stream=e.streams?.[0]||video.srcObject||new MediaStream();if(!e.streams?.[0]&&!stream.getTracks().some(track=>track.id===e.track.id))stream.addTrack(e.track);if(video.srcObject!==stream)video.srcObject=stream;video.hidden=false;void video.play().catch(()=>{});e.track.onunmute=()=>void video.play().catch(()=>{});};
       directCallPc.onconnectionstatechange=()=>{const s=directCallPc?.connectionState;if(s==='connected')document.getElementById('zelosCallStatus').textContent='Connected';else if(s==='failed')document.getElementById('zelosCallStatus').textContent='Connection failed. Check your network and try again.';else if(s==='disconnected')document.getElementById('zelosCallStatus').textContent='Connection interrupted…';};
       return directCallPc;
     }
