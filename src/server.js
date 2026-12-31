@@ -8,11 +8,11 @@ import authRoutes from './routes/auth.js';
 import profileRoutes from './routes/profiles.js';
 import gameRoutes from './routes/games.js';
 import eventRoutes, { processScheduledTournamentStarts } from './routes/events.js';
-import matchRoutes from './routes/matches.js';
+import matchRoutes, { processMatchResultDeadlines } from './routes/matches.js';
 import pointsAndPaymentsRoutes from './routes/pointsAndPayments.js';
 import withdrawalRoutes from './routes/withdrawals.js';
 import adminRoutes from './routes/admin.js';
-import socialRoutes from './routes/social.js';
+import socialRoutes, { processChallengeResultDeadlines } from './routes/social.js';
 import notificationRoutes from './routes/notifications.js';
 import assistantRoutes from './routes/assistant.js';
 import liveStreamRoutes, { expireLiveMatchStreams } from './routes/liveStreams.js';
@@ -81,6 +81,21 @@ if (env.nodeEnv !== 'test') {
     );
     runTournamentScheduler();
     setInterval(runTournamentScheduler, 30 * 1000);
+    const resolveResultDeadlines = async () => {
+      try {
+        const [matches, challenges] = await Promise.all([
+          processMatchResultDeadlines(),
+          processChallengeResultDeadlines(),
+        ]);
+        if (matches.resolved || challenges.resolved) {
+          console.log('ZELOS unopposed result deadlines resolved:', {matches:matches.resolved,challenges:challenges.resolved});
+        }
+      } catch (err) {
+        console.error('ZELOS result deadline resolver error:', err?.message || err);
+      }
+    };
+    void resolveResultDeadlines();
+    setInterval(resolveResultDeadlines, 30 * 1000);
     const expireStreams = () => expireLiveMatchStreams().catch(err => console.error('ZELOS stream expiry error:', err?.message || err));
     expireStreams();
     setInterval(expireStreams, 15 * 1000);
