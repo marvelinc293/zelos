@@ -144,8 +144,7 @@
         <article class="store-item">
           <div class="store-preview" style="color:${item.color};text-shadow:0 0 5px ${item.color}bb,0 0 14px ${item.color}aa,0 0 28px ${item.color}88,0 0 44px ${item.color}55">Aa</div>
           <div><h4>${item.name}</h4><p>${item.tier} name colour</p></div>
-          <strong class="store-zp"><img src="/zp-coin.svg" alt=""> ${item.price.toLocaleString()} ZP</strong>
-          <button class="btn-gold" type="button" data-store-key="${item.key}" data-owned="${item.owned}" ${item.equipped ? 'disabled' : ''}>${item.equipped ? 'Equipped' : item.owned ? 'Equip' : 'Buy colour'}</button>
+          <button class="store-price-tag" type="button" data-store-key="${item.key}" data-kind="colour" data-owned="${item.owned}" ${item.equipped ? 'disabled' : ''}><img src="/zp-coin.svg" alt=""> ${item.owned ? (item.equipped ? 'Equipped' : 'Equip') : item.price.toLocaleString() + ' ZP'}</button>
         </article>`).join('') + '</div></section>' +
         '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE STYLE</span><h3>Premium profile frames</h3><p>Premium frames sit around your profile photo without replacing it. Four finishes, with the highest tier priced at 40 ZP.</p></div><span class="store-category-limit">20–40 ZP</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-frame-demo store-frame-demo-obsidian"><span>ZELOS</span></div><h4>Obsidian Black</h4><p>Dark polished frame with a cool metallic edge.</p><button class="store-price-tag" type="button" data-store-key="frame-obsidian" data-kind="frame"><img src="/zp-coin.svg" alt="">20 ZP</button></article><article class="store-coming-card"><div class="store-frame-demo"><span>ZELOS</span></div><h4>Royal Amethyst</h4><p>Deep royal-purple double rim with a soft violet glow.</p><button class="store-price-tag" type="button" data-store-key="frame-amethyst" data-kind="frame"><img src="/zp-coin.svg" alt="">25 ZP</button></article><article class="store-coming-card"><div class="store-frame-demo store-frame-demo-gold"><span>ZELOS</span></div><h4>Imperial Gold</h4><p>Warm metallic-gold trim with a champion-style shine.</p><button class="store-price-tag" type="button" data-store-key="frame-gold" data-kind="frame"><img src="/zp-coin.svg" alt="">30 ZP</button></article><article class="store-coming-card"><div class="store-frame-demo store-frame-demo-silver"><span>ZELOS</span></div><h4>Platinum White</h4><p>Silver-white double rim with a cool premium glow.</p><button class="store-price-tag" type="button" data-store-key="frame-platinum" data-kind="frame"><img src="/zp-coin.svg" alt="">40 ZP</button></article></div></section>' +
         '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE COMPANIONS</span><h3>Animated animals</h3><p>Original vector-style animal animations, not emojis. Each has its own movement and effect.</p></div><span class="store-category-limit">25–40 ZP</span></div><div class="store-coming-grid">' +
@@ -189,6 +188,8 @@
           const notice = document.getElementById('storeNotice');
           if (error.status === 409) {
             notice.textContent = 'Insufficient ZP balance. Please top up your ZELOS Points to continue.';
+            const walletNotice = document.getElementById('walletPaymentNotice');
+            if (walletNotice) walletNotice.textContent = 'Insufficient ZP balance for this purchase. Buy ZELOS Points below, then return to the Store.';
             const walletLink = document.querySelector('[data-target="walletPanel"]');
             if (walletLink) walletLink.click();
             else {
