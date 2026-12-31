@@ -926,7 +926,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .profile-choice-animal{width:55px;height:48px;object-fit:contain;mix-blend-mode:screen;filter:drop-shadow(0 3px 5px #0008)}
     .profile-scene{position:relative;isolation:isolate;overflow:hidden;border:1px solid #51466c;border-radius:19px;padding:16px;background:radial-gradient(ellipse at 80% 15%,#5b3c8733,transparent 46%),linear-gradient(135deg,#171426,#0c1220 72%);margin:12px 0 18px;min-height:126px}
     .profile-scene-watermark{position:absolute;z-index:-1;right:2%;bottom:-22%;width:min(65%,330px);height:145%;object-fit:contain;opacity:.105;mix-blend-mode:screen;filter:saturate(1.25);pointer-events:none}
-    .profile-scene .profile-hero,.profile-scene .profile-own-hero{position:relative;z-index:1;margin:0;padding:8px 4px}
+    .profile-scene .profile-hero,.profile-scene .profile-own-hero{position:relative;z-index:1;margin:0;padding:8px 4px}.profile-scene .profile-own-hero{display:flex;align-items:center;gap:18px}
     .profile-scene-animal{position:absolute;z-index:2;right:-12px;bottom:-26px;width:clamp(112px,24vw,190px);height:clamp(112px,24vw,190px);object-fit:contain;opacity:.72;mix-blend-mode:screen;filter:drop-shadow(0 7px 14px #0008);pointer-events:none;clip-path:inset(0 0 0 0)}
     .profile-scene .profile-avatar-pet{display:none!important}
     @media(max-width:520px){.profile-cosmetic-choices{grid-template-columns:repeat(3,minmax(0,1fr))}.profile-scene{padding:12px}.profile-scene-animal{width:118px;height:118px;right:-22px;bottom:-20px}.profile-scene-watermark{width:85%;right:-5%}}
@@ -2531,10 +2531,14 @@ installGameImageFallbacks(document);
               set.select.dispatchEvent(new Event('change',{bubbles:true}));
             });
           }
-          set.select.addEventListener('change',()=>set.root.querySelectorAll('[data-choice-key]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.choiceKey===set.select.value))));
+          if(set.select.dataset.cosmeticSyncBound!=='true'){
+            set.select.dataset.cosmeticSyncBound='true';
+            set.select.addEventListener('change',()=>set.root.querySelectorAll('[data-choice-key]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.choiceKey===set.select.value))));
+          }
         });
         const activeColour=cosmetics.find(item=>item.kind==='colour'&&item.owned&&item.equipped);colourSelect.value=activeColour?.key||'__default__';
         frameSelect.value=equipped.frame||'';petSelect.value=equipped.pet||'';shapeSelect.value=equipped.shape||'__circle__';
+        choiceSets.forEach(set=>set.root.querySelectorAll('[data-choice-key]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.choiceKey===set.select.value))));
         document.getElementById('editCosmeticHint').textContent='Owned cosmetics available: '+cosmetics.filter(item=>item.owned).length+'. New selections are free; unowned items stay locked until purchased in the Store.';
         form.hidden=true;
       }catch(err){notify(err.message,true);}
