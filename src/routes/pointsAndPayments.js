@@ -171,6 +171,8 @@ const STORE_ITEMS = [
   { key: 'frame-amethyst', name: 'Royal Amethyst', price: 25, kind: 'frame' },
   { key: 'frame-gold', name: 'Imperial Gold', price: 30, kind: 'frame' },
   { key: 'frame-platinum', name: 'Platinum White', price: 40, kind: 'frame' },
+  { key: 'shape-rounded-square', name: 'Rounded Square Border', price: 7, kind: 'shape' },
+  { key: 'shape-hexagon', name: 'Hexagon Border', price: 12, kind: 'shape' },
   { key: 'pet-dragon', name: 'Inferno Dragon', price: 40, kind: 'pet' },
   { key: 'pet-eagle', name: 'Sky Hunter Eagle', price: 30, kind: 'pet' },
   { key: 'pet-snake', name: 'Emerald Snake', price: 25, kind: 'pet' },
@@ -213,6 +215,12 @@ router.post('/store/purchase', requireAuth, async (req, res) => {
       await client.query('INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)', [req.user.id, -item.price, 'Store purchase: ' + item.name]);
       await client.query('INSERT INTO user_cosmetics (user_id, cosmetic_key) VALUES ($1, $2)', [req.user.id, item.key]);
       if (item.kind === 'colour') await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
+      if (['frame','pet','shape'].includes(item.kind)) {
+        await client.query(
+          'INSERT INTO user_equipped_cosmetics (user_id, cosmetic_kind, cosmetic_key) VALUES ($1,$2,$3) ON CONFLICT (user_id,cosmetic_kind) DO UPDATE SET cosmetic_key=EXCLUDED.cosmetic_key,equipped_at=NOW()',
+          [req.user.id, item.kind, item.key]
+        );
+      }
       return { already_owned: false, balance: balance - item.price };
     });
     const current = result.balance === null
@@ -235,7 +243,7 @@ router.post('/store/equip', requireAuth, async (req, res) => {
       await query("UPDATE users SET username_color = '#F3F5F9', updated_at = NOW() WHERE id = $1", [req.user.id]);
       return res.json({ ok: true, active_color: '#F3F5F9' });
     }
-    if (['frame','pet'].includes(kind) && !itemKey) {
+    if (['frame','pet','shape'].includes(kind) && !itemKey) {
       await query('DELETE FROM user_equipped_cosmetics WHERE user_id = $1 AND cosmetic_kind = $2', [req.user.id, kind]);
       return res.json({ ok: true, cosmetic_kind: kind, equipped_key: null });
     }
