@@ -8,7 +8,7 @@ const router = express.Router();
 router.get('/leaderboards', async (req, res) => {
   try {
     const gameId = req.query.game_id ? Number.parseInt(req.query.game_id, 10) : null;
-    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 10000, 1), 50000);
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50000, 1), 50000);
     if (req.query.game_id && !Number.isInteger(gameId)) {
       return res.status(400).json({ error: 'Invalid game_id.' });
     }
