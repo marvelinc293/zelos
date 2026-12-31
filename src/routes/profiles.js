@@ -99,9 +99,9 @@ router.post('/me/theme', requireAuth, async (req,res) => {
     const accents = Array.isArray(req.body?.accents)
       ? [...new Set(req.body.accents.map(value => String(value)))]
       : [];
-    if (!['dark','light'].includes(mode) || accents.length !== 3 ||
+    if (!['dark','light'].includes(mode) || accents.length < 1 || accents.length > 50 ||
         accents.some(value => !allowedAccents.includes(value))) {
-      return res.status(400).json({error:'Choose a valid theme and accent colour palette.'});
+      return res.status(400).json({error:'Choose at least one valid colour from the 50-colour theme palette.'});
     }
     const result = await withTransaction(async client => {
       const locked = await client.query('SELECT id,custom_theme_unlocked_at FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
