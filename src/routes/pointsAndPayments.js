@@ -156,14 +156,25 @@ router.post('/payments/webhook', async (req, res) => {
 
 
 const USERNAME_COSMETICS = [
-  { key: 'name-purple', name: 'Royal Purple', color: '#B58CFF', price: 5, tier: 'Classic' },
-  { key: 'name-blue', name: 'Electric Blue', color: '#49A6FF', price: 5, tier: 'Classic' },
-  { key: 'name-green', name: 'Victory Green', color: '#39D98A', price: 10, tier: 'Classic' },
-  { key: 'name-pink', name: 'Neon Pink', color: '#FF6EC7', price: 10, tier: 'Classic' },
-  { key: 'name-cyan', name: 'Ice Cyan', color: '#42E8E0', price: 15, tier: 'Rare' },
-  { key: 'name-red', name: 'Crimson', color: '#FF647C', price: 20, tier: 'Rare' },
-  { key: 'name-gold', name: 'Champion Gold', color: '#F5C451', price: 25, tier: 'Epic' },
-  { key: 'name-white', name: 'Platinum', color: '#DCE4F0', price: 30, tier: 'Epic' },
+  { key: 'name-purple', name: 'Royal Purple', color: '#B58CFF', price: 5, tier: 'Classic', kind: 'colour' },
+  { key: 'name-blue', name: 'Electric Blue', color: '#49A6FF', price: 5, tier: 'Classic', kind: 'colour' },
+  { key: 'name-green', name: 'Victory Green', color: '#39D98A', price: 10, tier: 'Classic', kind: 'colour' },
+  { key: 'name-pink', name: 'Neon Pink', color: '#FF6EC7', price: 10, tier: 'Classic', kind: 'colour' },
+  { key: 'name-cyan', name: 'Ice Cyan', color: '#42E8E0', price: 15, tier: 'Rare', kind: 'colour' },
+  { key: 'name-red', name: 'Crimson', color: '#FF647C', price: 20, tier: 'Rare', kind: 'colour' },
+  { key: 'name-gold', name: 'Champion Gold', color: '#F5C451', price: 25, tier: 'Epic', kind: 'colour' },
+  { key: 'name-white', name: 'Platinum', color: '#DCE4F0', price: 30, tier: 'Epic', kind: 'colour' },
+];
+const STORE_ITEMS = [
+  ...USERNAME_COSMETICS,
+  { key: 'frame-obsidian', name: 'Obsidian Black', price: 20, kind: 'frame' },
+  { key: 'frame-amethyst', name: 'Royal Amethyst', price: 25, kind: 'frame' },
+  { key: 'frame-gold', name: 'Imperial Gold', price: 30, kind: 'frame' },
+  { key: 'frame-platinum', name: 'Platinum White', price: 40, kind: 'frame' },
+  { key: 'pet-dragon', name: 'Inferno Dragon', price: 40, kind: 'pet' },
+  { key: 'pet-eagle', name: 'Sky Hunter Eagle', price: 30, kind: 'pet' },
+  { key: 'pet-snake', name: 'Emerald Snake', price: 25, kind: 'pet' },
+  { key: 'pet-lion', name: 'Royal Lion', price: 30, kind: 'pet' },
 ];
 
 router.get('/store/items', requireAuth, async (req, res) => {
@@ -174,7 +185,7 @@ router.get('/store/items', requireAuth, async (req, res) => {
     ]);
     const ownedKeys = new Set(owned.rows.map(row => row.cosmetic_key));
     return res.json({
-      items: USERNAME_COSMETICS.map(item => ({ ...item, owned: ownedKeys.has(item.key), equipped: profile.rows[0]?.username_color === item.color })),
+      items: STORE_ITEMS.map(item => ({ ...item, owned: ownedKeys.has(item.key), equipped: item.kind === 'colour' && profile.rows[0]?.username_color === item.color })),
       active_color: profile.rows[0]?.username_color || '#F3F5F9',
     });
   } catch {
@@ -184,13 +195,13 @@ router.get('/store/items', requireAuth, async (req, res) => {
 
 router.post('/store/purchase', requireAuth, async (req, res) => {
   try {
-    const item = USERNAME_COSMETICS.find(entry => entry.key === String(req.body?.item_key || ''));
+    const item = STORE_ITEMS.find(entry => entry.key === String(req.body?.item_key || ''));
     if (!item) return res.status(404).json({ error: 'That store item is unavailable.' });
     const result = await withTransaction(async client => {
       await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
       const existing = await client.query('SELECT id FROM user_cosmetics WHERE user_id = $1 AND cosmetic_key = $2', [req.user.id, item.key]);
       if (existing.rows.length) {
-        await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
+        if (item.kind === 'colour') await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
         return { already_owned: true, balance: null };
       }
       const balanceResult = await client.query('SELECT COALESCE(SUM(delta), 0)::int AS balance FROM points_transactions WHERE user_id = $1', [req.user.id]);
