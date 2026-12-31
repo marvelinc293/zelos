@@ -1643,6 +1643,8 @@ installGameImageFallbacks(document);
       const opts=state.games.map(g=>'<option value="'+g.id+'">'+safeText(g.name)+'</option>').join('');
       document.getElementById('gameSelect').innerHTML='<option value="">All Games</option>'+opts;
       document.getElementById('createGameSelect').innerHTML=opts;
+      document.getElementById('leaderboardGame').innerHTML='<option value="">Overall leaderboard</option>'+opts;
+      document.getElementById('loadLeaderboard').click();
       // Render each homepage section before optional form/profile helpers.
       // A failure in one widget must never leave the other sections on "Loading…".
       try { renderHomeCarousels(); }
