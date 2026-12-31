@@ -81,7 +81,7 @@ router.get('/:username', async (req, res) => {
 router.post('/me/theme', requireAuth, async (req,res) => {
   try {
     const mode = String(req.body?.mode || '');
-    const allowedAccents = ['green','grey','pink','purple','blue','yellow'];
+    const allowedAccents = ["green","grey","pink","purple","blue","yellow","red","orange","coral","crimson","burgundy","maroon","rose","hotpink","magenta","fuchsia","violet","indigo","lavender","lilac","navy","royalblue","skyblue","teal","turquoise","cyan","aqua","mint","emerald","lime","chartreuse","olive","gold","amber","mustard","bronze","copper","peach","salmon","chocolate","sienna","slate","charcoal","black","white","silver","periwinkle","plum","forest","iceblue"];
     const accents = Array.isArray(req.body?.accents)
       ? [...new Set(req.body.accents.map(value => String(value)))]
       : [];
