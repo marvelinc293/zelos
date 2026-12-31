@@ -1300,7 +1300,57 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       #myProfilePanel .profile-performance-highlight .profile-overall-stats>span{min-height:102px;padding:15px 8px}
     }
 
-  </style>
+  
+    /* Keep the sign-in language choice as the first control users encounter. */
+    body.auth-page .auth-shell{display:flex;flex-direction:column;gap:16px;width:min(100%,560px);min-width:0}
+    body.auth-page .auth-language{order:-2;width:100%;margin:0 0 2px}
+    body.auth-page .auth-language .auth-field{display:grid;gap:8px;color:#e7e2f2;font-size:13px;font-weight:800}
+    body.auth-page .auth-language .field-select{width:100%;min-height:48px;padding:0 14px;border:1px solid rgba(196,181,253,.42);border-radius:10px;background:#151b29;color:#f7f5ff;font-size:14px}
+    body.auth-page .auth-brand{order:-1;margin:0 auto 2px}
+    body.auth-page .auth-card{order:0;width:100%;min-width:0}
+    body.auth-page .auth-card #loginView,body.auth-page .auth-card #registerView{min-width:0}
+    @media(max-width:650px){body.auth-page .container{padding:14px 12px 24px}body.auth-page .auth-shell{gap:13px;padding:18px 12px}body.auth-page .auth-language .field-select{min-height:46px}}
+
+    /* Page-wide layout consistency: preserve existing sections and controls, improve their containment. */
+    main.container{width:min(100%,1280px);min-width:0;margin-inline:auto}
+    main.container>.panel,main.container>.menu-section,main.container>.home-page-part{width:100%;min-width:0;max-width:100%;margin-inline:auto}
+    .menu-section.is-open{min-width:0;width:100%;max-width:100%}
+    .panel,.card,.home-page-part,.menu-section{box-sizing:border-box;min-width:0}
+    .panel{padding:clamp(14px,2.2vw,22px);margin-bottom:clamp(16px,2.4vw,26px)}
+    .panel>h2,.panel>h3,.panel>.chat-heading{max-width:100%;overflow-wrap:anywhere}
+    .panel .toolbar{min-width:0;flex-wrap:wrap;align-items:stretch}
+    .panel .toolbar>.field-input,.panel .toolbar>.field-select{min-width:0;max-width:100%;flex:1 1 220px}
+    .panel form,.panel section,.panel article{min-width:0;max-width:100%}
+    .panel input,.panel select,.panel textarea,.panel button{max-width:100%}
+    .panel img,.panel video{max-width:100%}
+    .panel p{line-height:1.55}
+    .panel .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+    .panel .card,.panel .scheduled-game-card,.panel .notification-item{overflow-wrap:anywhere}
+    #messagesPanel{overflow:hidden}
+    #messagesPanel .chat-shell{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);width:100%;max-width:100%;min-width:0;height:clamp(500px,calc(100dvh - 220px),760px);min-height:500px;overflow:hidden;border-radius:16px}
+    #messagesPanel .chat-sidebar,#messagesPanel .chat-main{min-width:0;max-width:100%}
+    #messagesPanel .chat-thread{flex:1 1 auto;width:100%;min-width:0;overflow-x:hidden;overflow-y:auto;padding:clamp(12px,2vw,20px)}
+    #messagesPanel .chat-peer{flex-wrap:wrap;padding:12px;min-width:0}
+    #messagesPanel .chat-peer .peer-name{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
+    #messagesPanel .chat-call-actions{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+    #messagesPanel .chat-compose{gap:10px;min-width:0;max-width:100%}
+    #messagesPanel .chat-compose .field-input{flex:1 1 auto;width:0;min-width:0}
+    #messagesPanel .chat-compose .btn-gold{flex:0 0 auto;min-width:68px}
+    #messagesPanel .chat-bubble{overflow-wrap:anywhere;word-break:break-word}
+    @media(max-width:760px){
+      #messagesPanel .chat-shell{grid-template-columns:minmax(0,1fr);height:min(72dvh,700px);min-height:460px}
+      #messagesPanel .chat-sidebar{max-height:34%;min-height:120px}
+      #messagesPanel .chat-main{min-height:0}
+      #messagesPanel .chat-peer{gap:8px}
+      #messagesPanel .chat-call-actions{margin-left:auto}
+    }
+    @media(max-width:480px){
+      #messagesPanel .chat-shell{height:calc(100dvh - 245px);min-height:420px}
+      #messagesPanel .chat-compose{padding:10px}
+      #messagesPanel .chat-compose .btn-gold{min-width:58px;padding-inline:12px}
+      .panel{padding:14px 12px}
+    }
+</style>
 </head>
 <body>
   <header class="navbar">
@@ -3101,7 +3151,7 @@ installGameImageFallbacks(document);
         document.getElementById('myProfileSummary').innerHTML=
           '<div class="profile-scene">'+(petImage?'<img class="profile-scene-watermark" src="'+petImage+'" alt="" aria-hidden="true"><img class="profile-scene-animal" src="'+petImage+'" alt="" aria-hidden="true">':'')+'<div class="profile-own-hero"><span class="profile-avatar-stage" style="--profile-frame:'+frameColor+';--profile-frame-glow:'+frameColor+'88;'+shapeStyle+'"><img src="'+safeText(p.avatar_url||'/default-avatar.svg')+'" alt="Profile image"></span><div><strong data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">'+safeText(p.display_name||p.username)+'</strong><div data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">@'+safeText(p.username)+'</div></div></div></div>'+
           '<div class="stats-grid profile-highlight-grid"><article class="stat-card profile-highlight-card profile-zp-highlight"><div class="profile-highlight-label"><img src="/zp-coin.svg" alt="ZELOS Points coin"><span>ZELOS Points</span></div><strong>'+safeText(r.zelos_points||0)+'</strong><small>Available coin balance</small></article><article class="stat-card profile-highlight-card profile-wallet-highlight"><div class="profile-highlight-label"><span aria-hidden="true">💳</span><span>Wallet balance</span></div><strong>₦'+Number(r.wallet_balance||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><small>Cash wallet</small></article><article class="stat-card profile-highlight-card profile-income-highlight"><div class="profile-highlight-label"><span aria-hidden="true">💰</span><span>Confirmed game income</span></div><strong>₦'+Number(r.game_income||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><small>Verified earnings</small></article></div>'+
-          '<section class="profile-overall-card profile-performance-highlight"><div class="profile-overall-heading"><span>🏆 Overall competitive rating</span><strong>'+safeText(o.rating||100)+' <small>RATING</small></strong></div><div class="profile-overall-stats"><span class="profile-result-win"><b>🏆 '+safeText(o.wins||0)+'</b><strong>WINS</strong></span><span class="profile-result-draw"><b>🤝 '+safeText(o.draws||0)+'</b><strong>DRAWS</strong></span><span class="profile-result-loss"><b>⚔️ '+safeText(o.losses||0)+'</b><strong>LOSSES</strong></span><span class="profile-result-rate"><b>📈 '+safeText(o.win_rate||0)+'%</b><strong>WIN RATE</strong></span></div>'+medalStrip(m)+'<p class="profile-rating-note">Rating starts at 100: +10 per win, +3 per draw, -5 per loss, +100 per gold, +60 per silver and +30 per bronze medal.</p></section>'+
+          '<section class="profile-overall-card profile-performance-highlight"><div class="profile-overall-heading"><span>🏆 Overall competitive rating</span><strong>'+safeText(o.rating||100)+' <small>RATING</small></strong></div><div class="profile-overall-stats"><span class="profile-result-win"><b>'+safeText(o.wins||0)+'</b><strong>WINS</strong></span><span class="profile-result-draw"><b>'+safeText(o.draws||0)+'</b><strong>DRAWS</strong></span><span class="profile-result-loss"><b>'+safeText(o.losses||0)+'</b><strong>LOSSES</strong></span><span class="profile-result-rate"><b>'+safeText(o.win_rate||0)+'%</b><strong>WIN RATE</strong></span></div>'+medalStrip(m)+'<p class="profile-rating-note">Rating starts at 100: +10 per win, +3 per draw, -5 per loss, +100 per gold, +60 per silver and +30 per bronze medal.</p></section>'+
           '<div class="profile-chart"><div class="profile-chart-title"><span>Match performance</span><small>Wins · Draws · Losses</small></div><div class="profile-bars">'+chart+'</div></div>'+
           '<h3>Individual game performance</h3>'+(gameRows||'<p>No completed match records yet. Your rating starts at 100.</p>');
         document.getElementById('profileZpBalance').innerHTML=zpMarkup(Number(r.zelos_points||0));
