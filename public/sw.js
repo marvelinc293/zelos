@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zelos-pwa-v9';
+const CACHE_NAME = 'zelos-pwa-v10';
 const STATIC_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', event => {
@@ -46,6 +46,10 @@ self.addEventListener('push', event => {
     data: { url: payload.url || '/' },
     badge: '/coin.webp',
     icon: '/coin.webp',
+    // Let the operating system/browser play its normal notification sound.
+    // Web Push cannot select an arbitrary custom sound file across browsers.
+    silent: false,
+    vibrate: [180, 90, 180],
     renotify: true
   };
   event.waitUntil(self.registration.showNotification(title, options));
