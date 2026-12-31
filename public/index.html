@@ -1345,7 +1345,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div class="zelos-call-controls" id="zelosCallControls" hidden>
           <button type="button" class="quiet-button" id="toggleCallMuteButton">🎙 Mute</button>
           <button type="button" class="quiet-button" id="shareCallScreenButton">▣ Share screen</button>
-          <small class="auth-note" id="screenShareHelp">On Android Chrome, screen sharing is not supported yet. Use ZELOS in Chrome on a computer for now; phone screen sharing needs ZELOS native Android support.</small>
           <button type="button" class="quiet-button" id="stopCallScreenButton" hidden>Stop sharing</button>
           <button type="button" class="quiet-button" id="endZelosCallButton">End call</button>
         </div>
@@ -2969,7 +2968,6 @@ installGameImageFallbacks(document);
     }
     async function toggleCallScreenShare(){
       if(!activeDirectCall||!directCallPc)return;
-      if(/Android/i.test(navigator.userAgent)){notify('Screen sharing is not supported by Chrome on Android. Changing permissions will not fix it; ZELOS needs native Android screen-capture support. Use a computer for screen sharing for now.',true);return;}
       try{
         if(screenShareStream){await stopCallScreenShare();return;}
         if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is not supported by this browser. Try Chrome on a supported device.');
