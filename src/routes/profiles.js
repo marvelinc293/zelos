@@ -201,7 +201,8 @@ router.patch('/me', requireAuth, (req, res, next) => {
       const updates=[],params=[];
       if (cleanUsername !== null) { params.push(cleanUsername); updates.push('username=$'+params.length); }
       if (cleanName !== null) { params.push(cleanName); updates.push('display_name=$'+params.length); }
-      if (uploadedAvatar) { params.push(uploadedAvatar); updates.push('avatar_url=
+      if (uploadedAvatar) { params.push(uploadedAvatar); updates.push('avatar_url=$'+params.length); }
+      else if (typeof avatar_url === 'string') { params.push(avatar_url.trim()||null); updates.push('avatar_url=$'+params.length); }
       if (passwordHash) { params.push(passwordHash); updates.push('password_hash=$'+params.length); }
       if (updates.length) {
         params.push(req.user.id);
