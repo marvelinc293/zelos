@@ -379,7 +379,7 @@ router.post('/challenges', requireAuth, async (req,res) => {
     const proposedAt=new Date(req.body?.proposed_at);
     const streamRequested=Boolean(req.body?.stream_requested);
     if(!targetUsername||!Number.isInteger(gameId)||!gameType||!Number.isFinite(proposedAt.getTime())||proposedAt.getTime()<=Date.now())
-      return res.status(400).json({error:'Choose a player, game, and future date and time.'});
+      return res.status(400).json({error:'Choose a player, game, game mode, and future date and time.'});
     const peer=await query('SELECT id,username,display_name FROM users WHERE lower(username)=lower($1)',[targetUsername]);
     if(!peer.rows[0])return res.status(404).json({error:'Player not found.'});
     if(peer.rows[0].id===req.user.id)return res.status(400).json({error:'You cannot challenge yourself.'});
@@ -400,7 +400,7 @@ router.post('/challenges', requireAuth, async (req,res) => {
         [peer.rows[0].id,title,body,JSON.stringify({challenge_id:row.id,username:challenger.rows[0]?.username,game_name:game.rows[0].name,proposed_at:row.proposed_at,stream_requested:streamRequested})]);
       return row;
     });
-    void deliverPush(peer.rows[0].id,{title:'You have been challenged',body:'@'+(challenger.rows[0]?.username||'user')+' challenged you to '+game.rows[0].name+'.',url:'/?notifications',tag:'challenge-'+challenge.id}).catch(()=>null);
+    void deliverPush(peer.rows[0].id,{title:'You have been challenged',body:'@'+(challenger.rows[0]?.username||'user')+' challenged you to '+game.rows[0].name+' ('+gameType+').',url:'/?notifications',tag:'challenge-'+challenge.id}).catch(()=>null);
     return res.status(201).json({challenge});
   }catch(err){return res.status(500).json({error:'Could not send challenge.'});}
 });
