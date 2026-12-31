@@ -553,6 +553,16 @@ router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
       if(!challenge)return {error:'NOT_FOUND'};
       if(![challenge.challenger_id,challenge.challenged_id].includes(req.user.id))return {error:'FORBIDDEN'};
       if(challenge.status!=='accepted')return {error:'NOT_ACCEPTED'};
+      if(challenge.result_status==='awaiting_opponent'){
+        const waiting=await client.query(`
+          SELECT DISTINCT ON(submitted_by) * FROM challenge_result_submissions
+          WHERE challenge_id=$1 ORDER BY submitted_by,created_at DESC
+        `,[challenge.id]);
+        if(waiting.rows.length===1&&Date.now()>=new Date(waiting.rows[0].created_at).getTime()+3*60*60*1000){
+          const accepted=await acceptUnopposedChallengeResult(client,challenge,waiting.rows[0]);
+          return {error:'AUTO_ACCEPTED',jobs:accepted?.jobs||[]};
+        }
+      }
       if(challenge.result_status==='completed')return {error:'COMPLETED'};
       if(!challenge.match_started_at||!challenge.challenger_team_name||!challenge.challenger_team_logo_url||!challenge.challenged_team_name||!challenge.challenged_team_logo_url)return {error:'TEAMS_REQUIRED'};
       const isChallenger=challenge.challenger_id===req.user.id;
@@ -608,8 +618,12 @@ router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
         })),jobs};
     });
     const map={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only the two users in this challenge may submit its result.'],
-      NOT_ACCEPTED:[409,'Only an accepted challenge can receive a result.'],TEAMS_REQUIRED:[409,'Both players must submit their team name and logo and start the match before submitting a result.'],COMPLETED:[409,'This challenge result has already been confirmed.']};
-    if(result.error){const [status,message]=map[result.error];return res.status(status).json({error:message});}
+      NOT_ACCEPTED:[409,'Only an accepted challenge can receive a result.'],TEAMS_REQUIRED:[409,'Both players must submit their team name and logo and start the match before submitting a result.'],COMPLETED:[409,'This challenge result has already been confirmed.'],AUTO_ACCEPTED:[409,'The three-hour response window has ended. The first submitted score has been accepted and recorded.']};
+    if(result.error){
+      if(result.jobs?.length)await Promise.all(result.jobs.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
+      const [status,message]=map[result.error];
+      return res.status(status).json({error:message});
+    }
     await Promise.all(result.jobs.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
     return res.status(201).json({...result,jobs:undefined});
   }catch(err){console.error('ZELOS challenge result submission failed:',err?.message||err);return res.status(500).json({error:'Could not save the challenge result.'});}
