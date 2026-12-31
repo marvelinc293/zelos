@@ -2746,7 +2746,8 @@ installGameImageFallbacks(document);
     }
     async function setupDirectPeerConnection(callId){
       if(directCallPc)return directCallPc;
-      directCallPc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+      const config=await api('/api/social/calls/config');
+      directCallPc=new RTCPeerConnection({iceServers:config.ice_servers});
       directCallPc.onicecandidate=e=>{if(e.candidate)api('/api/social/calls/'+encodeURIComponent(callId),{method:'PATCH',body:JSON.stringify({action:'ice',candidate:e.candidate.toJSON()})}).catch(err=>console.warn('Call ICE update failed:',err.message));};
       directCallPc.ontrack=e=>{const video=document.getElementById('remoteCallVideo');if(video.srcObject!==e.streams[0])video.srcObject=e.streams[0];};
       directCallPc.onconnectionstatechange=()=>{const s=directCallPc?.connectionState;if(s==='connected')document.getElementById('zelosCallStatus').textContent='Connected';else if(s==='failed')document.getElementById('zelosCallStatus').textContent='Connection failed. Check your network and try again.';else if(s==='disconnected')document.getElementById('zelosCallStatus').textContent='Connection interrupted…';};
@@ -2804,7 +2805,7 @@ installGameImageFallbacks(document);
         if(activeDirectCall.role==='caller'&&call.answer&&!pc.currentRemoteDescription){await pc.setRemoteDescription(new RTCSessionDescription(call.answer));}
         if(activeDirectCall.role==='callee'&&call.offer&&!pc.currentRemoteDescription){await pc.setRemoteDescription(new RTCSessionDescription(call.offer));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'answer',description:pc.localDescription})});}
         const remoteIce=activeDirectCall.role==='caller'?call.callee_ice:call.caller_ice;
-        for(const item of remoteIce||[]){if(seenRemoteIce.has(item.id))continue;seenRemoteIce.add(item.id);try{await pc.addIceCandidate(new RTCIceCandidate(item.candidate));}catch(err){console.warn('Could not add call ICE candidate:',err.message);}}
+        if(pc.remoteDescription)for(const item of remoteIce||[]){if(seenRemoteIce.has(item.id))continue;try{await pc.addIceCandidate(new RTCIceCandidate(item.candidate));seenRemoteIce.add(item.id);}catch(err){console.warn('Could not add call ICE candidate:',err.message);}}
       }catch(err){console.warn('Call signal polling failed:',err.message);}
     }
     function beginDirectCallPolling(){if(callPollHandle)clearInterval(callPollHandle);pollDirectCall();callPollHandle=setInterval(pollDirectCall,1100);}
