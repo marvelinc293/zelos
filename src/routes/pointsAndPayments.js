@@ -229,7 +229,8 @@ router.post('/store/purchase', requireAuth, async (req, res) => {
 router.post('/store/equip', requireAuth, async (req, res) => {
   try {
     const itemKey = String(req.body?.item_key || '');
-    const kind = String(req.body?.kind || '');
+    const requestedKind = String(req.body?.kind || '');
+    const kind = requestedKind || STORE_ITEMS.find(entry => entry.key === itemKey)?.kind || '';
     if (kind === 'colour' && itemKey === '__default__') {
       await query("UPDATE users SET username_color = '#F3F5F9', updated_at = NOW() WHERE id = $1", [req.user.id]);
       return res.json({ ok: true, active_color: '#F3F5F9' });
