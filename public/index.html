@@ -314,6 +314,40 @@
     .theme-colour{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--bg-card);font-size:12px}
     .theme-swatch{width:13px;height:13px;border-radius:50%;display:inline-block}
     .theme-colour[data-colour="green"] .theme-swatch{background:#22c55e}.theme-colour[data-colour="grey"] .theme-swatch{background:#9ca3af}.theme-colour[data-colour="pink"] .theme-swatch{background:#ec4899}.theme-colour[data-colour="purple"] .theme-swatch{background:#a78bfa}.theme-colour[data-colour="blue"] .theme-swatch{background:#3b82f6}.theme-colour[data-colour="yellow"] .theme-swatch{background:#eab308}
+    /* Responsive navigation: long display names must never push the page off-screen. */
+    .nav-inner{min-width:0;gap:clamp(6px,2vw,16px);padding-left:clamp(10px,3vw,24px);padding-right:clamp(10px,3vw,24px)}
+    .nav-left,.nav-right,.brand,.nav-actions{min-width:0}
+    .nav-right{flex:0 1 auto}
+    .profile-chip{min-width:0;max-width:min(34vw,220px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+    .profile-chip img{vertical-align:middle;flex:0 0 24px}
+    .brand{flex:0 0 auto}
+    .container{width:100%;min-width:0;padding-left:clamp(12px,3vw,24px);padding-right:clamp(12px,3vw,24px)}
+    body{overflow-x:hidden}
+    .menu-panel{max-width:calc(100vw - 24px)}
+    .toast{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:50%;transform:translate(-50%,-125%);opacity:0;pointer-events:none;transition:transform .24s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
+    .toast.toast-visible{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+    @media(max-width:650px){
+      .navbar{height:60px}
+      .nav-inner{gap:7px}
+      .brand{gap:6px}
+      .brand img{width:28px;height:28px}
+      .brand-name{font-size:14px;letter-spacing:1.5px}
+      .brand-sub{display:none}
+      .nav-actions{gap:6px}
+      .zp-pill{padding:5px 8px;gap:4px;font-size:11px}
+      .zp-pill img{width:16px;height:16px}
+      .profile-chip{max-width:30vw;padding:0 8px;font-size:11px}
+      .menu-toggle{padding:8px 10px;font-size:12px}
+      .container{padding-top:18px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+      .home-hero{max-width:100%;overflow:hidden}
+      .panel,.menu-section,.home-page-part{min-width:0;max-width:100%}
+      .toast{width:calc(100vw - 20px);max-width:560px}
+    }
+    #scheduledGamesList{display:grid;gap:12px}
+    .scheduled-game-card{padding:15px;border:1px solid var(--border);border-radius:13px;background:linear-gradient(135deg,#141b29,#10141e)}
+    .scheduled-game-card h4{margin:0 0 6px;color:#eee8ff}
+    .scheduled-game-card p{margin:4px 0;color:var(--text-secondary);font-size:13px}
+    .scheduled-game-card .event-state{margin-top:9px}
     .nav-inner{position:relative}
     .home-hero{min-height:250px;align-items:center;padding:42px 38px;border:1px solid rgba(167,139,250,.16);border-radius:22px;background:radial-gradient(ellipse at 85% 30%,rgba(124,58,237,.24),transparent 36%),linear-gradient(120deg,#111522,#0c1018 70%);margin-bottom:38px}
     .home-hero h1{font-size:clamp(32px,5vw,54px);letter-spacing:-1.8px;margin:8px 0 12px}
@@ -953,6 +987,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <button type="button" data-target="createEventPanel" data-icon="+">Create tournament</button><button type="button" data-target="walletPanel" data-icon="₦">Wallet and ZP</button><button type="button" data-target="storePanel" data-icon="▣">ZELOS Store</button>
           <button type="button" data-target="leaderboardsPanel" data-icon="▥">Leaderboards</button>
           <button type="button" data-target="publicProfilePanel" data-icon="◉">Player profiles</button>
+          <button type="button" data-target="scheduledGamesPanel" data-icon="◷">Scheduled Games</button>
           <button type="button" data-target="messagesPanel" data-icon="▱">Messages<span class="unread-badge" id="messagesUnreadBadge" hidden>0</span></button>
           <button type="button" data-target="notificationsPanel" data-icon="●">Notifications<span class="unread-badge" id="notificationsUnreadBadge" hidden>0</span></button>
           <button type="button" data-target="streamsPanel" data-icon="▷">Live streams</button>
@@ -1240,6 +1275,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <div id="leaderboardResults" class="card-meta">Loading global rankings…</div>
     </section>
 
+    <section class="panel menu-section requires-auth" id="scheduledGamesPanel">
+      <div class="chat-heading"><div><h3>Scheduled Games</h3><p class="auth-note">Accepted player challenges and their agreed start times.</p></div><button type="button" class="quiet-button" id="refreshScheduledGames">Refresh</button></div>
+      <div id="scheduledGamesList" aria-live="polite"><div class="zelos-chat-loading"><span>Loading scheduled games</span><span class="loading-dots"><i></i><i></i><i></i></span></div></div>
+    </section>
     <section class="panel menu-section requires-auth" id="messagesPanel">
       <div class="chat-heading"><div><h3>Messages</h3><p class="auth-note">Private conversations</p></div><div class="notification-actions"><button type="button" class="quiet-button" id="newChatButton">New chat</button></div></div>
       <div class="chat-shell"><aside class="chat-sidebar">
@@ -1481,7 +1520,7 @@ installGameImageFallbacks(document);
       if(!state.user)return;
       if(!chatListRefreshBusy){chatListRefreshBusy=true;void loadConversationList().finally(()=>{chatListRefreshBusy=false;});}
       if(!notificationRefreshBusy){notificationRefreshBusy=true;void refreshNotifications().finally(()=>{notificationRefreshBusy=false;});}
-    },5000);
+    },12000);
     function renderHomeCarousels(){
       const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(new Date(b.promoted_until||0).getTime()>Date.now())-Number(new Date(a.promoted_until||0).getTime()>Date.now())||Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
       const pageSize=3,totalPages=Math.max(1,Math.ceil(publicEvents.length/pageSize));featuredPage=Math.min(featuredPage,totalPages-1);
@@ -2313,6 +2352,24 @@ installGameImageFallbacks(document);
       const profile=document.getElementById('profileMenu'),auth=document.getElementById('authBtn');
       if(profile&&!profile.hidden&&!profile.contains(event.target)&&!auth.contains(event.target))profile.hidden=true;
     });
+    async function loadScheduledGames(){
+      const list=document.getElementById('scheduledGamesList');
+      if(!state.user){list.innerHTML='<p class="auth-note">Sign in to view your scheduled games.</p>';return;}
+      list.innerHTML='<div class="zelos-chat-loading"><span>Loading scheduled games</span><span class="loading-dots"><i></i><i></i><i></i></span></div>';
+      try{
+        const result=await api('/api/social/challenges');
+        const rows=(result.challenges||[]).filter(c=>c.status==='accepted').sort((a,b)=>new Date(a.proposed_at)-new Date(b.proposed_at));
+        list.innerHTML=rows.length?rows.map(c=>{
+          const me=state.user.username;
+          const opponent=c.challenger_username===me?('@'+c.challenged_username):( '@'+c.challenger_username);
+          const date=new Date(c.proposed_at);
+          const when=Number.isNaN(date.getTime())?'Time not available':date.toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+          const past=date.getTime()<Date.now();
+          return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Starts: '+safeText(when)+'</p><span class="event-state '+(past?'live':'')+'">'+(past?'Scheduled time passed':'Accepted · Scheduled')+'</span></article>';
+        }).join(''):'<p class="auth-note">No accepted challenges are scheduled yet. When a player accepts your challenge, it will appear here.</p>';
+      }catch(err){list.innerHTML='<p class="auth-note">Could not load scheduled games. <button type="button" class="quiet-button" id="retryScheduledGames">Retry</button></p>';document.getElementById('retryScheduledGames')?.addEventListener('click',loadScheduledGames);}
+    }
+    document.getElementById('refreshScheduledGames')?.addEventListener('click',loadScheduledGames);
     function navigateMenuPage(target) {
       const homeIds=['tournamentCategories','eventsGrid','eventDetailsPanel'];
       document.querySelectorAll('.menu-section').forEach(section=>section.classList.remove('is-open','page-hidden'));
@@ -2335,6 +2392,7 @@ installGameImageFallbacks(document);
       document.getElementById('menuToggle').setAttribute('aria-expanded','false');
       if(target==='messagesPanel'&&state.user){loadConversationList();refreshNotifications();}
       if(target==='notificationsPanel'&&state.user){refreshNotifications();}
+      if(target==='scheduledGamesPanel'&&state.user){loadScheduledGames();}
       window.scrollTo({top:0,behavior:'smooth'});
     }
     // Expose the existing application navigation to the isolated menu controller.
@@ -2493,7 +2551,7 @@ installGameImageFallbacks(document);
       document.getElementById('messageThread').innerHTML='<div class="zelos-chat-loading"><span>Opening conversation</span><span class="loading-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span></div>';
       void refreshMessages(true);
       if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
-      window.zelosChatRefresh=setInterval(()=>{if(activeMessageUsername&&document.querySelector('.chat-shell').classList.contains('chat-active'))void refreshMessages();},1800);
+      window.zelosChatRefresh=setInterval(()=>{if(activeMessageUsername&&document.querySelector('.chat-shell').classList.contains('chat-active'))void refreshMessages();},3500);
       history.replaceState(null,'',location.pathname+'?chat='+encodeURIComponent(activeMessageUsername));
     }
     async function shareProfile(username){
