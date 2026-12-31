@@ -1970,6 +1970,15 @@ installGameImageFallbacks(document);
         if(navigator.clipboard?.writeText)navigator.clipboard.writeText(c.code).catch(()=>{});
       }catch(err){notify(err.message||'Could not create activity code.',true);}
     });
+    async function refreshPublicActivityCodes(){
+      const target=document.getElementById('publicActivityCodes');if(!target)return;
+      try{
+        const data=await api('/api/activity-codes/public'),codes=data.codes||[];
+        target.innerHTML='<strong>Public activity codes</strong>'+(codes.length?codes.map(c=>'<div class="public-code-row"><span>'+safeText(c.title)+' · '+safeText(c.activity_type)+'</span><button type="button" class="quiet-button" data-public-code="'+safeText(c.code)+'">Open '+safeText(c.code)+'</button></div>').join(''):'<p>No public activity codes are active right now.</p>');
+        target.querySelectorAll('[data-public-code]').forEach(btn=>btn.addEventListener('click',()=>{document.getElementById('codeInput').value=btn.dataset.publicCode;document.getElementById('codeForm').requestSubmit();}));
+      }catch(err){target.textContent='Public activity codes are temporarily unavailable.';}
+    }
+    refreshPublicActivityCodes();
 
     const HOSTING_PRICE_UI={monetary:{4:5,8:5,16:5,32:20,64:20,128:20,256:20},non_monetary:{4:1,8:1,16:1,32:3,64:5,128:10,256:20}};
     const BASIC_PRIZE_CAP_UI={4:5000,8:5000,16:7000,32:10000,64:15000,128:25000,256:50000};
