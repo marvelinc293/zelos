@@ -1345,11 +1345,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       setButtonLoading(button,true);
       try{return await action();}finally{setButtonLoading(button,false);}
     }
-    let lastActionButton=null;
+    let lastActionButton=null,lastActionButtonTimer;
     document.addEventListener('click',event=>{
       const button=event.target.closest?.('button');
       if(!button||button.type==='submit'||button.disabled)return;
       lastActionButton=button;
+      clearTimeout(lastActionButtonTimer);
+      lastActionButtonTimer=setTimeout(()=>{lastActionButton=null;},900);
     },true);
     document.addEventListener('submit',event=>{
       const button=event.submitter||event.target.querySelector('button[type="submit"],input[type="submit"]');
@@ -1384,6 +1386,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         headers['Content-Type'] = 'application/json';
       }
       if(lastActionButton&&!busyButtons.has(lastActionButton)){
+        clearTimeout(lastActionButtonTimer);
         setButtonLoading(lastActionButton,true);
         lastActionButton=null;
       }
