@@ -1809,14 +1809,28 @@ installGameImageFallbacks(document);
             api('/api/points/history',{signal:controller.signal})
           ]);
           const items=Array.isArray(catalogue.items)?catalogue.items:[];
-          document.getElementById('storeZpBalance').innerHTML=zpMarkup(Number(points.balance||0));
+          const currentBalance=Number(points.balance||0);
+          const headerBalance=document.getElementById('zpText');
+          if(headerBalance)headerBalance.textContent=currentBalance.toLocaleString()+' ZP';
+          const walletBalance=document.getElementById('walletZpBalance');
+          if(walletBalance)walletBalance.innerHTML=zpMarkup(currentBalance);
+          document.getElementById('storeZpBalance').innerHTML=zpMarkup(currentBalance);
           if(!items.length){container.innerHTML='<p class="auth-note">There are no cosmetics available right now.</p>';return;}
           container.innerHTML=items.map(item=>'<article class="panel store-item-card"><div class="store-item-swatch" style="background:'+safeText(item.color)+';box-shadow:0 0 18px '+safeText(item.color)+'66"></div><div class="store-item-info"><strong>'+safeText(item.name)+'</strong><span class="auth-note">'+safeText(item.tier)+' · '+zpMarkup(item.price)+'</span></div><button type="button" class="quiet-button store-item-action" data-item-key="'+safeText(item.key)+'" '+(!item.owned&&Number(points.balance||0)<Number(item.price)?'disabled':'')+'>'+(item.equipped?'Equipped':item.owned?'Equip':'Buy')+'</button></article>').join('');
           container.querySelectorAll('.store-item-action').forEach(button=>button.addEventListener('click',async()=>{
             const key=button.dataset.itemKey,owned=button.textContent.trim()!=='Buy';
             button.disabled=true;
             try{
-              const result=await api(owned?'/api/store/equip':'/api/store/purchase',{method:'POST',body:JSON.stringify({item_key:key})});
+              await api(owned?'/api/store/equip':'/api/store/purchase',{method:'POST',body:JSON.stringify({item_key:key})});
+              // Refresh the authoritative server balance everywhere, including the global header.
+              const latestPoints=await api('/api/points/history');
+              const latestBalance=Number(latestPoints.balance||0);
+              const headerBalance=document.getElementById('zpText');
+              if(headerBalance)headerBalance.textContent=latestBalance.toLocaleString()+' ZP';
+              const walletBalance=document.getElementById('walletZpBalance');
+              if(walletBalance)walletBalance.innerHTML=zpMarkup(latestBalance);
+              const storeBalance=document.getElementById('storeZpBalance');
+              if(storeBalance)storeBalance.innerHTML=zpMarkup(latestBalance);
               notify(owned?'Name colour equipped.':'Name colour purchased and equipped.');
               await loadStoreItems(true);
             }catch(error){notify(error.message||'Store action failed.',true);button.disabled=false;}
