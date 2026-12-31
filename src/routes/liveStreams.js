@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { AccessToken, LiveKitAPI } from 'livekit-server-sdk';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -7,6 +8,97 @@ const router = express.Router();
 const configured = () => Boolean(process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
 const livekitApi = () => new LiveKitAPI({ host: String(process.env.LIVEKIT_URL || '').replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), apiKey: process.env.LIVEKIT_API_KEY, secret: process.env.LIVEKIT_API_SECRET });
 const roomNameFor = (challengeId, streamId) => 'zelos-match-' + String(challengeId).replace(/[^a-zA-Z0-9-]/g, '') + '-' + streamId;
+
+// User-created ZELOS screen broadcasts. Public streams are listed; private streams require a share code.
+router.post('/broadcasts', requireAuth, async (req,res)=>{
+  try{
+    if(!configured())return res.status(503).json({error:'ZELOS screen broadcasting is not configured yet.'});
+    const visibility=String(req.body?.visibility||'public');
+    if(!['public','private'].includes(visibility))return res.status(400).json({error:'Choose public or private visibility.'});
+    const title=String(req.body?.title||'').trim().slice(0,100)||'ZELOS live screen';
+    const created=await withTransaction(async client=>{
+      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
+      const balanceResult=await client.query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
+      const balance=Number(balanceResult.rows[0]?.balance||0);
+      if(balance<1)return {error:'INSUFFICIENT_ZP',balance};
+      let code=null;
+      if(visibility==='private'){
+        for(let attempt=0;attempt<5;attempt++){
+          const candidate=crypto.randomBytes(4).toString('hex').toUpperCase();
+          const exists=await client.query('SELECT 1 FROM private.live_broadcasts WHERE access_code=$1',[candidate]);
+          if(!exists.rows[0]){code=candidate;break;}
+        }
+        if(!code)throw new Error('Could not generate a unique stream access code.');
+      }
+      const roomName='zelos-broadcast-'+crypto.randomUUID();
+      const inserted=await client.query(`INSERT INTO private.live_broadcasts(host_id,title,visibility,access_code,room_name,zp_cost)
+        VALUES($1,$2,$3,$4,$5,1) RETURNING id,title,visibility,access_code,room_name,zp_cost,created_at,expires_at`,
+        [req.user.id,title,visibility,code,roomName]);
+      await client.query("INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,-1,'ZELOS screen broadcast creation')",[req.user.id]);
+      return {stream:inserted.rows[0],balance:balance-1};
+    });
+    if(created.error)return res.status(402).json({error:'You need at least 1 ZP to create a live broadcast.',balance:created.balance,required:1});
+    const token=new AccessToken(process.env.LIVEKIT_API_KEY,process.env.LIVEKIT_API_SECRET,{identity:req.user.id,name:req.user.display_name||req.user.username,ttl:12*60*60});
+    token.addGrant({roomJoin:true,room:created.stream.room_name,canPublish:true,canSubscribe:true});
+    return res.status(201).json({stream:created.stream,balance:created.balance,livekit_url:process.env.LIVEKIT_URL,token:await token.toJwt()});
+  }catch(err){console.error('ZELOS broadcast creation failed:',err?.message||err);return res.status(500).json({error:'Could not create the live broadcast.'});}
+});
+
+router.get('/broadcasts', requireAuth, async (_req,res)=>{
+  try{
+    const rows=await query(`SELECT b.id,b.title,b.host_id,b.created_at,b.expires_at,u.username AS host_username,
+      COALESCE(u.display_name,u.username) AS host_name
+      FROM private.live_broadcasts b JOIN users u ON u.id=b.host_id
+      WHERE b.visibility='public' AND b.status='active' AND b.published_at IS NOT NULL AND b.expires_at>NOW()
+      ORDER BY b.published_at DESC LIMIT 100`);
+    return res.json({streams:rows.rows});
+  }catch(err){console.error('ZELOS public broadcasts list failed:',err?.message||err);return res.status(500).json({error:'Could not load public live streams.'});}
+});
+
+router.post('/broadcasts/lookup', requireAuth, async (req,res)=>{
+  try{
+    const code=String(req.body?.code||'').trim().toUpperCase();
+    if(!/^[A-F0-9]{8}$/.test(code))return res.status(400).json({error:'Enter the 8-character private live-stream code.'});
+    const found=await query(`SELECT b.id,b.title,b.host_id,b.created_at,b.expires_at,u.username AS host_username,
+      COALESCE(u.display_name,u.username) AS host_name
+      FROM private.live_broadcasts b JOIN users u ON u.id=b.host_id
+      WHERE b.visibility='private' AND b.access_code=$1 AND b.status='active' AND b.published_at IS NOT NULL AND b.expires_at>NOW()`,[code]);
+    if(!found.rows[0])return res.status(404).json({error:'No active private live stream was found for that code.'});
+    return res.json({stream:found.rows[0]});
+  }catch(err){return res.status(500).json({error:'Could not find that live stream.'});}
+});
+
+router.get('/broadcasts/:id/token', requireAuth, async (req,res)=>{
+  try{
+    if(!configured())return res.status(503).json({error:'ZELOS screen broadcasting is not configured yet.'});
+    const found=await query('SELECT * FROM private.live_broadcasts WHERE id=$1 AND status=\'active\' AND published_at IS NOT NULL AND expires_at>NOW()',[req.params.id]);
+    const stream=found.rows[0];
+    if(!stream)return res.status(404).json({error:'This live stream has ended.'});
+    const supplied=String(req.query.code||'').trim().toUpperCase();
+    if(stream.visibility==='private'&&stream.host_id!==req.user.id&&supplied!==stream.access_code)
+      return res.status(403).json({error:'Enter the private stream access code to watch.'});
+    const token=new AccessToken(process.env.LIVEKIT_API_KEY,process.env.LIVEKIT_API_SECRET,{identity:req.user.id,name:req.user.display_name||req.user.username,ttl:Math.max(60,Math.floor((new Date(stream.expires_at).getTime()-Date.now())/1000))});
+    token.addGrant({roomJoin:true,room:stream.room_name,canPublish:stream.host_id===req.user.id,canSubscribe:true});
+    return res.json({livekit_url:process.env.LIVEKIT_URL,token:await token.toJwt(),stream});
+  }catch(err){console.error('ZELOS broadcast token failed:',err?.message||err);return res.status(500).json({error:'Could not join this live stream.'});}
+});
+
+router.post('/broadcasts/:id/published', requireAuth, async (req,res)=>{
+  try{
+    const saved=await query("UPDATE private.live_broadcasts SET published_at=COALESCE(published_at,NOW()) WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW() RETURNING id",[req.params.id,req.user.id]);
+    if(!saved.rows[0])return res.status(404).json({error:'Your active broadcast was not found.'});
+    return res.json({ok:true});
+  }catch(err){return res.status(500).json({error:'Could not publish the broadcast.'});}
+});
+
+router.post('/broadcasts/:id/end', requireAuth, async (req,res)=>{
+  try{
+    const ended=await query("UPDATE private.live_broadcasts SET status='ended',ended_at=NOW() WHERE id=$1 AND host_id=$2 AND status='active' RETURNING room_name",[req.params.id,req.user.id]);
+    if(!ended.rows[0])return res.status(404).json({error:'Active broadcast not found or you are not its host.'});
+    if(configured())await livekitApi().room.deleteRoom(ended.rows[0].room_name).catch(()=>null);
+    return res.json({ok:true});
+  }catch(err){return res.status(500).json({error:'Could not end the broadcast.'});}
+});
 
 router.post('/challenges/:id/start', requireAuth, async (req, res) => {
   try {
