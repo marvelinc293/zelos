@@ -94,23 +94,29 @@ router.post('/me/theme', requireAuth, async (req,res) => {
       return res.status(400).json({error:'Choose a valid theme and accent colour palette.'});
     }
     const result = await withTransaction(async client => {
-      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
+      const locked = await client.query('SELECT id,custom_theme_unlocked_at FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
+      if (!locked.rows[0]) return {missing:true};
       const balanceRes = await client.query(
         'SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',
         [req.user.id]
       );
       const balance = Number(balanceRes.rows[0]?.balance || 0);
+      // Custom-theme access is a permanent one-time unlock. Subsequent palette
+      // changes never charge ZP again.
+      if (locked.rows[0].custom_theme_unlocked_at) return {charged:0,balance,unlocked:true};
       if (balance < 10) return {insufficient:true,balance};
       await client.query(
-        "INSERT INTO points_transactions (user_id,delta,reason) VALUES ($1,-10,'Custom theme and accent colours')",
+        "INSERT INTO points_transactions (user_id,delta,reason) VALUES ($1,-10,'Permanent custom theme unlock')",
         [req.user.id]
       );
-      return {balance:balance-10};
+      await client.query('UPDATE users SET custom_theme_unlocked_at=NOW() WHERE id=$1',[req.user.id]);
+      return {charged:10,balance:balance-10,unlocked:true};
     });
+    if (result.missing) return res.status(404).json({error:'Account not found.'});
     if (result.insufficient) {
-      return res.status(402).json({error:'You need at least 10 ZP to apply a custom theme. Your default theme has not been changed.',zelos_points:result.balance});
+      return res.status(402).json({error:'You need 10 ZP to unlock custom themes. Your current theme has not been changed.',zelos_points:result.balance});
     }
-    return res.json({ok:true,charged:10,zelos_points:result.balance,message:'Custom theme applied. 10 ZP deducted.'});
+    return res.json({ok:true,charged:result.charged,unlocked:true,zelos_points:result.balance,message:result.charged ? 'Custom themes permanently unlocked.' : 'Custom themes already unlocked. No ZP charged.'});
   } catch (err) {
     console.error('ZELOS custom theme purchase failed:',err?.message||'Unknown error');
     return res.status(500).json({error:'Could not apply your custom theme. No ZP was deducted.'});
