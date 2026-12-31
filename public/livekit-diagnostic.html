@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZELOS LiveKit Diagnostic</title>
+<style>
+:root{color-scheme:dark}body{margin:0;padding:24px;background:#090c12;color:#f4f4f5;font:16px system-ui,sans-serif}main{max-width:620px;margin:8vh auto;padding:24px;border:1px solid #343943;border-radius:16px;background:#121720}h1{font-size:22px;margin-top:0;color:#d4af37}p{line-height:1.5;color:#c5cad3}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#080b10;padding:16px;border-radius:10px;color:#e8edf5}button{border:0;border-radius:9px;background:#d4af37;color:#090c12;font-weight:700;padding:12px 18px;font-size:15px}small{color:#9ca3af}
+</style>
+</head>
+<body>
+<main>
+<h1>ZELOS LiveKit Diagnostic</h1>
+<p>This performs a no-cost authentication check with LiveKit. It does not create a stream or deduct ZP. Your ZELOS login token stays in this browser and is not displayed.</p>
+<button id="run" type="button">Run diagnostic</button>
+<pre id="result" aria-live="polite">Ready. Tap “Run diagnostic”.</pre>
+<small>If it says you are not signed in, open this page in the same ZELOS app/browser session where you logged in.</small>
+</main>
+<script>
+const button=document.getElementById('run');
+const output=document.getElementById('result');
+button.addEventListener('click',async()=>{
+  const token=localStorage.getItem('zelos_token');
+  if(!token){output.textContent=JSON.stringify({error:'ZELOS login token was not found in this browser session. Open this page in the same app/browser session where you signed in.'},null,2);return;}
+  button.disabled=true;button.textContent='Checking…';output.textContent='Checking current server credentials with LiveKit…';
+  try{
+    const response=await fetch('/api/live-streams/diagnostics/livekit',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    const data=await response.json();
+    output.textContent=JSON.stringify({httpStatus:response.status,...data},null,2);
+  }catch(error){output.textContent=JSON.stringify({error:'Could not reach the diagnostic endpoint.',errorType:error?.name||'NETWORK_ERROR'},null,2);}
+  finally{button.disabled=false;button.textContent='Run diagnostic';}
+});
+</script>
+</body>
+</html>
