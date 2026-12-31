@@ -111,7 +111,37 @@ export async function processChallengeResultDeadlines() {
       resolved++;
     }
   }
-  return {resolved};
+  // Reconcile already-confirmed challenges created before outcome accounting was added.
+  const unrecorded=await query(`
+    SELECT c.id FROM user_challenges c
+    WHERE c.status='accepted' AND c.result_status='completed'
+      AND c.result_score_challenger IS NOT NULL AND c.result_score_challenged IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM challenge_result_audit a
+        WHERE a.challenge_id=c.id AND a.action='challenge_outcome_recorded'
+      )
+    ORDER BY c.result_completed_at ASC NULLS FIRST
+    LIMIT 100
+  `);
+  let backfilled=0;
+  for(const item of unrecorded.rows){
+    const result=await withTransaction(async client=>{
+      const found=await client.query('SELECT * FROM user_challenges WHERE id=$1 FOR UPDATE',[item.id]);
+      const challenge=found.rows[0];
+      if(!challenge||challenge.result_status!=='completed'||!challenge.result_score_challenger||challenge.result_score_challenger===null)return null;
+      const marker=await client.query(
+        "SELECT 1 FROM challenge_result_audit WHERE challenge_id=$1 AND action='challenge_outcome_recorded' LIMIT 1",
+        [challenge.id]);
+      if(marker.rows[0])return null;
+      return recordConfirmedChallengeOutcome(client,challenge,
+        Number(challenge.result_score_challenger),Number(challenge.result_score_challenged),challenge.result_winner_id);
+    });
+    if(result){
+      await Promise.all(result.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
+      backfilled++;
+    }
+  }
+  return {resolved,backfilled};
 }
 
 let callSchemaReady;
