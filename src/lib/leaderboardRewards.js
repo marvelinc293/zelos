@@ -51,18 +51,17 @@ async function deliverJobs(jobs) {
   await Promise.all(jobs.map(job => deliverPush(job.userId, job.payload).catch(() => null)));
 }
 
-export async function awardFirstTimeOverallTopThree(players) {
-  if (!Array.isArray(players) || !players.length) return;
+export async function awardFirstTimeOverallTopThree() {
   const jobs = await withTransaction(async client => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('zelos:leaderboard-first-top-three'))");
-    return awardFirstTimeTopThree(client, players.slice(0, 3));
+    const top = await client.query(overallTopThreeSql);
+    return awardFirstTimeTopThree(client, top.rows);
   });
   await deliverJobs(jobs);
 }
 
 export async function checkFirstTimeOverallTopThree() {
-  const top = await query(overallTopThreeSql);
-  await awardFirstTimeOverallTopThree(top.rows);
+  await awardFirstTimeOverallTopThree();
 }
 
 export async function runDailyOverallLeaderboardRewards() {
