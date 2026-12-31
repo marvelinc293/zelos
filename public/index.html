@@ -2412,7 +2412,7 @@ installGameImageFallbacks(document);
           const date=new Date(c.proposed_at);
           const when=Number.isNaN(date.getTime())?'Time not available':date.toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
           const past=date.getTime()<Date.now();
-          return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Starts: '+safeText(when)+'</p><span class="event-state '+(past?'live':'')+'">'+(past?'Scheduled time passed':'Accepted · Scheduled')+'</span></article>';
+          return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p></article>';
         }).join(''):'<p class="auth-note">No accepted challenges are scheduled yet. When a player accepts your challenge, it will appear here.</p>';
       }catch(err){list.innerHTML='<p class="auth-note">Could not load scheduled games. <button type="button" class="quiet-button" id="retryScheduledGames">Retry</button></p>';document.getElementById('retryScheduledGames')?.addEventListener('click',loadScheduledGames);}
     }
