@@ -2936,9 +2936,34 @@ installGameImageFallbacks(document);
     });
     document.getElementById('sendMessageForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      try { await api('/api/social/messages/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({body:document.getElementById('messageBody').value})});
-        document.getElementById('messageBody').value=''; await refreshMessages(); await loadConversationList();
-      } catch(err) { notify(err.message,true); }
+      const input=document.getElementById('messageBody');
+      const body=input.value.trim();
+      if(!body||!activeMessageUsername)return;
+      const recipient=activeMessageUsername;
+      const thread=document.getElementById('messageThread');
+      const optimistic=document.createElement('div');
+      optimistic.className='chat-bubble mine';
+      optimistic.dataset.optimisticMessage='true';
+      optimistic.innerHTML=safeText(body)+'<small>'+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' · Sending…</small>';
+      thread.appendChild(optimistic);
+      thread.scrollTop=thread.scrollHeight;
+      input.value='';
+      const submit=e.submitter||document.querySelector('#sendMessageForm button[type="submit"]');
+      if(submit)submit.disabled=true;
+      try {
+        const result=await api('/api/social/messages/'+encodeURIComponent(recipient),{method:'POST',body:JSON.stringify({body})});
+        optimistic.dataset.messageId=result.message.id;
+        optimistic.querySelector('small').textContent=new Date(result.message.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' · ✓ Sent';
+        // Refresh the sidebar in the background; do not make the sent message
+        // wait for a full conversation reload or notification-count request.
+        void loadConversationList();
+      } catch(err) {
+        optimistic.remove();
+        if(!input.value)input.value=body;
+        notify(err.message||'Message could not be sent. Your text has been restored.',true);
+      } finally {
+        if(submit)submit.disabled=false;
+      }
     });
     document.getElementById('publishStreamForm').addEventListener('submit', async (e) => {
       e.preventDefault();
