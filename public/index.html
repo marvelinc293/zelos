@@ -1130,7 +1130,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <label class="auth-field"><span>Username</span><input class="field-input" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" required></label>
         <label class="auth-field"><span>Display name</span><input class="field-input" name="display_name" maxlength="64" required></label>
         <label class="auth-field" style="grid-column:1/-1"><span>Favourite games</span><select class="field-select" name="favorite_game_ids" id="editFavoriteGames" multiple size="7" required></select><small class="auth-note">Select all games you want displayed on your profile.</small></label>
-        <label class="auth-field"><span>Profile image URL</span><input class="field-input" name="avatar_url" type="url" placeholder="https://…"></label>
+        <label class="auth-field" style="grid-column:1/-1"><span>Profile image</span><input class="field-input" name="image" type="file" accept="image/png,image/jpeg,image/webp"><small class="auth-note">Choose a photo directly from your phone or device. PNG, JPEG or WEBP; maximum 5 MB.</small><img id="editProfileImagePreview" alt="Selected profile image preview" hidden style="width:76px;height:76px;object-fit:cover;border-radius:50%;border:2px solid #a78bfa"></label>
         <label class="auth-field"><span>Current password (only to change password)</span><input class="field-input" name="current_password" type="password"></label>
         <label class="auth-field"><span>New password</span><input class="field-input" name="new_password" type="password" minlength="8"></label>
         <button type="submit" class="btn-gold">Save changes</button>
@@ -2284,7 +2284,7 @@ installGameImageFallbacks(document);
     async function openMyProfile(){
       try{
         const r=await api('/api/profiles/me/dashboard'),p=r.profile||{},o=r.overall||{},m=o.medals||{};
-        const medalStrip=medals=>'<div class="profile-medals"><span class="medal gold-medal" title="Gold medals"><b>GOLD</b><strong>'+safeText(medals.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b>SILVER</b><strong>'+safeText(medals.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b>BRONZE</b><strong>'+safeText(medals.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Total trophies"><b>🏆</b><strong>'+safeText(o.trophies||0)+'</strong></span></div>';
+        const medalStrip=medals=>'<div class="profile-medals"><span class="medal gold-medal" title="Gold medals"><b>🥇 GOLD</b><strong>'+safeText(medals.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b>🥈 SILVER</b><strong>'+safeText(medals.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b>🥉 BRONZE</b><strong>'+safeText(medals.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Total trophies"><b>🏆</b><strong>'+safeText(o.trophies||0)+'</strong></span></div>';
         const values=[Number(o.wins)||0,Number(o.draws)||0,Number(o.losses)||0],max=Math.max(1,...values);
         const chartPoints=values.map((v,i)=>({x:24+i*126,y:116-(v/max)*88,value:v,label:['Wins','Draws','Losses'][i]}));
         const chartLine=chartPoints.map(p=>p.x+','+p.y).join(' ');
@@ -2300,7 +2300,7 @@ installGameImageFallbacks(document);
         const form=document.getElementById('editMyProfileForm');
         form.elements.username.value=p.username||'';
         form.elements.display_name.value=p.display_name||'';
-        form.elements.avatar_url.value=p.avatar_url||'';
+        form.elements.image.value='';const imagePreview=document.getElementById('editProfileImagePreview');imagePreview.src=p.avatar_url||'/default-avatar.svg';imagePreview.hidden=false;
         const favoriteSelect=form.elements.favorite_game_ids;
         favoriteSelect.innerHTML=state.games.map(g=>'<option value="'+g.id+'">'+safeText(g.name)+'</option>').join('');
         const selectedIds=new Set((r.favorite_games||[]).map(g=>String(g.id)));
@@ -2311,13 +2311,24 @@ installGameImageFallbacks(document);
     document.getElementById('profileBuyZp').addEventListener('click',()=>openWalletPanel());
     document.getElementById('shareMyProfile').addEventListener('click',()=>shareProfile(state.user?.username||''));
     document.getElementById('shareMyProfileChat').addEventListener('click',()=>shareProfileInChat(state.user?.username||''));
+    document.getElementById('editProfileImagePreview').addEventListener('error',e=>{e.currentTarget.src='/default-avatar.svg';});
+    document.querySelector('#editMyProfileForm input[name="image"]').addEventListener('change',e=>{
+      const file=e.target.files?.[0],preview=document.getElementById('editProfileImagePreview');
+      if(!file){preview.hidden=true;return;}
+      if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024){
+        e.target.value='';notify('Choose a PNG, JPEG or WEBP image no larger than 5 MB.',true);return;
+      }
+      preview.src=URL.createObjectURL(file);preview.hidden=false;
+    });
     document.getElementById('editMyProfileForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget;
-      const data=new FormData(form);
-      const payload={username:String(data.get('username')||'').trim(),display_name:String(data.get('display_name')||'').trim(),
-        avatar_url:String(data.get('avatar_url')||''),favorite_game_ids:data.getAll('favorite_game_ids').map(Number)};
-      if(data.get('new_password')){payload.current_password=data.get('current_password');payload.new_password=data.get('new_password');}
-      try{const r=await api('/api/profiles/me',{method:'PATCH',body:JSON.stringify(payload)});
+      const data=new FormData();
+      data.append('username',String(form.elements.username.value||'').trim());
+      data.append('display_name',String(form.elements.display_name.value||'').trim());
+      data.append('favorite_game_ids',JSON.stringify(Array.from(form.elements.favorite_game_ids.selectedOptions).map(o=>Number(o.value))));
+      const image=form.elements.image.files?.[0];if(image)data.append('image',image);
+      if(form.elements.new_password.value){data.append('current_password',form.elements.current_password.value);data.append('new_password',form.elements.new_password.value);}
+      try{const r=await api('/api/profiles/me',{method:'PATCH',body:data});
         state.user={...state.user,...r.user};notify('Profile updated.');
         await openMyProfile();document.getElementById('authBtn').innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username);
       }catch(err){notify(err.message,true);}
