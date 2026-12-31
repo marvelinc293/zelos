@@ -886,6 +886,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     html[data-theme="light"] .menu-toggle span {
       color: #166534 !important;
     }
+
+    /* Edit profile opens as a visible, centered dialog instead of expanding below the profile. */
+    #editMyProfileForm.profile-edit-modal[hidden]{display:none!important}
+    #editMyProfileForm.profile-edit-modal:not([hidden]){
+      position:fixed;z-index:10050;left:50%;top:50%;transform:translate(-50%,-50%);
+      display:grid;width:min(620px,calc(100vw - 28px));max-height:min(88dvh,820px);
+      overflow-y:auto;overscroll-behavior:contain;padding:22px;
+      background:#171426;border:1px solid #7763a8;border-radius:18px;
+      box-shadow:0 0 0 100vmax rgba(3,5,12,.78),0 24px 80px rgba(0,0,0,.55);
+      gap:14px;
+    }
+    .profile-edit-modal-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;position:sticky;top:-22px;z-index:2;margin:-22px -22px 2px;padding:16px 18px;background:#171426;border-bottom:1px solid #39314d}
+    .profile-edit-modal-heading h3{margin:0;color:#f5f1ff}
+    .profile-edit-close{width:42px;height:42px;flex:0 0 42px;border-radius:12px;border:1px solid #675783;background:#302443;color:#fff;font-size:30px;line-height:1;cursor:pointer}
+    .profile-edit-close:hover{background:#49335f;border-color:#b9a2e8}
+    #editMyProfileForm .field-input,#editMyProfileForm .field-select{width:100%;min-width:0}
+    #editMyProfileForm button[type=submit]{width:100%;min-height:48px;background:#7650b5;border:1px solid #a98adf;color:#fff;font-weight:700}
+    @media(max-width:480px){#editMyProfileForm.profile-edit-modal:not([hidden]){width:calc(100vw - 20px);max-height:90dvh;padding:16px;border-radius:15px}.profile-edit-modal-heading{top:-16px;margin:-16px -16px 2px;padding:13px 14px}}
+
 </style>
 </head>
 <body>
@@ -1125,8 +1144,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div><span class="auth-note">Your ZELOS Points balance</span><strong id="profileZpBalance">— ZP</strong></div>
         <button type="button" class="btn-gold" id="profileBuyZp">Buy ZP Coins</button>
       </div>
-      <form id="editMyProfileForm" class="form-grid" hidden>
-        <h3>Edit profile</h3>
+      <form id="editMyProfileForm" class="form-grid profile-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle" hidden>
+        <div class="profile-edit-modal-heading"><h3 id="editProfileTitle">Edit profile</h3><button type="button" id="closeEditProfile" class="profile-edit-close" aria-label="Close edit profile">×</button></div>
         <label class="auth-field"><span>Username</span><input class="field-input" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" required></label>
         <label class="auth-field"><span>Display name</span><input class="field-input" name="display_name" maxlength="64" required></label>
         <label class="auth-field" style="grid-column:1/-1"><span>Favourite games</span><select class="field-select" name="favorite_game_ids" id="editFavoriteGames" multiple size="7" required></select><small class="auth-note">Select all games you want displayed on your profile.</small></label>
@@ -2038,10 +2057,19 @@ installGameImageFallbacks(document);
       document.getElementById('profileMenu').hidden=true;
       await openMyProfile();navigateMenuPage('myProfilePanel');
     });
+    const editProfileForm=document.getElementById('editMyProfileForm');
+    const closeEditProfile=()=>{editProfileForm.hidden=true;document.getElementById('profilePageEdit').focus();};
     document.getElementById('profilePageEdit').addEventListener('click',()=>{
-      const form=document.getElementById('editMyProfileForm');form.hidden=!form.hidden;
-      if(!form.hidden){form.elements.username.value=state.user?.username||'';form.elements.display_name.value=state.user?.display_name||'';form.elements.avatar_url.value=state.user?.avatar_url||'';}
+      editProfileForm.elements.username.value=state.user?.username||'';
+      editProfileForm.elements.display_name.value=state.user?.display_name||'';
+      editProfileForm.elements.image.value='';
+      const preview=document.getElementById('editProfileImagePreview');
+      preview.src=state.user?.avatar_url||'/default-avatar.svg';preview.hidden=false;
+      editProfileForm.hidden=false;
+      editProfileForm.elements.username.focus();
     });
+    document.getElementById('closeEditProfile').addEventListener('click',closeEditProfile);
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!editProfileForm.hidden)closeEditProfile();});
     document.getElementById('profilePageLogout').addEventListener('click',()=>document.getElementById('logoutButton').click());
     document.getElementById('logoutButton').addEventListener('click',()=>{
       state.token='';state.user=null;localStorage.removeItem('zelos_token');
@@ -2329,7 +2357,7 @@ installGameImageFallbacks(document);
       const image=form.elements.image.files?.[0];if(image)data.append('image',image);
       if(form.elements.new_password.value){data.append('current_password',form.elements.current_password.value);data.append('new_password',form.elements.new_password.value);}
       try{const r=await api('/api/profiles/me',{method:'PATCH',body:data});
-        state.user={...state.user,...r.user};notify('Profile updated.');
+        state.user={...state.user,...r.user};editProfileForm.hidden=true;notify('Profile updated.');
         await openMyProfile();document.getElementById('authBtn').innerHTML='<img src="'+safeText(state.user.avatar_url||'/default-avatar.svg')+'" alt=""> '+safeText(state.user.username);
       }catch(err){notify(err.message,true);}
     });
