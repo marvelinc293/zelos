@@ -214,7 +214,7 @@ router.get('/leaderboards', async (req, res) => {
       `SELECT u.id, u.username, u.display_name, u.avatar_url,
               g.id AS game_id, g.name AS game_name,
               SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
-              SUM(ps.draws)::int AS draws, SUM(ps.points)::int AS points,
+              SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
               ROUND(AVG(ps.elo_rating))::int AS elo_rating
        FROM player_stats ps
        JOIN users u ON u.id = ps.user_id
@@ -228,7 +228,7 @@ router.get('/leaderboards', async (req, res) => {
     const overall = await query(
       `SELECT u.id, u.username, u.display_name, u.avatar_url,
               SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
-              SUM(ps.draws)::int AS draws, SUM(ps.points)::int AS points,
+              SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
               ROUND(AVG(ps.elo_rating))::int AS elo_rating
        FROM player_stats ps JOIN users u ON u.id = ps.user_id
        GROUP BY u.id, u.username, u.display_name, u.avatar_url
