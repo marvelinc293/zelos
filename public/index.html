@@ -890,6 +890,56 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       .chat-thread{flex:1 1 auto;min-height:0;overflow-y:auto}
       .chat-compose{position:relative;bottom:auto}
     }
+
+    /* ZELOS messaging: rounded, calm dark surfaces inspired by the supplied chat reference. */
+    #messagesPanel{min-width:0}
+    #messagesPanel .chat-heading{margin-bottom:16px}
+    #messagesPanel .chat-shell{height:min(720px,78dvh);min-height:520px;border:1px solid #263744;border-radius:22px;overflow:hidden;background:#111d27;box-shadow:0 18px 48px #0004}
+    #messagesPanel .chat-sidebar{background:#15232e;padding:10px;gap:10px}
+    #messagesPanel .chat-search{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid #344653;border-radius:999px;background:#1d2d39}
+    #messagesPanel .chat-search .field-input{height:42px;min-width:0;border:0;border-radius:999px;background:transparent;color:#f3f7fa;padding:0 12px;box-shadow:none}
+    #messagesPanel .chat-search .btn-gold{min-height:40px;border-radius:999px;padding:0 16px}
+    #messagesPanel .conversation-list{display:flex;flex-direction:column;gap:5px;min-height:0;overflow-y:auto;padding:2px}
+    #messagesPanel .conversation-item{display:flex;align-items:center;gap:13px;width:100%;min-height:76px;padding:11px 12px;text-align:left;border:1px solid transparent;border-bottom-color:#ffffff12;border-radius:15px;background:transparent;color:#f4f7fb;transition:background .18s,border-color .18s}
+    #messagesPanel .conversation-item:hover,#messagesPanel .conversation-item:focus-visible{background:#233543;border-color:#344a59}
+    #messagesPanel .conversation-item.has-unread{background:#1c2d3a}
+    #messagesPanel .conversation-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;object-fit:cover;background:#2a3b49;border:1px solid #ffffff18}
+    #messagesPanel .conversation-copy{display:grid;gap:5px;min-width:0;flex:1}
+    #messagesPanel .conversation-copy strong{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px}
+    #messagesPanel .conversation-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9eafbd;font-size:12px;line-height:1.45}
+    #messagesPanel .chat-main{background:#101d27}
+    #messagesPanel .chat-peer{min-height:76px;padding:12px 16px;background:#1a2a35;border:0;border-bottom:1px solid #ffffff12}
+    #messagesPanel .chat-peer .peer-name{display:grid;gap:4px;min-width:0}
+    #messagesPanel .chat-peer .username-link{width:max-content;max-width:100%;padding:0;text-align:left;color:#f5f8fb;font-size:15px}
+    #messagesPanel .peer-status{font-size:11px;color:#8ea1af}
+    #messagesPanel .peer-status.online{color:#65d6a1}
+    #messagesPanel .chat-call-actions button{min-width:42px;min-height:42px;border-radius:999px;background:#263b49;border:1px solid #405666;color:#f5f8fb}
+    #messagesPanel .chat-thread{gap:9px;padding:18px 16px;background-color:#101d27;background-image:radial-gradient(#dce9f408 .7px,transparent .7px);background-size:20px 20px}
+    #messagesPanel .chat-bubble{max-width:min(82%,620px);padding:11px 14px;border-radius:17px;font-size:13px;line-height:1.55;overflow-wrap:anywhere;box-shadow:0 3px 12px #0002}
+    #messagesPanel .chat-bubble.mine{align-self:flex-end;background:#155d55;border:1px solid #28766b;border-bottom-right-radius:5px;color:#f2fffc}
+    #messagesPanel .chat-bubble.theirs{align-self:flex-start;background:#263946;border:1px solid #344b59;border-bottom-left-radius:5px;color:#f2f6fa}
+    #messagesPanel .chat-bubble small{display:flex;justify-content:flex-end;gap:5px;margin-top:5px;color:#b4c5cf;font-size:10px}
+    #messagesPanel .chat-compose{gap:9px;padding:12px 14px;background:#1a2a35;border-top:1px solid #ffffff12}
+    #messagesPanel .chat-compose .field-input{height:48px;border:1px solid #405362;border-radius:999px;background:#263946;color:#f5f8fb;padding:0 18px}
+    #messagesPanel .chat-compose .btn-gold{min-width:64px;min-height:46px;border-radius:999px}
+    #messagesPanel .chat-shared-profile{margin:0;background:#1a2a35;border-bottom:1px solid #ffffff12}
+    .zelos-chat-loading,.zelos-inline-loader{display:flex;align-items:center;justify-content:center;gap:10px;min-height:100px;padding:18px;color:#aebdca;font-size:13px}
+    .zelos-inline-loader{justify-content:flex-start;min-height:72px;border:1px solid #2b3a49;border-radius:13px;background:#111a26}
+    .zelos-inline-error{padding:18px;border:1px solid #75434a;border-radius:13px;background:#241920;color:#ffd5dc;line-height:1.6}
+    .zelos-inline-error .quiet-button{margin-left:8px}
+    .zelos-chat-loading .loading-dots,.zelos-inline-loader .loading-dots{margin-left:2px}
+    .zelos-chat-loading .loading-dots i,.zelos-inline-loader .loading-dots i{width:6px;height:6px;background:#a3ff12}
+    @media(max-width:650px){
+      #messagesPanel .chat-shell{height:min(76dvh,760px)!important;min-height:min(540px,76dvh)!important;border-radius:18px}
+      #messagesPanel .chat-sidebar{padding:8px}
+      #messagesPanel .chat-peer{min-height:70px;padding:10px 12px}
+      #messagesPanel .chat-call-actions{width:auto;margin-left:auto}
+      #messagesPanel .chat-call-actions button{min-width:38px;min-height:38px;padding:7px}
+      #messagesPanel .chat-thread{padding:14px 10px}
+      #messagesPanel .chat-bubble{max-width:88%;font-size:13px}
+      #messagesPanel .chat-compose{padding:9px}
+      #messagesPanel .chat-compose .field-input{height:44px}
+    }
 </style>
 </head>
 <body>
@@ -1280,19 +1330,27 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     function setButtonLoading(button, loading) {
       if (!button) return;
       if (loading) {
-        if (!busyButtons.has(button)) button.dataset.originalHtml = button.innerHTML;
-        busyButtons.add(button);
-        button.disabled = true;
-        button.setAttribute('aria-busy', 'true');
-        button.innerHTML = '<span class="button-loading-label">Please wait</span><span class="loading-dots" aria-label="Loading"><i></i><i></i><i></i></span>';
+        if (!busyButtons.has(button)) { button.dataset.originalHtml=button.innerHTML; button.dataset.originalDisabled=String(button.disabled); }
+        busyButtons.add(button); button.disabled=true; button.setAttribute('aria-busy','true');
+        button.innerHTML='<span class="button-loading-label">Loading</span><span class="loading-dots" aria-label="Loading"><i></i><i></i><i></i></span>';
       } else if (busyButtons.has(button)) {
-        button.innerHTML = button.dataset.originalHtml || button.innerHTML;
-        delete button.dataset.originalHtml;
-        button.disabled = false;
-        button.removeAttribute('aria-busy');
-        busyButtons.delete(button);
+        button.innerHTML=button.dataset.originalHtml||button.innerHTML;
+        button.disabled=button.dataset.originalDisabled==='true';
+        delete button.dataset.originalHtml; delete button.dataset.originalDisabled;
+        button.removeAttribute('aria-busy'); busyButtons.delete(button);
       }
     }
+    async function runButtonAction(button, action) {
+      if(button?.getAttribute('aria-busy')==='true')return;
+      setButtonLoading(button,true);
+      try{return await action();}finally{setButtonLoading(button,false);}
+    }
+    document.addEventListener('submit',event=>{
+      const button=event.submitter||event.target.querySelector('button[type="submit"],input[type="submit"]');
+      if(!button)return;
+      setButtonLoading(button,true); clearTimeout(loadingReleaseTimer);
+      loadingReleaseTimer=setTimeout(()=>{if(pendingRequests===0)releaseBusyButtons();},1600);
+    },true);
     function releaseBusyButtons() {
       if (pendingRequests > 0) return;
       busyButtons.forEach((button) => setButtonLoading(button, false));
@@ -1332,7 +1390,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         }
         return data;
       } finally {
-        pendingRequests = Math.max(0, pendingRequests - 1);
+        pendingRequests=Math.max(0,pendingRequests-1);
+        if(pendingRequests===0){clearTimeout(loadingReleaseTimer);loadingReleaseTimer=setTimeout(releaseBusyButtons,260);}
       }
     }
 
@@ -2168,7 +2227,7 @@ installGameImageFallbacks(document);
     document.getElementById('authBtn').addEventListener('click',async()=>{
       if(!state.user){openAuth('login');return;}
       document.getElementById('profileMenu').hidden=true;
-      await openMyProfile();navigateMenuPage('myProfilePanel');
+      await runButtonAction(document.getElementById('authBtn'),async()=>{navigateMenuPage('myProfilePanel');await openMyProfile();});
     });
     const editProfileForm=document.getElementById('editMyProfileForm');
     const closeEditProfile=()=>{editProfileForm.hidden=true;document.getElementById('profilePageEdit').focus();};
@@ -2196,17 +2255,19 @@ installGameImageFallbacks(document);
     });
     document.getElementById('openMyProfile').addEventListener('click',async()=>{
       document.getElementById('profileMenu').hidden=true;
-      await openMyProfile();navigateMenuPage('myProfilePanel');
+      await runButtonAction(document.getElementById('openMyProfile'),async()=>{navigateMenuPage('myProfilePanel');await openMyProfile();});
     });
     document.getElementById('editMyProfile').addEventListener('click',async()=>{
       document.getElementById('profileMenu').hidden=true;
-      await openMyProfile();navigateMenuPage('myProfilePanel');
+      await runButtonAction(document.getElementById('editMyProfile'),async()=>{
+      navigateMenuPage('myProfilePanel');await openMyProfile();
       const form=document.getElementById('editMyProfileForm');form.hidden=false;
       form.elements.username.value=state.user?.username||'';
       form.elements.display_name.value=state.user?.display_name||'';
       form.elements.image.value='';
       const preview=document.getElementById('editProfileImagePreview');preview.src=state.user?.avatar_url||'/default-avatar.svg';preview.hidden=false;
       form.elements.username.focus();
+      });
     });
     const deleteConfirmPanel=document.getElementById('accountDeleteConfirm');
     const deleteUsernameInput=document.getElementById('deleteAccountUsername');
@@ -2416,7 +2477,8 @@ installGameImageFallbacks(document);
       navigateMenuPage('messagesPanel');
       document.getElementById('sendMessageForm').style.display='flex';
       document.querySelector('.chat-shell').classList.add('chat-active');
-      void refreshMessages();
+      document.getElementById('messageThread').innerHTML='<div class="zelos-chat-loading"><span>Opening conversation</span><span class="loading-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span></div>';
+      void refreshMessages(true);
       if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
       window.zelosChatRefresh=setInterval(()=>{if(activeMessageUsername&&document.querySelector('.chat-shell').classList.contains('chat-active'))void refreshMessages();},1800);
       history.replaceState(null,'',location.pathname+'?chat='+encodeURIComponent(activeMessageUsername));
@@ -2436,6 +2498,9 @@ installGameImageFallbacks(document);
       }catch(err){notify(err.message,true);}
     }
     async function openMyProfile(){
+      const summary=document.getElementById('myProfileSummary');
+      summary.innerHTML='<div class="zelos-inline-loader"><span>Loading your profile</span><span class="loading-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span></div>';
+      document.getElementById('profileZpBalance').innerHTML='<span class="loading-dots" role="status" aria-label="Loading balance"><i></i><i></i><i></i></span>';
       try{
         const r=await api('/api/profiles/me/dashboard'),p=r.profile||{},o=r.overall||{},m=o.medals||{};
         const medalStrip=medals=>'<div class="profile-medals"><span class="medal gold-medal" title="Gold medals"><b aria-label="Gold medal">🥇</b><strong>'+safeText(medals.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b aria-label="Silver medal">🥈</b><strong>'+safeText(medals.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b aria-label="Bronze medal">🥉</b><strong>'+safeText(medals.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Trophies from monetary tournaments and leagues"><b>🏆</b><strong>'+safeText(o.trophies||0)+'</strong></span></div>';
@@ -2495,7 +2560,11 @@ installGameImageFallbacks(document);
         choiceSets.forEach(set=>set.root.querySelectorAll('[data-choice-key]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.choiceKey===set.select.value))));
         document.getElementById('editCosmeticHint').textContent='Owned cosmetics available: '+cosmetics.filter(item=>item.owned).length+'. New selections are free; unowned items stay locked until purchased in the Store.';
         form.hidden=true;
-      }catch(err){notify(err.message,true);}
+      }catch(err){
+        summary.innerHTML='<div class="zelos-inline-error">Your profile could not be loaded. <button type="button" class="quiet-button" id="retryMyProfile">Try again</button></div>';
+        document.getElementById('retryMyProfile')?.addEventListener('click',()=>openMyProfile());
+        notify(err.message,true);
+      }
     }
     document.getElementById('profileBuyZp').addEventListener('click',()=>openWalletPanel());
     document.getElementById('shareMyProfile').addEventListener('click',()=>shareProfile(state.user?.username||''));
@@ -2869,21 +2938,28 @@ installGameImageFallbacks(document);
     setInterval(checkIncomingDirectCalls,650);
 
     async function loadConversationList() {
+      const list=document.getElementById('conversationList');
+      if(!list.dataset.loaded)list.innerHTML='<div class="zelos-chat-loading"><span>Loading conversations</span><span class="loading-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span></div>';
       try {
         const result = await api('/api/social/messages');
+        list.dataset.loaded='true';
         document.getElementById('conversationList').innerHTML = (result.conversations || []).map(c =>
           '<button type="button" class="conversation-item '+(Number(c.unread_count)>0?'has-unread':'')+'" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><img class="conversation-avatar" loading="lazy" decoding="async" src="'+safeText(c.avatar_url||'/default-avatar.svg')+'" alt="'+safeText(c.display_name||c.username)+' profile picture" onerror="this.onerror=null;this.src=&quot;/default-avatar.svg&quot;"><span class="conversation-copy"><strong><span class="username-link" data-profile-username="'+safeText(c.username)+'">' + safeText(c.display_name||c.username) + '</span>'+(Number(c.unread_count)>0?'<span class="conversation-unread">'+Math.min(99,Number(c.unread_count))+'</span>':'')+'</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></span></button>'
         ).join('') || '<p class="auth-note">No conversations yet. Search a username to start.</p>';
         document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click',()=>openChatWith(btn.dataset.username)));
       } catch(err) { notify(err.message,true); }
     }
-    async function refreshMessages() {
+    let messageRefreshSequence=0;
+    async function refreshMessages(showLoading=false) {
       if (!activeMessageUsername) return;
+      const requestedUsername=activeMessageUsername,sequence=++messageRefreshSequence;
+      if(showLoading)document.getElementById('messageThread').innerHTML='<div class="zelos-chat-loading"><span>Loading messages</span><span class="loading-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span></div>';
       try {
         const [result,presence]=await Promise.all([
           api('/api/social/messages/'+encodeURIComponent(activeMessageUsername)),
           api('/api/social/presence/'+encodeURIComponent(activeMessageUsername)).catch(()=>({online:false,typing:false}))
         ]);
+        if(sequence!==messageRefreshSequence||requestedUsername!==activeMessageUsername)return;
         document.querySelector('#chatPeer .peer-name').innerHTML='<button type="button" class="username-link" data-profile-username="'+safeText(result.peer.username)+'">'+safeText(result.peer.display_name)+' · @'+safeText(result.peer.username)+'</button><span class="peer-status '+(presence.online?'online':'')+'">'+(presence.typing?'typing…':presence.online?'online':'offline')+'</span>';
         renderChatSharedProfile(result.peer);
         document.getElementById('voiceCallButton').disabled=false;document.getElementById('videoCallButton').disabled=false;
@@ -2901,7 +2977,13 @@ installGameImageFallbacks(document);
         document.getElementById('messageThread').scrollTop=document.getElementById('messageThread').scrollHeight;
         // Opening a conversation marks its incoming messages and message alerts read on the server.
         // Refresh the menu counters after that read operation has completed.
-      } catch(err) { notify(err.message,true); }
+      } catch(err) {
+        if(sequence===messageRefreshSequence&&requestedUsername===activeMessageUsername&&showLoading){
+          document.getElementById('messageThread').innerHTML='<div class="zelos-inline-error">Messages could not be loaded. <button type="button" class="quiet-button" id="retryChatMessages">Try again</button></div>';
+          document.getElementById('retryChatMessages')?.addEventListener('click',()=>refreshMessages(true));
+        }
+        notify(err.message,true);
+      }
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
     document.getElementById('chatBackButton').addEventListener('click',()=>document.querySelector('.chat-shell').classList.remove('chat-active'));
@@ -2927,7 +3009,7 @@ installGameImageFallbacks(document);
       thread.scrollTop=thread.scrollHeight;
       input.value='';
       const submit=e.submitter||document.querySelector('#sendMessageForm button[type="submit"]');
-      if(submit)submit.disabled=true;
+      if(submit)setButtonLoading(submit,true);
       try {
         const result=await api('/api/social/messages/'+encodeURIComponent(recipient),{method:'POST',body:JSON.stringify({body})});
         optimistic.dataset.messageId=result.message.id;
@@ -2940,7 +3022,7 @@ installGameImageFallbacks(document);
         if(!input.value)input.value=body;
         notify(err.message||'Message could not be sent. Your text has been restored.',true);
       } finally {
-        if(submit)submit.disabled=false;
+        if(submit)setButtonLoading(submit,false);
       }
     });
     document.getElementById('publishStreamForm').addEventListener('submit', async (e) => {
