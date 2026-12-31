@@ -1466,6 +1466,82 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       #messagesPanel .chat-peer .chat-call-actions{justify-content:flex-start!important}
     }
 
+
+    /* Light theme: apply the selected mode to the complete interface, not only the page background. */
+    html[data-theme="light"]{
+      color-scheme:light;
+      --bg-base:#f4f6fb;--bg-surface:#ffffff;--bg-card:#ffffff;--bg-card-hover:#eef2f8;
+      --bg-navy:#e8edf6;--border:#d9deea;--text-primary:#202638;--text-secondary:#566176;--text-muted:#667085;
+    }
+    html[data-theme="light"] body{background:#f4f6fb!important;background-image:linear-gradient(180deg,#f8f9fc 0%,#eef1f7 100%)!important;color:#202638!important}
+    html[data-theme="light"] :is(.panel,.card,.stat-card,.scheduled-game-card,.challenge-result-panel,.auth-card,.auth-panel,.event-card,.tournament-card,.game-card,.profile-card,.settings-card,.wallet-history-row,.conversation-item,.chat-sidebar,.chat-main,.chat-peer,.chat-compose,.chat-thread,.conversation-list,.chat-search,.leaderboard-row,.match-card,.match-stream-choice,.menu-panel,.profile-menu,.notification-item,.modal-card,.modal-content){
+      background-color:#fff!important;color:#202638!important;border-color:#d9deea!important;box-shadow:0 5px 20px rgba(31,42,68,.06);
+    }
+    html[data-theme="light"] :is(.card-body,.panel-body,.chat-thread,.conversation-list,.chat-search,.chat-compose,.chat-peer,.chat-sidebar,.chat-main){background-color:#f8f9fc!important;color:#202638!important}
+    html[data-theme="light"] :is(h1,h2,h3,h4,h5,h6,p,label,small,.card-meta,.auth-note,.brand-sub,.section-subtitle,.conversation-item strong,.conversation-item small,.chat-peer .peer-name,.wallet-history-reason,.wallet-history-row time,.menu-panel button,.profile-menu button,.nav-link,.quiet-button){color:#344054!important}
+    html[data-theme="light"] :is(.field-input,.field-select,input,select,textarea){background:#fff!important;color:#202638!important;border-color:#cbd3e1!important}
+    html[data-theme="light"] :is(.nav-link.active,.category-tab.active,.tab-button.active){background:var(--gold-soft)!important;color:#202638!important;border-color:var(--gold)!important}
+    html[data-theme="light"] :is(.chat-bubble.theirs,.conversation-item:hover,.menu-panel button:hover,.profile-menu button:hover){background:#e9edf5!important;color:#202638!important}
+    html[data-theme="light"] .chat-bubble.mine{background:#d7f5e6!important;color:#164b35!important}
+    html[data-theme="light"] :is(.is-debit,.wallet-history-amount.is-debit){color:#dc2626!important}
+    html[data-theme="light"] :is(.is-credit,.wallet-history-amount.is-credit){color:#15803d!important}
+    html[data-theme="light"] :is(.live-badge,.status-live,.badge-live){color:#b91c1c!important}
+    html[data-theme="light"] .navbar{background:rgba(255,255,255,.98)!important;border-bottom-color:#d9deea!important}
+    html[data-theme="light"] .profile-chip,html[data-theme="light"] .zp-pill{background:#fff!important;color:var(--gold)!important;border-color:var(--gold)!important}
+    html[data-theme="light"] .btn-gold{color:#111827!important;background:var(--zelos-accent-gradient)!important}
+    html[data-theme="light"] #messagesPanel .chat-shared-profile{display:none!important}
+
+    /* Messages fill the viewport below the app navigation bar. */
+    #messagesPanel.is-open{
+      position:fixed!important;top:76px!important;right:0!important;bottom:0!important;left:0!important;
+      z-index:35!important;display:flex!important;flex-direction:column!important;
+      width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;
+      padding:12px 16px max(12px,env(safe-area-inset-bottom))!important;overflow:hidden!important;border-radius:0!important;
+    }
+    #messagesPanel.is-open>.chat-shell{
+      display:grid!important;grid-template-columns:minmax(240px,300px) minmax(0,1fr)!important;
+      flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:hidden!important;
+    }
+    #messagesPanel.is-open>.chat-heading{flex:0 0 auto!important}
+    #messagesPanel .chat-shared-profile{display:none!important}
+    #messagesPanel .chat-peer{
+      display:grid!important;grid-template-columns:40px minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;
+      min-height:54px!important;padding:7px 10px!important;border-bottom:1px solid var(--border)!important;
+    }
+    #messagesPanel .chat-peer .chat-back{
+      display:inline-flex!important;align-items:center!important;justify-content:center!important;width:36px!important;height:36px!important;
+      min-width:36px!important;min-height:36px!important;padding:0!important;border:1px solid var(--border-strong)!important;
+      border-radius:11px!important;background:var(--bg-card-hover)!important;color:var(--text-primary)!important;font-size:23px!important;
+    }
+    #messagesPanel .chat-peer .peer-name{min-width:0!important;display:flex!important;align-items:center!important}
+    #messagesPanel .chat-peer-identity{display:flex;align-items:center;gap:9px;min-width:0}
+    #messagesPanel .chat-peer-identity strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #messagesPanel .chat-peer-avatar{width:36px;height:36px;object-fit:cover;border:2px solid var(--shared-frame,var(--gold));border-radius:var(--shared-radius,50%);clip-path:var(--shared-clip,none);flex:0 0 auto}
+    #messagesPanel .chat-peer-pet{width:28px;height:28px;object-fit:contain;flex:0 0 auto}
+    #messagesPanel .chat-call-actions{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;width:auto!important}
+    #messagesPanel .chat-call-actions button{width:36px!important;height:36px!important;min-width:36px!important;padding:0!important;border-radius:10px!important;font-size:17px!important}
+    @media(max-width:760px){
+      #messagesPanel.is-open{top:66px!important;padding:0 0 max(0px,env(safe-area-inset-bottom))!important;border:0!important}
+      #messagesPanel.is-open>.chat-heading{padding:10px 13px!important;margin:0!important}
+      #messagesPanel.is-open>.chat-shell{
+        display:block!important;flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+        border:0!important;border-radius:0!important;
+      }
+      #messagesPanel .chat-sidebar{height:100%!important;min-height:0!important;max-height:none!important;overflow:hidden!important}
+      #messagesPanel .chat-search{flex:0 0 auto!important}
+      #messagesPanel .conversation-list{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important}
+      #messagesPanel .chat-main{display:none!important;width:100%!important;height:100%!important;min-height:0!important;overflow:hidden!important}
+      #messagesPanel .chat-shell.chat-active .chat-sidebar{display:none!important}
+      #messagesPanel .chat-shell.chat-active .chat-main{display:flex!important;flex-direction:column!important}
+      #messagesPanel.is-open:has(.chat-shell.chat-active)>.chat-heading{display:none!important}
+      #messagesPanel .chat-thread{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow-y:auto!important}
+      #messagesPanel .chat-compose{flex:0 0 auto!important;position:relative!important;bottom:auto!important;padding:8px 10px max(8px,env(safe-area-inset-bottom))!important}
+      #messagesPanel .chat-peer{grid-template-columns:38px minmax(0,1fr) auto!important;min-height:50px!important;padding:5px 8px!important}
+      #messagesPanel .chat-peer .chat-back{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important}
+      #messagesPanel .chat-peer-avatar{width:32px!important;height:32px!important}
+      #messagesPanel .chat-peer-pet{width:24px!important;height:24px!important}
+      #messagesPanel .chat-call-actions button{width:34px!important;height:34px!important;min-width:34px!important}
+    }
 </style>
 </head>
 <body>
@@ -1787,7 +1863,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div id="conversationList" class="conversation-list">No conversations yet.</div>
       </aside><section class="chat-main">
         <div class="chat-shared-profile" id="chatSharedProfile" hidden></div>
-        <div class="chat-peer" id="chatPeer"><button type="button" class="chat-back" id="chatBackButton" aria-label="Back to conversations" title="Back to conversations">←</button><span class="peer-name">Select a conversation</span><div class="chat-call-actions"><button type="button" class="quiet-button" id="voiceCallButton" title="Start voice call" disabled>☎ Voice</button><button type="button" class="quiet-button" id="videoCallButton" title="Start video call" disabled>▣ Video</button></div></div>
+        <div class="chat-peer" id="chatPeer"><button type="button" class="chat-back" id="chatBackButton" aria-label="Back to conversations" title="Back to conversations">←</button><span class="peer-name">Select a conversation</span><div class="chat-call-actions"><button type="button" class="quiet-button" id="voiceCallButton" aria-label="Start voice call" title="Start voice call" disabled>☎</button><button type="button" class="quiet-button" id="videoCallButton" aria-label="Start video call" title="Start video call" disabled>▣</button></div></div>
         <div id="messageThread" class="chat-thread" aria-live="polite">Choose a conversation to start messaging.</div>
         <form id="sendMessageForm" class="chat-compose" style="display:none;"><input id="messageBody" class="field-input" maxlength="4000" placeholder="Message" required><button class="btn-gold" type="submit">Send</button></form>
       </section></div>
@@ -1817,7 +1893,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
     <section class="panel menu-section" id="settingsPanel"><h3>Appearance</h3><p class="auth-note">Choose dark or light mode and combine any of 50 accent colours. Default accents are green, grey, pink and purple.</p>
       <div class="form-grid"><label class="auth-field"><span>Site language</span><select id="siteLanguage" class="field-select"><option value="en">English</option><option value="ar">Arabic</option><option value="bn">Bengali</option><option value="zh-CN">Chinese (Simplified)</option><option value="zh-TW">Chinese (Traditional)</option><option value="nl">Dutch</option><option value="fr">French</option><option value="de">German</option><option value="ha">Hausa</option><option value="hi">Hindi</option><option value="ig">Igbo</option><option value="id">Indonesian</option><option value="it">Italian</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="pl">Polish</option><option value="pt">Portuguese</option><option value="ru">Russian</option><option value="sw">Swahili</option><option value="es">Spanish</option><option value="th">Thai</option><option value="tr">Turkish</option><option value="ur">Urdu</option><option value="vi">Vietnamese</option><option value="yo">Yorùbá</option></select></label><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label></div><div id="google_translate_element" hidden></div><p class="auth-note">Changing this setting translates the site interface and dynamically loaded pages.</p>
-      <div class="auth-field"><span>Accent colours — choose from 50 available colours</span><p class="auth-note">Select one or more colours to create your own combination.</p><div class="theme-colours" id="themeColours" aria-label="50 accent colour choices"></div></div>
+      <div class="auth-field"><span>Accent colours — choose from 50 available colours</span><p class="auth-note">Select exactly three colours to create your own combination.</p><div class="theme-colours" id="themeColours" aria-label="50 accent colour choices"></div></div>
       <p class="auth-note" id="themePaymentNote">Unlock custom themes once for 10 ZP. After unlocking, all colours are available and you can change your three-colour combination whenever you like without paying again.</p>
       <div class="account-delete-actions" style="margin-top:12px"><button type="button" class="btn-gold" id="applyCustomThemeButton">Apply my three-colour theme</button><button type="button" class="account-delete-cancel" id="restoreDefaultThemeButton">Restore free default</button></div>
       <p class="auth-note" id="themePaymentStatus" role="status" aria-live="polite"></p>
@@ -3126,8 +3202,17 @@ installGameImageFallbacks(document);
       return '<label class="theme-colour" data-colour="'+name+'"><input type="checkbox" value="'+name+'"><i class="theme-swatch" style="background:'+hex+'"></i>'+label+'</label>';
     }).join('');
     function applyTheme(mode,accents){
-      const root=document.documentElement,first=accents[0];
-      root.dataset.theme=mode;root.dataset.accent=first;
+      const root=document.documentElement,first=accents[0],light=mode==='light';
+      root.dataset.theme=mode;root.dataset.accent=first;root.style.colorScheme=mode;document.body.dataset.theme=mode;
+      root.style.setProperty('--bg-base',light?'#f4f6fb':'#07090d');
+      root.style.setProperty('--bg-surface',light?'#ffffff':'#0d1117');
+      root.style.setProperty('--bg-card',light?'#ffffff':'#121721');
+      root.style.setProperty('--bg-card-hover',light?'#eef2f8':'#171e2b');
+      root.style.setProperty('--bg-navy',light?'#e8edf6':'#142038');
+      root.style.setProperty('--border',light?'#d9deea':'rgba(255,255,255,.08)');
+      root.style.setProperty('--text-primary',light?'#202638':'#f3f5f9');
+      root.style.setProperty('--text-secondary',light?'#566176':'#98a2b3');
+      root.style.setProperty('--text-muted','#667085');
       root.style.setProperty('--gold',palette[first]);root.style.setProperty('--gold-bright',palette[first]);
       root.style.setProperty('--gold-soft',palette[first]+'26');root.style.setProperty('--border-strong',palette[first]+'70');
       root.style.setProperty('--zelos-accent-gradient','linear-gradient(120deg,'+accents.map(colour=>palette[colour]).join(',')+')');
@@ -3525,9 +3610,9 @@ installGameImageFallbacks(document);
     function renderChatSharedProfile(peer){
       const equipped=peer.equipped_cosmetics||{},frame=chatFrameColors[equipped.frame]||'#a78bfa',pet=chatPetImages[equipped.pet]||'';
       const shape=equipped.shape==='shape-rounded-square'?'--shared-radius:17px;--shared-clip:none;':equipped.shape==='shape-hexagon'?'--shared-radius:0;--shared-clip:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);':'--shared-radius:50%;--shared-clip:none;';
-      const tags=[equipped.frame?equipped.frame.replace('frame-','')+' frame':'Default frame',equipped.shape?equipped.shape.replace('shape-','').replaceAll('-',' '):'Circle photo',equipped.pet?equipped.pet.replace('pet-',''):'No profile animal'];
-      document.getElementById('chatSharedProfile').innerHTML='<img class="chat-shared-avatar" style="--shared-frame:'+frame+';'+shape+'" src="'+safeText(peer.avatar_url||'/default-avatar.svg')+'" alt="'+safeText(peer.display_name||peer.username)+' profile picture"><div class="chat-shared-copy"><strong style="color:'+safeText(peer.username_color||'#f3f5f9')+'">'+safeText(peer.display_name||peer.username)+'</strong><small>@'+safeText(peer.username)+' · Shared profile</small><div class="chat-shared-tags">'+tags.map(t=>'<span>'+safeText(t)+'</span>').join('')+'</div></div>'+(pet?'<img class="chat-shared-pet" src="'+pet+'" alt="'+safeText(equipped.pet)+' profile animal">':'');
-      document.getElementById('chatSharedProfile').hidden=false;
+      const identity=document.querySelector('#chatPeer .peer-name');
+      identity.innerHTML='<span class="chat-peer-identity"><img class="chat-peer-avatar" style="--shared-frame:'+frame+';'+shape+'" src="'+safeText(peer.avatar_url||'/default-avatar.svg')+'" alt="'+safeText(peer.display_name||peer.username)+' profile picture"><strong>'+safeText(peer.display_name||peer.username)+'</strong>'+(pet?'<img class="chat-peer-pet" src="'+pet+'" alt="'+safeText(equipped.pet)+' pet">':'')+'</span>';
+      const shared=document.getElementById('chatSharedProfile');shared.hidden=true;shared.innerHTML='';
     }
 
     let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, screenShareStream=null, callPollHandle=null, incomingCallId=null, callAudioMuted=false, callSpeakerMuted=false, callCameraEnabled=true, callVideoSender=null, directCallPollBusy=false, callConnectTimer=null;
@@ -3801,7 +3886,7 @@ installGameImageFallbacks(document);
           api('/api/social/presence/'+encodeURIComponent(activeMessageUsername)).catch(()=>({online:false,typing:false}))
         ]);
         if(sequence!==messageRefreshSequence||requestedUsername!==activeMessageUsername)return;
-        document.querySelector('#chatPeer .peer-name').innerHTML='<button type="button" class="username-link" data-profile-username="'+safeText(result.peer.username)+'">'+safeText(result.peer.display_name)+' · @'+safeText(result.peer.username)+'</button><span class="peer-status '+(presence.online?'online':'')+'">'+(presence.typing?'typing…':presence.online?'online':'offline')+'</span>';
+        document.querySelector('#chatPeer .peer-name').textContent=safeText(result.peer.display_name||result.peer.username);
         renderChatSharedProfile(result.peer);
         document.getElementById('voiceCallButton').disabled=false;document.getElementById('videoCallButton').disabled=false;
         document.querySelector('.chat-shell').classList.add('chat-active');
