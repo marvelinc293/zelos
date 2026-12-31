@@ -242,7 +242,7 @@ router.get('/leaderboards', async (req, res) => {
        ORDER BY average_points_per_game DESC, elo_rating DESC, wins DESC LIMIT $1`,
       [limit]
     );
-    await awardFirstTimeOverallTopThree(overall.rows);
+    await awardFirstTimeOverallTopThree();
     return res.json({ leaderboard: rows.rows, overall: overall.rows });
   } catch (err) {
     return res.status(500).json({ error: 'Could not load leaderboards.' });
