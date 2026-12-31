@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zelos-pwa-v12';
+const CACHE_NAME = 'zelos-pwa-v13';
 const STATIC_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', event => {
@@ -50,11 +50,13 @@ self.addEventListener('push', event => {
     // Request the normal Android/browser notification sound and vibration.
     // The site cannot override the sound or heads-up policy chosen by Android.
     silent: false,
-    vibrate: [300, 120, 300, 120, 300],
+    vibrate: payload.call_id ? [700, 250, 700, 250, 700, 250, 700] : [300, 120, 300, 120, 300],
     renotify: true,
     // Ask supported browsers to keep the notification visible until dismissed.
     requireInteraction: true,
-    timestamp: Date.now()
+    timestamp: Date.now(),
+    category: payload.call_id ? 'call' : 'message',
+    dir: 'auto'
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
