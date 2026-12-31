@@ -179,7 +179,7 @@ router.get('/', async (req, res) => {
       `SELECT e.id, e.title, e.event_type, e.visibility, e.image_url, e.max_players,
               e.entry_fee, e.entry_zp_fee, e.guaranteed_prize_pool, e.escrow_funded, e.registration_deadline,
               e.starts_at, e.ends_at, e.status, e.is_featured, e.tier_rank, e.rules_text, e.round_submission_deadlines,
-              e.prize_mode, e.prize_details, e.prize_total, e.reward_type, e.competition_format, e.hosting_cost_zp, e.promoted_until, e.search_count, e.created_at,
+              e.prize_mode, e.prize_details, e.prize_total, e.reward_type, e.competition_format, e.game_type, e.hosting_cost_zp, e.promoted_until, e.search_count, e.created_at,
               g.id AS game_id, g.name AS game_name, g.category AS game_category,
               '/api/games/art/' || g.slug || '?type=logo&v=8' AS game_icon_asset,
               '/api/games/art/' || g.slug || '?type=cover&v=8' AS game_cover_asset,
@@ -254,6 +254,7 @@ router.post(
     try {
       const {
         title,
+        game_type,
         access_code,
         game_id,
         event_type,
@@ -280,6 +281,7 @@ router.post(
       } = req.body || {};
 
       const cleanTitle = String(title || '').trim();
+      const cleanGameType = String(game_type || '').trim().slice(0, 120);
       const gameIdNum = Number.parseInt(game_id, 10);
       const maxPlayersNum = Number.parseInt(max_players, 10);
       const tierNum = Number.parseInt(tier_rank || '1', 10);
@@ -331,7 +333,7 @@ router.post(
         return res.status(400).json({ error: 'Prize total does not match the three prize amounts.' });
       }
 
-      if (!cleanTitle || !cleanRules || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at ) {
+      if (!cleanTitle || !cleanGameType || !cleanRules || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at ) {
         return res.status(400).json({ error: 'Missing required event fields.' });
       }
       const startMs = new Date(starts_at).getTime();
@@ -424,14 +426,14 @@ router.post(
              entry_fee, guaranteed_prize_pool, escrow_funded,
              prize_mode, prize_details, prize_total, reward_type, entry_zp_fee, competition_format, hosting_cost_zp,
              registration_deadline, starts_at, ends_at, status, promoted_until,
-             replay_saving_enabled, replay_price, tier_rank, rules_text, round_submission_deadlines
+             replay_saving_enabled, replay_price, tier_rank, rules_text, round_submission_deadlines, game_type
            ) VALUES (
              $1, $2, $3, $4, $5, $6,
              $7::timestamptz, $8, $9, $10,
              $11, $12, FALSE,
              $13, $14::jsonb, $15, $16, $17, $18::jsonb, $19,
              $20::timestamptz, $21::timestamptz, $22::timestamptz, 'open', CASE WHEN $28 THEN $22::timestamptz ELSE NULL END,
-             $23, $24, $25, $26, $27::jsonb
+             $23, $24, $25, $26, $27::jsonb, $29
            ) RETURNING *`,
           [
             host.id,
@@ -462,6 +464,7 @@ router.post(
             cleanRules,
             JSON.stringify(roundDeadlines.map((item) => ({ round_number: Number(item.round_number), deadline_at: new Date(item.deadline_at).toISOString() }))),
             promoteToTop,
+            cleanGameType,
           ]
         );
 
