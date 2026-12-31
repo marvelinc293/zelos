@@ -7,6 +7,63 @@ import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
 
+async function recordConfirmedChallengeOutcome(client, challenge, scoreA, scoreB, winnerId) {
+  const participants = [challenge.challenger_id, challenge.challenged_id];
+  for (const userId of participants) {
+    const isWinner = Boolean(winnerId && winnerId === userId);
+    const isDraw = !winnerId;
+    await client.query(`
+      INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
+      VALUES ($1,$2,$3,$4,$5,0,100)
+      ON CONFLICT (user_id, game_id) DO UPDATE SET
+        wins = player_stats.wins + EXCLUDED.wins,
+        losses = player_stats.losses + EXCLUDED.losses,
+        draws = player_stats.draws + EXCLUDED.draws,
+        elo_rating = GREATEST(100, COALESCE(player_stats.elo_rating,100) +
+          CASE WHEN EXCLUDED.wins=1 THEN 10 WHEN EXCLUDED.draws=1 THEN 3 ELSE -5 END)
+    `, [userId, challenge.game_id, isWinner?1:0, winnerId&&!isWinner?1:0, isDraw?1:0]);
+  }
+  if (winnerId) {
+    await client.query(
+      "INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, 3, $2)",
+      [winnerId, 'Challenge victory reward: ' + challenge.id + ' (' + scoreA + '–' + scoreB + ')']
+    );
+  }
+  const jobs = [];
+  for (const userId of participants) {
+    const isWinner = Boolean(winnerId && winnerId === userId);
+    const isDraw = !winnerId;
+    const myScore = userId === challenge.challenger_id ? scoreA : scoreB;
+    const opponentScore = userId === challenge.challenger_id ? scoreB : scoreA;
+    const title = isDraw ? 'MATCH DRAW — ' + scoreA + '–' + scoreB
+      : isWinner ? '🏆 VICTORY! You won ' + myScore + '–' + opponentScore
+      : 'DEFEAT — ' + myScore + '–' + opponentScore;
+    const body = isDraw
+      ? 'Your challenge ended in a draw. The result is now recorded in your game statistics.'
+      : isWinner
+        ? 'Congratulations! Your challenge win has been recorded in your profile and game statistics. 3 ZP has been added to your balance.'
+        : 'Your challenge result has been recorded in your profile and game statistics. You can review your match history any time.';
+    await client.query(`
+      INSERT INTO notifications(user_id,type,title,message,body,data)
+      VALUES($1,'challenge_result',$2,$3,$3,$4::jsonb)
+    `, [userId, title, body, JSON.stringify({
+      challenge_id: challenge.id, result_status: 'completed', score_challenger: scoreA,
+      score_challenged: scoreB, winner_id: winnerId, outcome: isDraw?'draw':isWinner?'win':'loss',
+      zp_awarded: isWinner?3:0
+    })]);
+    jobs.push({userId,payload:{title,body,url:'/?scheduled-games',tag:'challenge-result-'+challenge.id}});
+  }
+  await client.query(`
+    INSERT INTO challenge_result_audit(challenge_id,actor_id,action,previous_state,new_state,reason)
+    VALUES($1,$2,'challenge_outcome_recorded',$3::jsonb,$4::jsonb,$5)
+  `, [challenge.id, winnerId || challenge.challenger_id,
+    JSON.stringify({result_status:'awaiting_opponent'}),
+    JSON.stringify({result_status:'completed',score_challenger:scoreA,score_challenged:scoreB,winner_id:winnerId,
+      stats_updated:true,zp_reward:winnerId?3:0}),
+    'Confirmed challenge outcome applied to both players’ game statistics; winner reward issued once.']);
+  return jobs;
+}
+
 async function acceptUnopposedChallengeResult(client, challenge, submission) {
   const scoreA=Number(submission.score_challenger),scoreB=Number(submission.score_challenged);
   const winnerId=scoreA>scoreB?challenge.challenger_id:scoreB>scoreA?challenge.challenged_id:null;
@@ -15,32 +72,13 @@ async function acceptUnopposedChallengeResult(client, challenge, submission) {
     SET result_status='completed',result_score_challenger=$1,result_score_challenged=$2,
         result_winner_id=$3,result_completed_at=NOW(),updated_at=NOW()
     WHERE id=$4 AND result_status='awaiting_opponent'
-    RETURNING id,result_score_challenger,result_score_challenged,result_winner_id
+    RETURNING id
   `,[scoreA,scoreB,winnerId,challenge.id]);
   if(!updated.rows[0])return null;
-  const nextState=updated.rows[0];
-  const body='Your opponent did not submit a matching result within three hours. The first submitted score ('+scoreA+'–'+scoreB+') has been accepted and recorded.';
-  await client.query(`
-    INSERT INTO challenge_result_audit(challenge_id,actor_id,action,previous_state,new_state,reason)
-    VALUES($1,$2,'unopposed_result_auto_accepted',$3::jsonb,$4::jsonb,$5)
-  `,[challenge.id,submission.submitted_by,
-    JSON.stringify({result_status:challenge.result_status}),
-    JSON.stringify({result_status:'completed',score_challenger:scoreA,score_challenged:scoreB,winner_id:winnerId}),
-    'Opponent did not submit a result within three hours; first submitted score accepted.']);
-  const jobs=[];
-  for(const userId of [challenge.challenger_id,challenge.challenged_id]){
-    const title='Challenge result accepted';
-    await client.query(`
-      INSERT INTO notifications(user_id,type,title,message,body,data)
-      VALUES($1,'challenge_result',$2,$3,$3,$4::jsonb)
-    `,[userId,title,body,JSON.stringify({challenge_id:challenge.id,result_status:'completed',
-      score_challenger:scoreA,score_challenged:scoreB,winner_id:winnerId,auto_accepted:true})]);
-    jobs.push({userId,payload:{title,body,url:'/?scheduled-games',tag:'challenge-result-'+challenge.id}});
-  }
+  const jobs=await recordConfirmedChallengeOutcome(client,challenge,scoreA,scoreB,winnerId);
   return {challenge_id:challenge.id,result_status:'completed',score_challenger:scoreA,
     score_challenged:scoreB,winner_id:winnerId,jobs};
 }
-
 export async function processChallengeResultDeadlines() {
   const due=await query(`
     SELECT c.id
@@ -598,18 +636,20 @@ router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
           submissions:submissions.rows.map(row=>({submitted_by:row.submitted_by,own_score:row.own_score,opponent_score:row.opponent_score}))}),
         aligned?'Both users submitted mirrored scores.':both?'Submitted scores do not align; result suspended.':'Waiting for the other user to submit.'
       ]);
-      const recipients=[challenge.challenger_id,challenge.challenged_id];
-      const jobs=[];
-      for(const userId of recipients){
-        const title=aligned?'Challenge result confirmed':both?'Challenge result suspended — scores differ':'Challenge result submitted';
-        const body=aligned?'Both submissions agree. The match result has been recorded.':both
-          ?'The submitted scorelines do not match. Check the two score submissions and correct yours before the result can be recorded.'
-          :'Your opponent must also submit their score and screenshot before the result can be confirmed.';
-        await client.query(`INSERT INTO notifications(user_id,type,title,message,body,data)
-          VALUES($1,'challenge_result',$2,$3,$3,$4::jsonb)`,
-          [userId,title,body,JSON.stringify({challenge_id:challenge.id,result_status:nextStatus,
-            submissions:submissions.rows.map(row=>({submitted_by:row.submitted_by,own_score:row.own_score,opponent_score:row.opponent_score}))})]);
-        jobs.push({userId,payload:{title,body,url:'/?scheduled-games',tag:'challenge-result-'+challenge.id}});
+      let jobs=[];
+      if(aligned) {
+        jobs=await recordConfirmedChallengeOutcome(client,challenge,scoreA,scoreB,winnerId);
+      } else {
+        for(const userId of [challenge.challenger_id,challenge.challenged_id]){
+          const title=both?'Challenge result suspended — scores differ':'Challenge result submitted';
+          const body=both
+            ?'The submitted scorelines do not match. The result is suspended; no win, loss or reward has been recorded.'
+            :'Your opponent must also submit their score and screenshot before the result can be confirmed.';
+          await client.query(`INSERT INTO notifications(user_id,type,title,message,body,data)
+            VALUES($1,'challenge_result',$2,$3,$3,$4::jsonb)`,
+            [userId,title,body,JSON.stringify({challenge_id:challenge.id,result_status:nextStatus})]);
+          jobs.push({userId,payload:{title,body,url:'/?scheduled-games',tag:'challenge-result-'+challenge.id}});
+        }
       }
       return {challenge_id:challenge.id,result_status:nextStatus,score_challenger:scoreA,
         score_challenged:scoreB,winner_id:winnerId,submissions:submissions.rows.map(row=>({
