@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zelos-pwa-v13';
+const CACHE_NAME = 'zelos-pwa-v14';
 const STATIC_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', event => {
@@ -52,8 +52,8 @@ self.addEventListener('push', event => {
     silent: false,
     vibrate: payload.call_id ? [700, 250, 700, 250, 700, 250, 700] : [300, 120, 300, 120, 300],
     renotify: true,
-    // Ask supported browsers to keep the notification visible until dismissed.
-    requireInteraction: true,
+    // Let Android/browser show a brief heads-up banner, then dismiss it naturally.
+    requireInteraction: false,
     timestamp: Date.now(),
     category: payload.call_id ? 'call' : 'message',
     dir: 'auto'
