@@ -225,7 +225,7 @@ router.get('/leaderboards', async (req, res) => {
        LEFT JOIN games g ON g.id = ps.game_id
        ${where}
        GROUP BY u.id, u.username, u.display_name, u.avatar_url, g.id, g.name
-       ORDER BY average_points_per_game DESC, elo_rating DESC, wins DESC
+       ORDER BY (SUM(ps.wins) * 3.0 + SUM(ps.draws)) / NULLIF(SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws),0) DESC, elo_rating DESC, wins DESC, lower(u.username) ASC
        LIMIT ${limitParam}`,
       params
     );
