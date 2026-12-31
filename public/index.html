@@ -918,7 +918,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     #myProfilePanel .chat-heading>button{background:#080d16;border:1px solid #46516a;color:#f0edfa}
     #myProfilePanel .chat-heading>button:hover{background:#151e2d;border-color:#8492ad}
     @media(max-width:480px){#myProfilePanel .profile-zp-panel{align-items:flex-start;flex-direction:column}#myProfilePanel .profile-zp-panel #profileBuyZp{width:100%}}
-</style>
+
+    /* Settings: clear hierarchy, aligned controls and a real gear icon in the menu. */
+    .menu-panel button[data-target="settingsPanel"]::before{content:"⚙";font-family:system-ui,sans-serif;font-size:19px;line-height:1}
+    #settingsPanel{display:none;gap:18px;padding:clamp(18px,3vw,28px);border-color:rgba(167,139,250,.28);background:linear-gradient(145deg,rgba(30,25,49,.96),rgba(15,19,29,.98) 58%)}
+    #settingsPanel.is-open{display:grid;grid-template-columns:minmax(0,1fr)}
+    #settingsPanel>h3{font-size:clamp(22px,3vw,28px);letter-spacing:-.4px;margin:0}
+    #settingsPanel>.auth-note{max-width:720px;line-height:1.65;margin-top:-10px}
+    #settingsPanel>.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
+    #settingsPanel>.form-grid>.auth-field{padding:15px;border:1px solid rgba(167,139,250,.2);border-radius:12px;background:rgba(7,10,17,.55);gap:9px}
+    #settingsPanel .field-select{width:100%;min-height:44px;background:#0b101a;border-color:#3b3d50;color:#f4f1ff}
+    #settingsPanel .theme-colours{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0;padding:14px;border:1px solid rgba(167,139,250,.2);border-radius:12px;background:rgba(7,10,17,.45)}
+    #settingsPanel .theme-colour{min-height:42px;justify-content:flex-start;padding:10px 12px;background:#171b28;border-color:#36384b;color:#f4f1ff;font-weight:650}
+    #settingsPanel .theme-colour input{accent-color:#a78bfa;width:16px;height:16px}
+    #settingsPanel .account-delete-actions{display:flex;gap:12px;flex-wrap:wrap;margin:0!important}
+    #settingsPanel .account-delete-actions button{min-height:44px;padding:11px 16px}
+    #settingsPanel #themePaymentStatus{min-height:20px;margin:0}
+    @media(max-width:620px){#settingsPanel{gap:15px}#settingsPanel>.form-grid{grid-template-columns:minmax(0,1fr)}#settingsPanel .account-delete-actions{display:grid;grid-template-columns:1fr}#settingsPanel .account-delete-actions button{width:100%}}
+
+  </style>
 </head>
 <body>
   <header class="navbar">
@@ -934,7 +952,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <button type="button" data-target="messagesPanel" data-icon="▱">Messages<span class="unread-badge" id="messagesUnreadBadge" hidden>0</span></button>
           <button type="button" data-target="notificationsPanel" data-icon="●">Notifications<span class="unread-badge" id="notificationsUnreadBadge" hidden>0</span></button>
           <button type="button" data-target="streamsPanel" data-icon="▷">Live streams</button>
-          <button type="button" data-target="settingsPanel" data-icon="Settings">Settings and appearance</button>
+          <button type="button" data-target="settingsPanel" data-icon="⚙" aria-label="Settings">Settings</button>
         </div>
       </div>
       <div class="brand">
