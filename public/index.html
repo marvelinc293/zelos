@@ -908,6 +908,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     /* Medal icons stay inside their circles; ZELOS Point amounts always lead with the coin and use gold. */
     .medal b{display:grid;place-items:center;overflow:hidden;flex:0 0 30px;width:30px;min-width:30px;max-width:30px;height:30px;padding:0;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;line-height:30px;text-align:center;font-size:22px}
     .zp-inline{display:inline-flex;align-items:center;gap:5px;color:#ffd34e;font-weight:800;white-space:nowrap;vertical-align:middle}.zp-inline img{width:18px;height:18px;object-fit:contain;flex:0 0 18px}.zp-pill #zpText{color:#ffd34e}.zp-balance-card>strong,#profileZpBalance{color:#ffd34e}
+    .store-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:16px 0}.store-item-card{display:flex;align-items:center;gap:12px;padding:14px;background:#0b1220;border:1px solid #35435a}.store-item-swatch{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.55);flex:0 0 38px}.store-item-info{display:grid;gap:4px;min-width:0;flex:1}.store-item-info strong{color:#f1f5fb}.store-item-action{background:#111c2d!important;border:1px solid #52627d!important;color:#f5f7fb!important}.store-item-action:disabled{opacity:.55}.store-load-error{padding:16px;background:#111827;border:1px solid #53627a;border-radius:12px;color:#e5e7eb}.store-load-error button{background:#18263a;border:1px solid #657894;color:#fff}
     /* Keep profile wallet controls directly beneath the five profile actions and use high-contrast dark buttons. */
     #myProfilePanel .profile-zp-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 0 18px;padding:16px 18px;background:#090e17;border:1px solid #39445a;border-radius:13px}
     #myProfilePanel .profile-zp-panel .auth-note{display:block;color:#c1cad8;font-weight:650;margin-bottom:5px}
@@ -1792,6 +1793,42 @@ installGameImageFallbacks(document);
     });
 
     function zpMarkup(value){return '<span class="zp-inline"><img src="/zp-coin.svg" alt="ZELOS Point coin"><span>'+safeText(value)+' ZP</span></span>';}
+
+    let storeLoadInFlight=null;
+    async function loadStoreItems(force=false){
+      if(!state.user){document.getElementById('storeItems').innerHTML='<p class="auth-note">Sign in to view ZELOS Store items.</p>';return;}
+      if(storeLoadInFlight)return storeLoadInFlight;
+      const container=document.getElementById('storeItems');
+      container.innerHTML='<p class="auth-note">Loading available cosmetics…</p>';
+      const controller=new AbortController();
+      const timer=window.setTimeout(()=>controller.abort(),12000);
+      storeLoadInFlight=(async()=>{
+        try{
+          const [catalogue,points]=await Promise.all([
+            api('/api/store/items',{signal:controller.signal}),
+            api('/api/points/history',{signal:controller.signal})
+          ]);
+          const items=Array.isArray(catalogue.items)?catalogue.items:[];
+          document.getElementById('storeZpBalance').innerHTML=zpMarkup(Number(points.balance||0));
+          if(!items.length){container.innerHTML='<p class="auth-note">There are no cosmetics available right now.</p>';return;}
+          container.innerHTML=items.map(item=>'<article class="panel store-item-card"><div class="store-item-swatch" style="background:'+safeText(item.color)+';box-shadow:0 0 18px '+safeText(item.color)+'66"></div><div class="store-item-info"><strong>'+safeText(item.name)+'</strong><span class="auth-note">'+safeText(item.tier)+' · '+zpMarkup(item.price)+'</span></div><button type="button" class="quiet-button store-item-action" data-item-key="'+safeText(item.key)+'" '+(!item.owned&&Number(points.balance||0)<Number(item.price)?'disabled':'')+'>'+(item.equipped?'Equipped':item.owned?'Equip':'Buy')+'</button></article>').join('');
+          container.querySelectorAll('.store-item-action').forEach(button=>button.addEventListener('click',async()=>{
+            const key=button.dataset.itemKey,owned=button.textContent.trim()!=='Buy';
+            button.disabled=true;
+            try{
+              const result=await api(owned?'/api/store/equip':'/api/store/purchase',{method:'POST',body:JSON.stringify({item_key:key})});
+              notify(owned?'Name colour equipped.':'Name colour purchased and equipped.');
+              await loadStoreItems(true);
+            }catch(error){notify(error.message||'Store action failed.',true);button.disabled=false;}
+          }));
+        }catch(error){
+          console.error('ZELOS Store catalogue failed:',error);
+          container.innerHTML='<div class="store-load-error"><p>Store items could not be loaded. '+(error.name==='AbortError'?'The request timed out.':'Please check your connection and try again.')+'</p><button type="button" class="quiet-button" id="retryStoreItems">Retry loading Store</button></div>';
+          document.getElementById('retryStoreItems')?.addEventListener('click',()=>loadStoreItems(true));
+        }finally{window.clearTimeout(timer);storeLoadInFlight=null;}
+      })();
+      return storeLoadInFlight;
+    }
     async function openWalletPanel(){
       if(!state.user){openAuth('login');return;}
       navigateMenuPage('walletPanel');
@@ -2170,6 +2207,7 @@ installGameImageFallbacks(document);
         openAuth('login');notify('Sign in to access this page.');return;
       }
       navigateMenuPage(btn.dataset.target);
+      if(btn.dataset.target==='storePanel')loadStoreItems(true);
     }));
     document.getElementById('browseTournamentsBtn').addEventListener('click', () => {
       activeTournamentCategory='latest';renderEvents();navigateMenuPage('eventsGrid');
