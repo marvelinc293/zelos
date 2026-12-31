@@ -51,7 +51,7 @@ async function recordConfirmedChallengeOutcome(client, challenge, scoreA, scoreB
       UPDATE player_stats SET
         wins = wins + $1, losses = losses + $2, draws = draws + $3,
         elo_rating = GREATEST(100, COALESCE(elo_rating,1200) +
-          CASE WHEN $1=1 THEN 10 WHEN $3=1 THEN 3 ELSE -5 END),
+          CASE WHEN $1=1 THEN 10 WHEN $3=1 THEN 5 ELSE 0 END),
         updated_at = NOW()
       WHERE user_id=$4 AND game_id=$5
     `, [isWinner?1:0, winnerId&&!isWinner?1:0, isDraw?1:0, userId, challenge.game_id]);
@@ -215,13 +215,16 @@ router.get('/leaderboards', async (req, res) => {
               g.id AS game_id, g.name AS game_name,
               SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
               SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
-              ROUND(AVG(ps.elo_rating))::int AS elo_rating
+              (SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws))::int AS matches,
+              ROUND((SUM(ps.wins) * 3.0 + SUM(ps.draws)) /
+                NULLIF(SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws),0), 2) AS average_points_per_game,
+              GREATEST(100, 100 + SUM(ps.wins) * 10 + SUM(ps.draws) * 5)::int AS elo_rating
        FROM player_stats ps
        JOIN users u ON u.id = ps.user_id
        LEFT JOIN games g ON g.id = ps.game_id
        ${where}
        GROUP BY u.id, u.username, u.display_name, u.avatar_url, g.id, g.name
-       ORDER BY points DESC, elo_rating DESC, wins DESC
+       ORDER BY average_points_per_game DESC, elo_rating DESC, wins DESC
        LIMIT ${limitParam}`,
       params
     );
@@ -229,10 +232,13 @@ router.get('/leaderboards', async (req, res) => {
       `SELECT u.id, u.username, u.display_name, u.avatar_url,
               SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
               SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
-              ROUND(AVG(ps.elo_rating))::int AS elo_rating
+              (SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws))::int AS matches,
+              ROUND((SUM(ps.wins) * 3.0 + SUM(ps.draws)) /
+                NULLIF(SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws),0), 2) AS average_points_per_game,
+              GREATEST(100, 100 + SUM(ps.wins) * 10 + SUM(ps.draws) * 5)::int AS elo_rating
        FROM player_stats ps JOIN users u ON u.id = ps.user_id
        GROUP BY u.id, u.username, u.display_name, u.avatar_url
-       ORDER BY points DESC, elo_rating DESC, wins DESC LIMIT $1`,
+       ORDER BY average_points_per_game DESC, elo_rating DESC, wins DESC LIMIT $1`,
       [limit]
     );
     return res.json({ leaderboard: rows.rows, overall: overall.rows });
