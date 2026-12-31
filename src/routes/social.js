@@ -212,7 +212,9 @@ router.get('/leaderboards', async (req, res) => {
     const where = gameId ? 'WHERE ps.game_id = $1' : 'WHERE ps.game_id IS NOT NULL';
     const limitParam = gameId ? '$2' : '$1';
     const rows = await query(
-      `SELECT u.id, u.username, u.display_name, u.avatar_url,
+      `SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
+              (SELECT COALESCE(jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key),'{}'::jsonb)
+                 FROM user_equipped_cosmetics uc WHERE uc.user_id=u.id) AS equipped_cosmetics,
               g.id AS game_id, g.name AS game_name,
               SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
               SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
@@ -231,7 +233,9 @@ router.get('/leaderboards', async (req, res) => {
       params
     );
     const overall = await query(
-      `SELECT u.id, u.username, u.display_name, u.avatar_url,
+      `SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
+              (SELECT COALESCE(jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key),'{}'::jsonb)
+                 FROM user_equipped_cosmetics uc WHERE uc.user_id=u.id) AS equipped_cosmetics,
               SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
               SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
               (SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws))::int AS matches,
