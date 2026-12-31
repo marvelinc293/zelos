@@ -16,6 +16,7 @@ import socialRoutes from './routes/social.js';
 import notificationRoutes from './routes/notifications.js';
 import assistantRoutes from './routes/assistant.js';
 import liveStreamRoutes, { expireLiveMatchStreams } from './routes/liveStreams.js';
+import activityCodeRoutes from './routes/activityCodes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,6 +63,7 @@ app.use('/api/social', socialRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/assistant', assistantRoutes);
 app.use('/api/live-streams', liveStreamRoutes);
+app.use('/api/activity-codes', activityCodeRoutes);
 
 app.get('*', (_req, res) => {
   return res.sendFile(path.join(publicDir, 'index.html'));
