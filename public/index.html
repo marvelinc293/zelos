@@ -1951,7 +1951,7 @@ installGameImageFallbacks(document);
         }
         if(res.activity_type==='event')await openEventDetails(res.event_id,code);
         else if(res.activity_type==='match')await openEventDetails(res.event_id,code);
-        else notify('Live stream found. Open Live Streaming to watch it.');
+        else {navigateMenuPage('streamsPanel');await loadLiveMatchStreams(res.stream_id);}
         document.getElementById('codeInput').value='';
       } catch(err){notify(err.message||'No active event or activity was found under this code.',true);}
     });
@@ -2450,7 +2450,7 @@ installGameImageFallbacks(document);
       const profile=document.getElementById('profileMenu'),auth=document.getElementById('authBtn');
       if(profile&&!profile.hidden&&!profile.contains(event.target)&&!auth.contains(event.target))profile.hidden=true;
     });
-    async function loadLiveMatchStreams(){
+    async function loadLiveMatchStreams(focusStreamId=null){
       const target=document.getElementById('liveMatchStreamsResults');if(!target)return;
       target.innerHTML='<p class="auth-note">Loading live match broadcasts…</p>';
       try{
@@ -2470,6 +2470,7 @@ installGameImageFallbacks(document);
             button.disabled=true;
           }catch(err){button.disabled=false;button.textContent='Watch live';notify(err.message||'Could not join the live stream.',true);}
         }));
+        if(focusStreamId){const focused=target.querySelector('[data-stream-id="'+CSS.escape(String(focusStreamId))+'"]');if(focused)focused.click();else notify('That stream is no longer live.',true);}
       }catch(err){target.innerHTML='<p class="auth-note">Could not load live match broadcasts.</p>';}
     }
     async function loadScheduledGames(){
