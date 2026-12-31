@@ -34,13 +34,13 @@ const HOSTING_PRICES = {
 function competitionFormatOptions(game) {
   const name = String(game?.name || '').toLowerCase();
   const category = String(game?.category || '').toLowerCase();
-  if (category.includes('football') || ['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x => name.includes(x))) {
+  if (category.includes('football') || name.includes('dls') || ['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x => name.includes(x))) {
     return [
       { id: 'single_match', label: 'Single match (1v1 or game-supported teams)' },
-      { id: 'home_away_aggregate', label: 'Home and away — aggregate score' },
-      { id: 'league_table', label: 'League table — round robin' },
-      { id: 'groups_knockout', label: 'Group stage followed by knockout' },
-      { id: 'single_elimination', label: 'Single-elimination bracket' },
+      { id: 'home_away_aggregate', label: 'Knockout tournament — First leg + Second leg (aggregate score)' },
+      { id: 'league_table', label: 'League — Round-robin table' },
+      { id: 'groups_knockout', label: 'League stage followed by knockout stage' },
+      { id: 'single_elimination', label: 'Knockout tournament — Single-elimination bracket' },
     ];
   }
   if (name.includes('pubg') || name.includes('free fire') || name.includes('fortnite') || name.includes('apex') || name.includes('blood strike')) {
@@ -109,7 +109,9 @@ function scheduleRoundsWithAI({ startsAt, endsAt, maxPlayers, eventType, formatI
   const players = Math.max(2, Number(maxPlayers) || 2);
   const knockoutRounds = Math.max(1, Math.ceil(Math.log2(players)));
   let rounds = knockoutRounds;
-  if (/round_robin|league/.test(String(formatId || '')) || eventType === 'league') {
+  if (/home_away_aggregate/.test(String(formatId || ''))) {
+    rounds = 2; // First leg and second leg, with one aggregate result.
+  } else if (/round_robin|league/.test(String(formatId || '')) || eventType === 'league') {
     rounds = players % 2 === 0 ? players - 1 : players;
   } else if (/swiss/.test(String(formatId || ''))) {
     rounds = Math.max(1, Math.ceil(Math.log2(players)) + 1);
