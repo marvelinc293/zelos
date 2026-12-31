@@ -2599,7 +2599,7 @@ installGameImageFallbacks(document);
       void refreshMessages(true);
       if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
       window.zelosChatRefresh=setInterval(()=>{if(activeMessageUsername&&document.querySelector('.chat-shell').classList.contains('chat-active'))void refreshMessages();},3500);
-      history.replaceState(null,'',location.pathname+'?chat='+encodeURIComponent(activeMessageUsername));
+      // Keep chat selection transient; reopening the site should start on Home.
     }
     async function shareProfile(username){
       const url=location.origin+'/profile/'+encodeURIComponent(username);
@@ -3224,8 +3224,6 @@ installGameImageFallbacks(document);
       if(arenas?.textContent.includes('Loading')) arenas.innerHTML='<div class="carousel-empty">Game arenas are taking longer than expected. <button type="button" class="quiet-button" onclick="location.reload()">Retry</button></div>';
     }, 8000);
     init().then(()=>{
-      const requestedChat=new URLSearchParams(window.location.search).get('chat');
-      if(requestedChat&&state.user)openChatWith(requestedChat);
       const profileMatch=window.location.pathname.match(/^\/profile\/([A-Za-z0-9_]{3,32})\/?$/);
       if(profileMatch){
         document.getElementById('viewProfileUsername').value=profileMatch[1];
