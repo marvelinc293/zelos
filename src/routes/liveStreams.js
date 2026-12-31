@@ -91,6 +91,23 @@ router.post('/broadcasts/:id/published', requireAuth, async (req,res)=>{
   }catch(err){return res.status(500).json({error:'Could not publish the broadcast.'});}
 });
 
+router.post('/broadcasts/:id/cancel', requireAuth, async (req,res)=>{
+  try{
+    const refunded=await withTransaction(async client=>{
+      const found=await client.query("SELECT * FROM private.live_broadcasts WHERE id=$1 AND host_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
+      const stream=found.rows[0];
+      if(!stream||stream.status!=='active'||stream.published_at||stream.refunded_at||new Date(stream.created_at).getTime()<Date.now()-3*60*1000)return null;
+      await client.query("UPDATE private.live_broadcasts SET status='ended',ended_at=NOW(),refunded_at=NOW() WHERE id=$1",[stream.id]);
+      await client.query("INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,1,'ZELOS broadcast setup refund')",[req.user.id]);
+      const balance=await client.query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
+      return {room_name:stream.room_name,balance:Number(balance.rows[0].balance)};
+    });
+    if(!refunded)return res.status(409).json({error:'This broadcast is no longer eligible for an automatic setup refund.'});
+    if(configured())await livekitApi().room.deleteRoom(refunded.room_name).catch(()=>null);
+    return res.json({ok:true,refunded:true,balance:refunded.balance});
+  }catch(err){console.error('ZELOS broadcast setup refund failed:',err?.message||err);return res.status(500).json({error:'Could not refund failed broadcast setup.'});}
+});
+
 router.post('/broadcasts/:id/end', requireAuth, async (req,res)=>{
   try{
     const ended=await query("UPDATE private.live_broadcasts SET status='ended',ended_at=NOW() WHERE id=$1 AND host_id=$2 AND status='active' RETURNING room_name",[req.params.id,req.user.id]);
