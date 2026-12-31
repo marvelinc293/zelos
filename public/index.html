@@ -1394,6 +1394,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <button class="btn-gold" type="submit">View live streams</button>
       </form>
       <div id="streamResults" class="card-meta"></div>
+      <div class="toolbar"><h4>Live ZELOS match broadcasts</h4><button type="button" class="quiet-button" id="refreshLiveMatchStreams">Refresh live matches</button></div>
+      <div id="liveMatchStreamsResults" class="card-meta"></div>
     </section>
   </main>
 
@@ -2409,6 +2411,28 @@ installGameImageFallbacks(document);
       const profile=document.getElementById('profileMenu'),auth=document.getElementById('authBtn');
       if(profile&&!profile.hidden&&!profile.contains(event.target)&&!auth.contains(event.target))profile.hidden=true;
     });
+    async function loadLiveMatchStreams(){
+      const target=document.getElementById('liveMatchStreamsResults');if(!target)return;
+      target.innerHTML='<p class="auth-note">Loading live match broadcasts…</p>';
+      try{
+        const result=await api('/api/live-streams/active');
+        const streams=result.streams||[];
+        target.innerHTML=streams.length?streams.map(s=>'<article class="scheduled-game-card"><h4>'+safeText(s.game_name||'Live match')+'</h4><p>Streaming by @'+safeText(s.host_username)+'</p><p>'+safeText(String(s.duration_minutes))+' minute broadcast</p><div class="match-stream-view" id="watch-stream-'+safeText(s.id)+'"></div><button type="button" class="btn-gold watch-match-stream" data-stream-id="'+safeText(s.id)+'">Watch live</button></article>').join(''):'<p class="auth-note">No ZELOS match broadcasts are live right now.</p>';
+        target.querySelectorAll('.watch-match-stream').forEach(button=>button.addEventListener('click',async()=>{
+          button.disabled=true;button.textContent='Connecting…';
+          try{
+            const lk=await import('https://esm.sh/livekit-client@2.26.3');
+            const data=await api('/api/live-streams/'+encodeURIComponent(button.dataset.streamId)+'/token');
+            const room=new lk.Room({adaptiveStream:true,dynacast:true});
+            const container=document.getElementById('watch-stream-'+button.dataset.streamId);
+            room.on(lk.RoomEvent.TrackSubscribed,(track)=>{const media=track.attach();media.style.width='100%';media.style.maxHeight='420px';media.style.objectFit='contain';media.style.background='#000';container.appendChild(media);});
+            await room.connect(data.livekit_url,data.token);
+            button.textContent='Watching live';
+            button.disabled=true;
+          }catch(err){button.disabled=false;button.textContent='Watch live';notify(err.message||'Could not join the live stream.',true);}
+        }));
+      }catch(err){target.innerHTML='<p class="auth-note">Could not load live match broadcasts.</p>';}
+    }
     async function loadScheduledGames(){
       const list=document.getElementById('scheduledGamesList');
       if(!state.user){list.innerHTML='<p class="auth-note">Sign in to view your scheduled games.</p>';return;}
@@ -2434,7 +2458,8 @@ installGameImageFallbacks(document);
           }).join('');
           const resultLine=status==='completed'?'<p><strong>Confirmed score (you–opponent):</strong> '+safeText(String(isChallenger?c.result_score_challenger:c.result_score_challenged)+'–'+String(isChallenger?c.result_score_challenged:c.result_score_challenger))+'</p>':'';
           const form=status==='completed'?'':('<form class="challenge-result-form" data-challenge-id="'+safeText(c.id)+'" enctype="multipart/form-data"><div class="match-score-fields"><label>Your score<input name="own_score" type="number" min="0" max="999" inputmode="numeric" required value="'+(mySub?safeText(mySub.own_score):'')+'"></label><label>Opponent score<input name="opponent_score" type="number" min="0" max="999" inputmode="numeric" required value="'+(mySub?safeText(mySub.opponent_score):'')+'"></label></div><label class="match-evidence-label">Upload screenshot proof<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label><button class="btn-gold" type="submit">'+(mySub?'Correct and resubmit result':'Review and submit result')+'</button><small>Both players must submit the score from their own perspective. Your opponent’s scores must be the reverse of yours for automatic confirmation.</small></form>');
-          return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p><section class="challenge-result-panel"><h5>Match result</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+form+'</section></article>';
+          const streamControls='<section class="challenge-result-panel match-play-panel"><h5>Play this match</h5><button type="button" class="btn-gold play-match-now" data-challenge-id="'+safeText(c.id)+'">Play this match now</button><div class="match-stream-choice" hidden><p>Choose whether to broadcast this match publicly. Streaming is optional.</p><button type="button" class="quiet-button play-no-stream">Play without streaming</button><label>Streaming duration<select class="field-select stream-duration"><option value="5">5 minutes — 1 ZP</option><option value="10">10 minutes — 2 ZP</option><option value="15">15 minutes — 3 ZP</option><option value="20">20 minutes — 4 ZP</option></select></label><button type="button" class="btn-gold start-match-stream" data-challenge-id="'+safeText(c.id)+'">Stream match</button><p class="auth-note match-stream-status" role="status"></p></div></section>';
+          return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p>'+streamControls+'<section class="challenge-result-panel"><h5>Match result</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+form+'</section></article>';
         }).join(''):'<p class="auth-note">No accepted challenges are scheduled yet. When a player accepts your challenge, it will appear here.</p>';
         list.querySelectorAll('.challenge-result-form').forEach(form=>form.addEventListener('submit',async event=>{
           event.preventDefault();
@@ -2444,9 +2469,62 @@ installGameImageFallbacks(document);
             await loadScheduledGames();
           }catch(err){notify(err.message||'Could not submit result.',true);button.disabled=false;button.textContent='Review and submit result';}
         }));
+        list.querySelectorAll('.play-match-now').forEach(button=>button.addEventListener('click',()=>{
+          button.hidden=true;button.parentElement.querySelector('.match-stream-choice').hidden=false;
+        }));
+        list.querySelectorAll('.play-no-stream').forEach(button=>button.addEventListener('click',()=>{
+          button.closest('.match-stream-choice').hidden=true;
+          button.closest('.match-play-panel').querySelector('.play-match-now').hidden=false;
+          notify('You can play without streaming. No ZP has been charged.');
+        }));
+        list.querySelectorAll('.start-match-stream').forEach(button=>button.addEventListener('click',async()=>{
+          const panel=button.closest('.match-play-panel'),status=panel.querySelector('.match-stream-status');
+          const minutes=Number(panel.querySelector('.stream-duration').value);
+          button.disabled=true;status.textContent='Preparing secure screen capture…';
+          let capture=null,room=null,streamId=null;
+          try{
+            if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser cannot capture the screen. Use the ZELOS Android app for native Android screen sharing when available, or a supported desktop browser.');
+            const lk=await import('https://esm.sh/livekit-client@2.26.3');
+            capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+            const started=await api('/api/live-streams/challenges/'+encodeURIComponent(button.dataset.challengeId)+'/start',{method:'POST',body:JSON.stringify({minutes})});
+            streamId=started.stream.id;
+            room=new lk.Room({adaptiveStream:true,dynacast:true});
+            await room.connect(started.livekit_url,started.token);
+            const screenTrack=capture.getVideoTracks()[0];
+            await room.localParticipant.publishTrack(screenTrack,{source:lk.Track.Source.ScreenShare});
+            const view=document.createElement('div');view.className='match-stream-view';view.innerHTML='<p><strong>Live match stream is active.</strong></p><video autoplay muted playsinline style="width:100%;max-height:360px;object-fit:contain;background:#000;border-radius:12px"></video><p class="auth-note stream-countdown"></p><button type="button" class="quiet-button stop-match-stream">Stop streaming</button>';
+            panel.appendChild(view);
+            const preview=view.querySelector('video');preview.srcObject=capture;
+            const countdown=view.querySelector('.stream-countdown');
+            const expiresAt=new Date(started.stream.expires_at).getTime();
+            let timer=setInterval(async()=>{
+              const left=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));
+              countdown.textContent='Time remaining: '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' · '+started.stream.zp_cost+' ZP charged';
+              if(left<=0){clearInterval(timer);await stopStream();}
+            },1000);
+            const stopStream=async()=>{
+              clearInterval(timer);capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
+              await api('/api/live-streams/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);
+              view.remove();notify('Match streaming ended.');await loadLiveMatchStreams();
+            };
+            view.querySelector('.stop-match-stream').addEventListener('click',stopStream);
+            screenTrack.onended=stopStream;
+            status.textContent='Broadcast is live. Share it from the Live streams page.';
+            notify('Match stream started. '+started.stream.zp_cost+' ZP charged for '+minutes+' minutes.');
+            button.hidden=true;
+          }catch(err){
+            capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
+            if(streamId)await api('/api/live-streams/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);
+            status.textContent=err.message||'Could not start streaming.';
+            button.disabled=false;
+            notify(status.textContent,true);
+          }
+        }));
+
       }catch(err){list.innerHTML='<p class="auth-note">Could not load scheduled games. <button type="button" class="quiet-button" id="retryScheduledGames">Retry</button></p>';document.getElementById('retryScheduledGames')?.addEventListener('click',loadScheduledGames);}
     }
     document.getElementById('refreshScheduledGames')?.addEventListener('click',loadScheduledGames);
+    document.getElementById('refreshLiveMatchStreams')?.addEventListener('click',loadLiveMatchStreams);
     function navigateMenuPage(target) {
       const homeIds=['tournamentCategories','eventsGrid','eventDetailsPanel'];
       document.querySelectorAll('.menu-section').forEach(section=>section.classList.remove('is-open','page-hidden'));
@@ -2469,6 +2547,7 @@ installGameImageFallbacks(document);
       document.getElementById('menuToggle').setAttribute('aria-expanded','false');
       if(target==='messagesPanel'&&state.user){loadConversationList();refreshNotifications();}
       if(target==='notificationsPanel'&&state.user){refreshNotifications();}
+      if(target==='streamsPanel'&&state.user){loadLiveMatchStreams();}
       if(target==='scheduledGamesPanel'&&state.user){loadScheduledGames();}
       window.scrollTo({top:0,behavior:'smooth'});
     }
