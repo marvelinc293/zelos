@@ -137,9 +137,9 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
   try {
     const [user,stats,points,wallet,income,gameMedals,allMedals,favorites,equipped] = await Promise.all([
       query('SELECT id,username,display_name,email,avatar_url,gender,country,phone_number,whatsapp_number,username_color,created_at FROM users WHERE id=$1',[req.user.id]),
-      query(`SELECT ps.game_id,g.name AS game_name,ps.wins,ps.losses,ps.draws,ps.points,ps.elo_rating
+      query(`SELECT ps.game_id,g.name AS game_name,ps.wins,ps.losses,ps.draws,(ps.wins * 3 + ps.draws)::int AS points,ps.elo_rating
              FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id WHERE ps.user_id=$1
-             ORDER BY ps.points DESC,ps.elo_rating DESC`,[req.user.id]),
+             ORDER BY (ps.wins * 3 + ps.draws) DESC,ps.elo_rating DESC`,[req.user.id]),
       query('SELECT COALESCE(SUM(delta),0)::int AS zelos_points FROM points_transactions WHERE user_id=$1',[req.user.id]),
       query("SELECT COALESCE(SUM(balance),0)::numeric(18,2) AS balance FROM ledger_accounts WHERE owner_id=$1 AND account_type='user_wallet'",[req.user.id]),
       query(`SELECT COALESCE(SUM(lt.amount),0)::numeric(18,2) AS game_income
