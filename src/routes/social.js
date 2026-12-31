@@ -225,6 +225,7 @@ router.get('/leaderboards', async (req, res) => {
        LEFT JOIN games g ON g.id = ps.game_id
        ${where}
        GROUP BY u.id, u.username, u.display_name, u.avatar_url, g.id, g.name
+       HAVING SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws) > 0
        ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC
        LIMIT ${limitParam}`,
       params
@@ -239,6 +240,7 @@ router.get('/leaderboards', async (req, res) => {
               GREATEST(100, 100 + SUM(ps.wins) * 10 + SUM(ps.draws) * 5)::int AS elo_rating
        FROM player_stats ps JOIN users u ON u.id = ps.user_id
        GROUP BY u.id, u.username, u.display_name, u.avatar_url
+       HAVING SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws) > 0
        ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC LIMIT $1`,
       [limit]
     );
