@@ -445,7 +445,7 @@
     .profile-menu button:hover{background:var(--bg-soft)}
     .username-link{border:0;background:transparent;color:inherit;font:inherit;font-weight:750;text-decoration:underline;text-decoration-color:#a78bfa;cursor:pointer;padding:0}
     .message-receipt{font-size:11px;margin-left:6px;color:#aab6c2}.message-receipt.read{color:#22c55e}
-    .peer-status{font-size:11px;color:#aab6c2;margin-left:8px}
+    .peer-status{font-size:11px;color:#aab6c2;margin-left:8px}.peer-status.online{font-weight:850;color:#22c55e;text-transform:lowercase}.conversation-unread{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;margin-left:7px;border-radius:999px;background:#25d366;color:#062b18;font-size:10px;font-weight:900}.conversation-item.has-unread strong{color:#fff}.conversation-item.has-unread small{color:#dce6e8;font-weight:650}
     .chat-shell{height:620px;min-height:620px;grid-template-columns:310px minmax(0,1fr);background:#0b141b;border-color:#25333d}
     .chat-sidebar{display:flex;flex-direction:column;min-height:0;background:#101b24}
     .chat-search{padding:14px;background:#101b24}.chat-search .field-input{border-radius:20px;background:#1d2a34}
@@ -1284,7 +1284,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
 
     <section class="panel menu-section requires-auth" id="messagesPanel">
-      <div class="chat-heading"><div><h3>Messages</h3><p class="auth-note">Private conversations</p></div><button type="button" class="quiet-button" id="newChatButton">New chat</button></div>
+      <div class="chat-heading"><div><h3>Messages</h3><p class="auth-note">Private conversations</p></div><div class="notification-actions"><button type="button" class="quiet-button" id="enableChatPushButton">Turn on message alerts</button><button type="button" class="quiet-button" id="newChatButton">New chat</button></div></div><p class="auth-note" id="chatPushStatus">Get a phone notification when someone messages you, even when ZELOS is in the background.</p>
       <div class="chat-shell"><aside class="chat-sidebar">
         <form id="loadMessagesForm" class="chat-search"><input id="messageUsername" class="field-input" placeholder="Search username" required><button class="btn-gold" type="submit">Open</button></form>
         <div id="conversationList" class="conversation-list">No conversations yet.</div>
@@ -1458,6 +1458,7 @@ installGameImageFallbacks(document);
     async function refreshNotifications(){if(!state.user)return;try{const r=await api('/api/notifications');state.unreadNotifications=r.unread_notifications||0;state.unreadMessages=r.unread_messages||0;updateUnreadBadges();const list=document.getElementById('notificationList');if(list){list.innerHTML=(r.notifications||[]).map(n=>'<article class="notification-item '+(!n.read_at?'unread':'')+'" data-notification-id="'+safeText(n.id)+'"><strong>'+safeText(n.title)+'</strong><p>'+safeText(n.body||'')+'</p>'+(n.type==='user_challenge'&&!n.read_at&&n.data?.challenge_id?'<div class="notification-actions"><button type="button" class="btn-gold challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="accepted">Accept</button><button type="button" class="quiet-button challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="declined">Decline</button></div>':'')+'<small>'+new Date(n.created_at).toLocaleString()+'</small></article>').join('')||'<p class="auth-note">You have no notifications yet.</p>';list.querySelectorAll('.notification-item.unread').forEach(item=>item.addEventListener('click',async ev=>{if(ev.target.closest('.challenge-response'))return;try{await api('/api/notifications/'+encodeURIComponent(item.dataset.notificationId)+'/read',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}}));list.querySelectorAll('.challenge-response').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{const r=await api('/api/social/challenges/'+encodeURIComponent(btn.dataset.id)+'/respond',{method:'PATCH',body:JSON.stringify({decision:btn.dataset.decision})});const notification=btn.closest('.notification-item');if(notification?.dataset.notificationId)await api('/api/notifications/'+encodeURIComponent(notification.dataset.notificationId)+'/read',{method:'PATCH'});notify(r.challenge.status==='accepted'?'Challenge accepted and scheduled.':'Challenge declined.');await refreshNotifications();}catch(err){btn.disabled=false;notify(err.message,true);}}));}}catch(err){if(err.status!==401)console.warn('Notification refresh failed:',err.message);}}
     async function enablePushNotifications(){try{if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){notify('Push notifications are not supported by this browser.',true);return;}const config=await api('/api/notifications/push-config');if(!config.configured||!config.public_key){notify('Push notifications are not configured on the server yet.',true);return;}const permission=await Notification.requestPermission();if(permission!=='granted'){document.getElementById('pushPermissionStatus').textContent='Browser notification permission was not granted.';return;}const registration=await navigator.serviceWorker.register('/sw.js');const encoded=config.public_key.replace(/-/g,'+').replace(/_/g,'/');const key=Uint8Array.from(atob(encoded.padEnd(Math.ceil(encoded.length/4)*4,'=')),ch=>ch.charCodeAt(0));let subscription=await registration.pushManager.getSubscription();if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await api('/api/notifications/push-subscriptions',{method:'POST',body:JSON.stringify({subscription:subscription.toJSON()})});document.getElementById('pushPermissionStatus').textContent='Push notifications are enabled on this device.';notify('Push notifications enabled.');}catch(err){notify(err.message||'Could not enable push notifications.',true);}}
     document.getElementById('enablePushButton').addEventListener('click',enablePushNotifications);
+    document.getElementById('enableChatPushButton').addEventListener('click',async()=>{const status=document.getElementById('chatPushStatus');await enablePushNotifications();if(status)status.textContent=Notification.permission==='granted'?'Message alerts are enabled on this device.':'Allow notifications when your browser asks to receive message alerts.';});
     document.getElementById('markAllNotificationsRead').addEventListener('click',async()=>{try{await api('/api/notifications/read-all',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}});
     function renderHomeCarousels(){
       const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(new Date(b.promoted_until||0).getTime()>Date.now())-Number(new Date(a.promoted_until||0).getTime()>Date.now())||Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
@@ -2707,7 +2708,7 @@ installGameImageFallbacks(document);
       try {
         const result = await api('/api/social/messages');
         document.getElementById('conversationList').innerHTML = (result.conversations || []).map(c =>
-          '<button type="button" class="conversation-item" data-initial="' + (c.username||'U').charAt(0).toUpperCase() + '" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong><span class="username-link" data-profile-username="'+safeText(c.username)+'">' + safeText(c.username) + '</span></strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
+          '<button type="button" class="conversation-item '+(Number(c.unread_count)>0?'has-unread':'')+'" data-initial="' + (c.username||'U').charAt(0).toUpperCase() + '" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong><span class="username-link" data-profile-username="'+safeText(c.username)+'">' + safeText(c.username) + '</span>'+(Number(c.unread_count)>0?'<span class="conversation-unread">'+Math.min(99,Number(c.unread_count))+'</span>':'')+'</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
         ).join('') || '<p class="auth-note">No conversations yet. Search a username to start.</p>';
         document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click', async () => { activeMessageUsername=btn.dataset.username; await refreshMessages(); document.getElementById('sendMessageForm').style.display='flex'; document.querySelector('.chat-shell').classList.add('chat-active'); }));
       } catch(err) { notify(err.message,true); }
@@ -2719,7 +2720,7 @@ installGameImageFallbacks(document);
           api('/api/social/messages/'+encodeURIComponent(activeMessageUsername)),
           api('/api/social/presence/'+encodeURIComponent(activeMessageUsername)).catch(()=>({online:false,typing:false}))
         ]);
-        document.querySelector('#chatPeer .peer-name').innerHTML='<button type="button" class="username-link" data-profile-username="'+safeText(result.peer.username)+'">'+safeText(result.peer.display_name)+' · @'+safeText(result.peer.username)+'</button><span class="peer-status">'+(presence.typing?'typing…':presence.online?'online':'offline')+'</span>';
+        document.querySelector('#chatPeer .peer-name').innerHTML='<button type="button" class="username-link" data-profile-username="'+safeText(result.peer.username)+'">'+safeText(result.peer.display_name)+' · @'+safeText(result.peer.username)+'</button><span class="peer-status '+(presence.online?'online':'')+'">'+(presence.typing?'typing…':presence.online?'online':'offline')+'</span>';
         document.querySelector('.chat-shell').classList.add('chat-active');
         document.getElementById('messageThread').innerHTML = result.messages.map(m=>{
           const mine=m.sender_id===state.user?.id;
@@ -2732,6 +2733,9 @@ installGameImageFallbacks(document);
             '</small></div>';
         }).join('') || '<p class="auth-note">Say hello to start this conversation.</p>';
         document.getElementById('messageThread').scrollTop=document.getElementById('messageThread').scrollHeight;
+        // Opening a conversation marks its incoming messages and message alerts read on the server.
+        // Refresh the menu counters after that read operation has completed.
+        await refreshNotifications();
       } catch(err) { notify(err.message,true); }
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
