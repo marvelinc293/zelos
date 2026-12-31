@@ -43,7 +43,9 @@ router.get('/:username', async (req, res) => {
       `SELECT
          COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
          COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
-         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze,
+         COUNT(*) FILTER (WHERE er.final_position BETWEEN 1 AND 3 AND
+           (e.event_type='league' OR (e.event_type='tournament' AND e.reward_type='monetary')))::int AS trophies
        FROM event_registrations er JOIN events e ON e.id=er.event_id
        WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[user.id]
     );
@@ -51,7 +53,9 @@ router.get('/:username', async (req, res) => {
       `SELECT e.game_id,
          COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
          COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
-         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+         COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze,
+         COUNT(*) FILTER (WHERE er.final_position BETWEEN 1 AND 3 AND
+           (e.event_type='league' OR (e.event_type='tournament' AND e.reward_type='monetary')))::int AS trophies
        FROM event_registrations er JOIN events e ON e.id=er.event_id
        WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3
        GROUP BY e.game_id`,[user.id]
@@ -60,10 +64,10 @@ router.get('/:username', async (req, res) => {
     const rankings = statsRes.rows.map(row=>{
       const medals=medalMap.get(Number(row.game_id))||{gold:0,silver:0,bronze:0};
       const rating=calculatePlayerRating({...row,medals});
-      return {...row,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating};
+      return {...row,medals,trophies:Number(medals.trophies||0),rating,elo_rating:rating};
     }).sort((a,b)=>b.rating-a.rating);
     const overall={...overallRes.rows[0],medals:medalsRes.rows[0]||{gold:0,silver:0,bronze:0}};
-    overall.trophies=Number(overall.medals.gold||0)+Number(overall.medals.silver||0)+Number(overall.medals.bronze||0);
+    overall.trophies=Number(overall.medals.trophies||0);
     overall.rating=calculatePlayerRating({...overall,medals:overall.medals});
     overall.elo_rating=overall.rating;
     overall.matches=Number(overall.wins||0)+Number(overall.losses||0)+Number(overall.draws||0);
@@ -128,12 +132,16 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
       query(`SELECT e.game_id,
         COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
         COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
-        COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+        COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze,
+        COUNT(*) FILTER (WHERE er.final_position BETWEEN 1 AND 3 AND
+          (e.event_type='league' OR (e.event_type='tournament' AND e.reward_type='monetary')))::int AS trophies
         FROM event_registrations er JOIN events e ON e.id=er.event_id
         WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3 GROUP BY e.game_id`,[req.user.id]),
       query(`SELECT COUNT(*) FILTER (WHERE er.final_position=1)::int AS gold,
         COUNT(*) FILTER (WHERE er.final_position=2)::int AS silver,
-        COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze
+        COUNT(*) FILTER (WHERE er.final_position=3)::int AS bronze,
+        COUNT(*) FILTER (WHERE er.final_position BETWEEN 1 AND 3 AND
+          (e.event_type='league' OR (e.event_type='tournament' AND e.reward_type='monetary')))::int AS trophies
         FROM event_registrations er JOIN events e ON e.id=er.event_id
         WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[req.user.id]),
       query(`SELECT g.id,g.name FROM user_favorite_games ufg
