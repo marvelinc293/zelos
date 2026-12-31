@@ -125,28 +125,50 @@ router.post('/messages/:username', requireAuth, async (req, res) => {
     const username = String(req.params.username || '').trim().toLowerCase();
     const body = String(req.body?.body || '').trim();
     if (!body || body.length > 4000) return res.status(400).json({ error: 'Message must be between 1 and 4000 characters.' });
-    const peer = await query('SELECT id FROM users WHERE username = $1', [username]);
-    if (!peer.rows[0]) return res.status(404).json({ error: 'User not found.' });
-    if (peer.rows[0].id === req.user.id) return res.status(400).json({ error: 'You cannot message yourself.' });
+    // Resolve the recipient, save the message and create its in-app notification
+    // in one database round-trip. Push delivery remains asynchronous and never
+    // delays the sender's acknowledgement.
     const saved = await query(
-      'INSERT INTO direct_messages (sender_id, recipient_id, body) VALUES ($1, $2, $3) RETURNING id, sender_id, recipient_id, body, created_at',
-      [req.user.id, peer.rows[0].id, body]
+      `WITH recipient AS (
+         SELECT id FROM users WHERE username=$1
+       ), sender AS (
+         SELECT username,COALESCE(display_name,username,'A ZELOS user') AS display_name
+         FROM users WHERE id=$2
+       ), inserted AS (
+         INSERT INTO direct_messages(sender_id,recipient_id,body)
+         SELECT $2,recipient.id,$3 FROM recipient
+         RETURNING id,sender_id,recipient_id,body,created_at
+       ), notice AS (
+         INSERT INTO notifications(user_id,type,title,message,body,data)
+         SELECT inserted.recipient_id,'new_message',
+           'New message from '||sender.display_name,
+           LEFT(inserted.body,240),LEFT(inserted.body,240),
+           jsonb_build_object('username',sender.username)
+         FROM inserted CROSS JOIN sender
+         RETURNING id
+       )
+       SELECT inserted.*,sender.username AS sender_username,
+              sender.display_name AS sender_display_name
+       FROM inserted CROSS JOIN sender`,
+      [username,req.user.id,body]
     );
-    const sender = await query('SELECT username, display_name FROM users WHERE id=$1',[req.user.id]);
-    const senderName = sender.rows[0]?.display_name || sender.rows[0]?.username || 'A ZELOS user';
-    await query(
-      `INSERT INTO notifications (user_id,type,title,message,body,data)
-       VALUES ($1,'new_message',$2,$3,$3,$4::jsonb)`,
-      [peer.rows[0].id,'New message from '+senderName,body.slice(0,240),JSON.stringify({username:sender.rows[0]?.username || username})]
-    );
-    // Push delivery is best-effort and must not hold the sender's chat response open.
-    void deliverPush(peer.rows[0].id,{
-      title:'New message from '+senderName,
+    if(!saved.rows[0]){
+      const peer=await query('SELECT id FROM users WHERE username=$1',[username]);
+      if(!peer.rows[0])return res.status(404).json({error:'User not found.'});
+      if(peer.rows[0].id===req.user.id)return res.status(400).json({error:'You cannot message yourself.'});
+      return res.status(500).json({error:'Could not send message.'});
+    }
+    const message=saved.rows[0];
+    void deliverPush(message.recipient_id,{
+      title:'New message from '+message.sender_display_name,
       body:body.slice(0,180),
-      url:'/?chat='+encodeURIComponent(sender.rows[0]?.username || username),
-      tag:'chat-'+req.user.id
+      url:'/?chat='+encodeURIComponent(message.sender_username),
+      tag:'chat-'+message.id
     }).catch(()=>null);
-    return res.status(201).json({ message: saved.rows[0] });
+    return res.status(201).json({message:{
+      id:message.id,sender_id:message.sender_id,recipient_id:message.recipient_id,
+      body:message.body,created_at:message.created_at
+    }});
   } catch {
     return res.status(500).json({ error: 'Could not send message.' });
   }
