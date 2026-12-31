@@ -24,6 +24,26 @@ async function targetAccess(client,type,id,userId){
   const x=r.rows[0];return x?{...x,allowed:x.host_id===userId,active:x.status==='active'&&new Date(x.expires_at)>new Date()}:null;
 }
 
+router.get('/public',async(_req,res)=>{
+  try{
+    const rows=await query(`SELECT code,activity_type,activity_id,expires_at FROM activity_access_codes
+      WHERE visibility='public' AND expires_at>NOW() ORDER BY created_at DESC LIMIT 50`);
+    const active=[];
+    for(const item of rows.rows){
+      const target=await targetAccess({query},item.activity_type,item.activity_id,null);
+      if(!target||!target.active)continue;
+      let title=item.activity_type==='event'?'Public event':item.activity_type==='match'?'Public match':'Live match stream';
+      if(item.activity_type==='event'){
+        const e=await query('SELECT title FROM events WHERE id=$1',[item.activity_id]);title=e.rows[0]?.title||title;
+      }else if(item.activity_type==='match'){
+        const e=await query('SELECT e.title FROM matches m JOIN events e ON e.id=m.event_id WHERE m.id=$1',[item.activity_id]);title=e.rows[0]?.title||title;
+      }
+      active.push({...item,title});
+    }
+    return res.json({codes:active});
+  }catch(err){console.error('Public activity code list failed:',err.message);return res.status(500).json({error:'Could not load public activity codes.'});}
+});
+
 router.post('/',requireAuth,async(req,res)=>{
   try{
     const type=String(req.body?.activity_type||'').toLowerCase(),id=String(req.body?.activity_id||'').trim();
