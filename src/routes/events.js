@@ -37,7 +37,7 @@ function competitionFormatOptions(game) {
   if (category.includes('football') || name.includes('dls') || ['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x => name.includes(x))) {
     return [
       { id: 'single_match', label: 'Single match (1v1 or game-supported teams)' },
-      { id: 'home_away_aggregate', label: 'Knockout tournament — First leg + Second leg (aggregate score)' },
+      { id: 'home_away_aggregate', label: 'Two-leg knockout tournament — First leg + Second leg' },
       { id: 'league_table', label: 'League — Round-robin table' },
       { id: 'groups_knockout', label: 'League stage followed by knockout stage' },
       { id: 'single_elimination', label: 'Knockout tournament — Single-elimination bracket' },
