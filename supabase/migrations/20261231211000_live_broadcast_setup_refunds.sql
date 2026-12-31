@@ -1,0 +1,1 @@
+ALTER TABLE private.live_broadcasts ADD COLUMN IF NOT EXISTS refunded_at timestamptz;
