@@ -156,14 +156,14 @@ router.post('/payments/webhook', async (req, res) => {
 
 
 const USERNAME_COSMETICS = [
-  { key: 'name-purple', name: 'Royal Purple', color: '#B58CFF', price: 150, tier: 'Classic' },
-  { key: 'name-blue', name: 'Electric Blue', color: '#49A6FF', price: 150, tier: 'Classic' },
-  { key: 'name-green', name: 'Victory Green', color: '#39D98A', price: 150, tier: 'Classic' },
-  { key: 'name-pink', name: 'Neon Pink', color: '#FF6EC7', price: 180, tier: 'Classic' },
-  { key: 'name-cyan', name: 'Ice Cyan', color: '#42E8E0', price: 220, tier: 'Rare' },
-  { key: 'name-red', name: 'Crimson', color: '#FF647C', price: 220, tier: 'Rare' },
-  { key: 'name-gold', name: 'Champion Gold', color: '#F5C451', price: 300, tier: 'Epic' },
-  { key: 'name-white', name: 'Platinum', color: '#DCE4F0', price: 300, tier: 'Epic' },
+  { key: 'name-purple', name: 'Royal Purple', color: '#B58CFF', price: 5, tier: 'Classic' },
+  { key: 'name-blue', name: 'Electric Blue', color: '#49A6FF', price: 5, tier: 'Classic' },
+  { key: 'name-green', name: 'Victory Green', color: '#39D98A', price: 10, tier: 'Classic' },
+  { key: 'name-pink', name: 'Neon Pink', color: '#FF6EC7', price: 10, tier: 'Classic' },
+  { key: 'name-cyan', name: 'Ice Cyan', color: '#42E8E0', price: 15, tier: 'Rare' },
+  { key: 'name-red', name: 'Crimson', color: '#FF647C', price: 20, tier: 'Rare' },
+  { key: 'name-gold', name: 'Champion Gold', color: '#F5C451', price: 25, tier: 'Epic' },
+  { key: 'name-white', name: 'Platinum', color: '#DCE4F0', price: 30, tier: 'Epic' },
 ];
 
 router.get('/store/items', requireAuth, async (req, res) => {
