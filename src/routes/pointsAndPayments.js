@@ -209,7 +209,7 @@ router.post('/store/purchase', requireAuth, async (req, res) => {
       if (balance < item.price) throw new Error('INSUFFICIENT_ZP');
       await client.query('INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)', [req.user.id, -item.price, 'Store purchase: ' + item.name]);
       await client.query('INSERT INTO user_cosmetics (user_id, cosmetic_key) VALUES ($1, $2)', [req.user.id, item.key]);
-      await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
+      if (item.kind === 'colour') await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
       return { already_owned: false, balance: balance - item.price };
     });
     const current = result.balance === null
