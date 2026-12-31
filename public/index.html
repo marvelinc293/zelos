@@ -1380,6 +1380,31 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       .scheduled-game-card{padding:12px}
       .match-stream-choice{padding:12px}
     }
+
+    html[data-theme="light"],html[data-theme="light"] body{background:#f4f6fb!important;color:#202638!important}
+    html[data-theme="light"] body{background-image:linear-gradient(180deg,#f8f9fc 0%,#eef1f7 100%)!important}
+    html[data-theme="light"] .navbar{background:rgba(255,255,255,.96)!important;border-bottom-color:#d9deea!important}
+    html[data-theme="light"] .brand-name,html[data-theme="light"] .hero h1,html[data-theme="light"] h1,html[data-theme="light"] h2,html[data-theme="light"] h3,html[data-theme="light"] h4,html[data-theme="light"] h5{color:#202638}
+    html[data-theme="light"] .brand-sub,html[data-theme="light"] .hero p,html[data-theme="light"] .card-meta,html[data-theme="light"] .auth-note,html[data-theme="light"] .panel p{color:#566176}
+    html[data-theme="light"] .panel,html[data-theme="light"] .card,html[data-theme="light"] .stat-card,html[data-theme="light"] .challenge-result-panel,html[data-theme="light"] .scheduled-game-card,html[data-theme="light"] .chat-shell,html[data-theme="light"] .chat-sidebar,html[data-theme="light"] .chat-main{background:#fff!important;color:#202638!important;border-color:#d9deea!important}
+    html[data-theme="light"] .card-body{background:#f5f7fb!important}
+    html[data-theme="light"] .field-input,html[data-theme="light"] .field-select,html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#fff!important;color:#202638!important;border-color:#cbd3e1!important}
+    html[data-theme="light"] .quiet-button,html[data-theme="light"] .nav-link{color:#344054!important;border-color:#cbd3e1!important}
+    html[data-theme="light"] .nav-link.active{background:var(--gold-soft)!important;color:#202638!important}
+    html[data-theme="light"] .zp-pill,html[data-theme="light"] .profile-chip{background:#fff!important;color:#202638!important;border-color:var(--gold)!important}
+    html[data-theme="light"] .chat-thread,html[data-theme="light"] .conversation-list{background:#f8f9fc!important;color:#202638!important}
+    html[data-theme="light"] .chat-peer,html[data-theme="light"] .chat-compose{background:#fff!important;border-color:#d9deea!important;color:#202638!important}
+    .wallet-history-row{display:flex;align-items:center;gap:12px;min-width:0;margin:9px 0;padding:13px 15px;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg-card);flex-wrap:nowrap}
+    .wallet-history-reason{flex:1 1 auto;min-width:0;font-weight:650;overflow-wrap:anywhere}
+    .wallet-history-amount{flex:0 0 auto;white-space:nowrap;padding:6px 10px;border-radius:8px;border:1px solid currentColor;font-weight:850}
+    .wallet-history-amount.is-debit{color:#ef4444;background:rgba(239,68,68,.09)}
+    .wallet-history-amount.is-credit{color:#16a34a;background:rgba(22,163,74,.09)}
+    .wallet-history-row time{flex:0 0 auto;color:var(--text-secondary);font-size:12px;white-space:nowrap}
+    #refreshScheduledGames{flex:0 0 auto;min-width:0;max-width:100%;padding:7px 11px;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #scheduledGamesPanel .chat-heading{min-width:0;gap:10px;align-items:center}
+    #scheduledGamesPanel .chat-heading>div{min-width:0;flex:1 1 auto}
+    @media(max-width:480px){.wallet-history-row{gap:7px;padding:10px;flex-wrap:wrap}.wallet-history-reason{flex-basis:100%}.wallet-history-row time{margin-left:auto}#refreshScheduledGames{padding:6px 8px;font-size:11px}}
+
 </style>
 </head>
 <body>
@@ -2474,7 +2499,7 @@ installGameImageFallbacks(document);
         const startCustomCheckout=async(points,button)=>{button.disabled=true;const label=button.textContent;button.textContent='Opening checkout…';try{const result=await api('/api/payments/checkout',{method:'POST',body:JSON.stringify({points})});if(!result.gateway_intent?.authorizationUrl)throw new Error('The payment provider did not return a checkout link.');window.location.assign(result.gateway_intent.authorizationUrl);}catch(err){notify(err.message,true);button.disabled=false;button.textContent=label;}};
         customButton.addEventListener('click',()=>startCustomCheckout(Number(customInput.value),customButton));
         document.getElementById('walletPaymentNotice').textContent=packages.live_checkout_enabled?'Choose a custom amount or quick package to continue to secure Paystack checkout.':'Live checkout is awaiting secure payment-provider credentials. Your ZP balance and pricing are ready.';
-        document.getElementById('walletHistory').innerHTML=(points.transactions||[]).slice(0,12).map(t=>'<div class="card-meta">'+safeText(t.reason)+' · '+zpMarkup((Number(t.delta)>0?'+':'')+safeText(t.delta))+' · '+new Date(t.created_at).toLocaleDateString()+'</div>').join('')||'No ZP activity yet.';
+        document.getElementById('walletHistory').innerHTML=(points.transactions||[]).slice(0,12).map(t=>{const delta=Number(t.delta)||0;const amount=(delta>0?'+':'')+delta+' ZP';return '<article class="wallet-history-row"><span class="wallet-history-reason">'+safeText(t.reason)+'</span><strong class="wallet-history-amount '+(delta<0?'is-debit':'is-credit')+'">'+safeText(amount)+'</strong><time>'+new Date(t.created_at).toLocaleDateString()+'</time></article>';}).join('')||'<p class="auth-note">No ZP activity yet.</p>';
         document.querySelectorAll('.buy-zp').forEach(btn=>btn.addEventListener('click',async()=>{
           btn.disabled=true;btn.textContent='Opening checkout…';
           try{const result=await api('/api/payments/checkout',{method:'POST',body:JSON.stringify({points:Number(btn.dataset.points)})});if(!result.gateway_intent?.authorizationUrl)throw new Error('The payment provider did not return a checkout link.');window.location.assign(result.gateway_intent.authorizationUrl);}
@@ -3029,7 +3054,7 @@ installGameImageFallbacks(document);
     document.getElementById('prizeMode').addEventListener('change',e=>{const c=e.target.value==='custom';document.getElementById('customPrizeFields').hidden=!c;document.getElementById('defaultPrizeNote').hidden=c;});
     function updatePrizeTotal(){const t=['prizeFirst','prizeSecond','prizeThird'].reduce((s,id)=>s+Math.max(0,Number(document.getElementById(id).value)||0),0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
     ['prizeFirst','prizeSecond','prizeThird'].forEach(id=>document.getElementById(id).addEventListener('input',updatePrizeTotal));
-    const defaultAccents=['green','grey','pink','purple'];
+    const defaultAccents=['green','grey','purple'];
     const themePreferenceKey='zelos_paid_theme_v1';
     const palette={"green":"#22c55e","grey":"#9ca3af","pink":"#ec4899","purple":"#a78bfa","blue":"#3b82f6","yellow":"#eab308","red":"#ef4444","orange":"#f97316","coral":"#ff7f50","crimson":"#dc143c","burgundy":"#800020","maroon":"#800000","rose":"#f43f5e","hotpink":"#ff69b4","magenta":"#d946ef","fuchsia":"#c026d3","violet":"#8b5cf6","indigo":"#4f46e5","lavender":"#c4b5fd","lilac":"#c8a2c8","navy":"#1e3a8a","royalblue":"#4169e1","skyblue":"#38bdf8","teal":"#0d9488","turquoise":"#2dd4bf","cyan":"#06b6d4","aqua":"#00ffff","mint":"#6ee7b7","emerald":"#10b981","lime":"#84cc16","chartreuse":"#7fff00","olive":"#808000","gold":"#facc15","amber":"#f59e0b","mustard":"#d4a017","bronze":"#cd7f32","copper":"#b87333","peach":"#ffb07c","salmon":"#fa8072","chocolate":"#7b3f00","sienna":"#a0522d","slate":"#64748b","charcoal":"#364152","black":"#171717","white":"#f8fafc","silver":"#c0c0c0","periwinkle":"#818cf8","plum":"#a855f7","forest":"#166534","iceblue":"#a5f3fc"};
     const themeColoursContainer=document.getElementById('themeColours');
@@ -3060,8 +3085,9 @@ installGameImageFallbacks(document);
     setThemeControls(activeTheme.mode,activeTheme.accents);applyTheme(activeTheme.mode,activeTheme.accents);
     document.getElementById('themeMode').addEventListener('change',()=>{document.getElementById('themePaymentStatus').textContent='Your selection is pending. Apply it for 10 ZP; your current theme remains active until payment succeeds.';});
     document.querySelectorAll('#themeColours input').forEach(input=>input.addEventListener('change',()=>{
-      if(!document.querySelector('#themeColours input:checked'))input.checked=true;
-      document.getElementById('themePaymentStatus').textContent='Your colour selection is pending. Apply it for 10 ZP; your current theme remains active until payment succeeds.';
+      const selected=Array.from(document.querySelectorAll('#themeColours input:checked'));
+      if(selected.length>3){input.checked=false;document.getElementById('themePaymentStatus').textContent='Choose exactly three colours. Your existing three selections were kept.';return;}
+      document.getElementById('themePaymentStatus').textContent='Choose exactly three colours, then apply your theme. Your current theme remains active until you apply it.';
     }));
     let pendingCustomTheme = null;
     const themePaymentConfirm=document.getElementById('themePaymentConfirm');
@@ -3085,6 +3111,7 @@ installGameImageFallbacks(document);
       const mode=document.getElementById('themeMode').value;
       const accents=Array.from(document.querySelectorAll('#themeColours input:checked')).map(input=>input.value);
       const status=document.getElementById('themePaymentStatus');
+      if(accents.length!==3){status.textContent='Please select exactly three colours before applying your theme.';return;}
       if(!state.token){status.textContent='Sign in to use custom themes.';return;}
       if(accents.length!==3){status.textContent='Select exactly three colours for your custom theme.';return;}
       if(mode===activeTheme.mode&&accents.length===activeTheme.accents.length&&accents.every(colour=>activeTheme.accents.includes(colour))){
