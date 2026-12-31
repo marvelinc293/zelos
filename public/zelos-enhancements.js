@@ -58,24 +58,34 @@
     .zelos-ai-form{display:flex;gap:8px;padding:12px;border-top:1px solid #343750}.zelos-ai-form input{flex:1;min-width:0;border:1px solid #414b60;border-radius:10px;background:#121a2a;color:white;padding:11px}.zelos-ai-form button{border:0;border-radius:10px;background:#8b5cf6;color:white;padding:0 14px;font-weight:700}.zelos-ai-form button:disabled{opacity:.55}
     .store-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:18px}
     .store-item{background:#111722;border:1px solid rgba(167,139,250,.18);border-radius:15px;padding:15px;display:flex;flex-direction:column;gap:10px;min-width:0}
-    .store-preview{height:132px;border-radius:10px;background:#090d16;display:grid;place-items:center;border:1px solid rgba(255,255,255,.06);font-size:48px;font-weight:950;letter-spacing:-2px}
-    .store-item h4{font-size:15px}.store-item p{font-size:12px;color:var(--text-secondary)}
+    .store-grid,.store-coming-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;width:100%;min-width:0}
+    .store-item{min-width:0;width:100%;overflow:hidden}
+    .store-preview{height:132px;min-width:0;width:100%;border-radius:10px;background:#090d16;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.06);font-size:clamp(38px,8vw,48px);font-weight:950;letter-spacing:normal;line-height:1.15;white-space:nowrap;writing-mode:horizontal-tb!important;text-orientation:mixed;word-break:normal;overflow-wrap:normal}
+    .store-item h4,.store-coming-card h4,.store-category-heading h3{font-size:15px;line-height:1.35;letter-spacing:normal;white-space:normal;word-break:normal;overflow-wrap:break-word;writing-mode:horizontal-tb!important;text-orientation:mixed}
+    .store-item p{font-size:12px;color:var(--text-secondary);line-height:1.5}
     .store-item .btn-gold{width:100%;min-height:42px;height:auto;background:#7c3aed;color:#fff}
     .store-item .btn-gold:disabled{opacity:.55;cursor:not-allowed}
-    .store-category{margin-top:24px;padding-top:18px;border-top:1px solid rgba(167,139,250,.18)}
-    .store-category-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
-    .store-category-heading h3{margin:5px 0;font-size:19px}.store-category-heading p{margin:0;color:#aeb8ca;font-size:12px;line-height:1.5}
+    .store-category{margin-top:24px;padding-top:18px;border-top:1px solid rgba(167,139,250,.18);min-width:0}
+    .store-category-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px;min-width:0}
+    .store-category-heading h3{margin:5px 0;font-size:19px}
+    .store-category-heading p{margin:0;color:#aeb8ca;font-size:12px;line-height:1.55;max-width:650px}
     .store-category-limit{flex:0 0 auto;padding:7px 10px;border:1px solid #5b4b82;border-radius:999px;background:#17152a;color:#dfd2ff;font-size:11px;font-weight:800}
     .store-zp{display:inline-flex;align-items:center;gap:5px;color:#ffd34e}.store-zp img{width:19px;height:19px;object-fit:contain}
-    .store-coming-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-    .store-coming-card{min-width:0;padding:14px;border:1px dashed #4a4564;border-radius:14px;background:linear-gradient(145deg,#131b2a,#101522)}
-    .store-coming-card h4{margin:11px 0 5px}.store-coming-card p{min-height:36px;color:#aeb8ca;font-size:12px;line-height:1.5}
-    .store-coming-card>strong{display:block;margin-top:10px;color:#c9b9f5;font-size:11px}
-    .store-frame-demo,.store-animation-demo,.store-pet-demo{height:116px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle,#26314a,#090d16);color:#e6dcff;font-weight:900}
-    .store-frame-demo span{display:grid;place-items:center;width:76px;height:76px;border:4px solid #8b5cf6;border-radius:25px;box-shadow:0 0 0 5px #8b5cf633,0 0 24px #8b5cf699;font-size:9px;letter-spacing:.08em}
-    .store-frame-demo-gold span{border-color:#e8bd58;box-shadow:0 0 0 5px #e8bd5833,0 0 24px #e8bd5899}
-    .store-animation-demo{font-size:58px;color:#d8c8ff;text-shadow:0 0 24px #9b7cff}
-    .store-pet-demo{font-size:32px;letter-spacing:5px}
+    .store-coming-card{min-width:0;padding:14px;border:1px solid #51446e;border-radius:14px;background:linear-gradient(145deg,#17162a,#101522);overflow:hidden}
+    .store-coming-card h4{margin:11px 0 5px;font-size:15px}
+    .store-coming-card p{min-height:42px;color:#aeb8ca;font-size:12px;line-height:1.55}
+    .store-coming-card>strong{display:block;margin-top:10px;color:#f0d9a0;font-size:11px;line-height:1.4}
+    .store-frame-demo,.store-animation-demo,.store-pet-demo{height:132px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle,#31304d,#090d16 72%);color:#e6dcff;font-weight:900;overflow:hidden}
+    .store-frame-demo span{display:grid;place-items:center;width:82px;height:82px;border:4px double #b58cff;border-radius:24px;box-shadow:0 0 0 5px #8b5cf633,0 0 26px #9b7cff99,inset 0 0 18px #9b7cff44;font-size:10px;letter-spacing:.08em;color:#f4eaff}
+    .store-frame-demo-gold span{border:4px double #f4cf70;box-shadow:0 0 0 5px #e8bd5833,0 0 26px #e8bd5899,inset 0 0 18px #e8bd5844;color:#fff0c2}
+    .store-frame-demo-silver span{border:4px double #e6edf7;box-shadow:0 0 0 5px #dbeafe33,0 0 26px #dbeafe99,inset 0 0 18px #dbeafe44;color:#fff}
+    .store-animation-demo{font-size:58px;color:#d8c8ff;text-shadow:0 0 24px #9b7cff;animation:zelosGlow 2.4s ease-in-out infinite alternate}
+    .store-pet-demo{display:flex;align-items:center;justify-content:space-evenly;gap:5px;font-size:38px;letter-spacing:normal}
+    .store-pet-demo span{display:inline-block;animation:zelosPetFloat 1.8s ease-in-out infinite}
+    .store-pet-demo span:nth-child(2){animation-delay:.25s}.store-pet-demo span:nth-child(3){animation-delay:.5s}.store-pet-demo span:nth-child(4){animation-delay:.75s}
+    @keyframes zelosPetFloat{0%,100%{transform:translateY(5px) rotate(-4deg)}50%{transform:translateY(-9px) rotate(4deg)}}
+    @keyframes zelosGlow{from{opacity:.72;transform:scale(.96)}to{opacity:1;transform:scale(1.04)}}
+    @media(max-width:480px){.store-category-heading{align-items:flex-start;flex-direction:column}.store-category-limit{align-self:flex-start}.store-grid,.store-coming-grid{grid-template-columns:minmax(0,1fr)}}
     @media(max-width:480px){.store-category-heading{align-items:flex-start;flex-direction:column}.store-category-limit{align-self:flex-start}}
     .google-signin-slot{display:flex;justify-content:flex-start;align-items:center;direction:ltr;width:100%;min-height:44px;margin:8px 0 16px}
     .google-signin-slot iframe{max-width:100%}
@@ -106,9 +116,9 @@
           <strong class="store-zp"><img src="/zp-coin.svg" alt=""> ${item.price.toLocaleString()} ZP</strong>
           <button class="btn-gold" type="button" data-store-key="${item.key}" data-owned="${item.owned}" ${item.equipped ? 'disabled' : ''}>${item.equipped ? 'Equipped' : item.owned ? 'Equip' : 'Buy colour'}</button>
         </article>`).join('') + '</div></section>' +
-        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE STYLE</span><h3>Premium profile frames</h3><p>Futuristic coloured frames that wrap around your profile picture.</p></div><span class="store-category-limit">Up to 60 ZP</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-frame-demo"><span>PROFILE</span></div><h4>Neon energy frames</h4><p>Glowing colour accents and premium futuristic borders.</p><strong>Coming soon · up to 60 ZP</strong></article><article class="store-coming-card"><div class="store-frame-demo store-frame-demo-gold"><span>PROFILE</span></div><h4>Elite metallic frames</h4><p>Gold, silver and other premium metallic finishes.</p><strong>Coming soon · up to 60 ZP</strong></article></div></section>' +
-        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">ANIMATED IDENTITY</span><h3>Animated profile appearances</h3><p>Animated profile-picture options, instead of a static picture, when the artwork is ready.</p></div><span class="store-category-limit">Coming soon</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-animation-demo">✦</div><h4>Animated profile art</h4><p>Premium moving profile visuals and effects.</p><strong>Artwork and pricing to be added later</strong></article></div></section>' +
-        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE COMPANIONS</span><h3>Animated pets</h3><p>Living companions that animate beside the user's profile picture.</p></div><span class="store-category-limit">Coming soon</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-pet-demo">🦉 🦁 🦅 🐉</div><h4>Owl, lion, eagle and dragon</h4><p>Examples: an owl flapping and flying, a lion roaring, an eagle spreading its wings and a dragon moving beside the profile.</p><strong>Animations and pricing to be added later</strong></article></div></section>';
+        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE STYLE</span><h3>Premium profile frames</h3><p>A frame sits around your profile photo. It gives your profile a distinct royal finish; it does not replace your photo. Choose a purple, gold or silver design.</p></div><span class="store-category-limit">Maximum 60 ZP</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-frame-demo"><span>ZELOS</span></div><h4>Royal Amethyst</h4><p>Deep royal-purple double rim with a soft violet glow around the profile picture.</p><strong>Preview only · purchase not enabled yet</strong></article><article class="store-coming-card"><div class="store-frame-demo store-frame-demo-gold"><span>ZELOS</span></div><h4>Imperial Gold</h4><p>Warm metallic-gold trim with a bright champion-style shine.</p><strong>Preview only · purchase not enabled yet</strong></article><article class="store-coming-card"><div class="store-frame-demo store-frame-demo-silver"><span>ZELOS</span></div><h4>Platinum White</h4><p>Clean silver-white double rim with a cool premium glow.</p><strong>Preview only · purchase not enabled yet</strong></article></div></section>' +
+        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">ANIMATED IDENTITY</span><h3>Animated profile appearances</h3><p>These are moving profile-picture artworks. They replace the ordinary static avatar when equipped; they are different from a frame.</p></div><span class="store-category-limit">In development</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-animation-demo">✦</div><h4>Animated profile art</h4><p>Premium motion artwork and effects for your profile identity.</p><strong>Preview concept · purchase not enabled yet</strong></article></div></section>' +
+        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE COMPANIONS</span><h3>Animated animals</h3><p>Small animated companions appear beside your profile photo while your chosen profile picture remains visible.</p></div><span class="store-category-limit">In development</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-pet-demo"><span>🦉</span><span>🦁</span><span>🦅</span><span>🐉</span></div><h4>Owl · Lion · Eagle · Dragon</h4><p>The owl flaps and glides; the lion roars; the eagle spreads its wings; and the dragon moves beside your avatar.</p><strong>Animated visual preview · purchase not enabled yet</strong></article></div></section>';
       target.querySelectorAll('[data-store-key]').forEach(button => button.addEventListener('click', async () => {
         button.disabled = true;
         const wasOwned = button.dataset.owned === 'true';
