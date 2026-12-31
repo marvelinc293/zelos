@@ -39,7 +39,7 @@ async function settlePaystackPayment(reference, verified) {
     }
     if (tx.reference_type !== 'points_package') throw new Error('UNSUPPORTED_PAYMENT_PURPOSE');
     const points = Number(tx.metadata?.points_to_credit);
-    if (!Number.isInteger(points) || points < ZP_PACKAGE_STEP || points % ZP_PACKAGE_STEP !== 0) {
+    if (!Number.isInteger(points) || points < 1 || points > 5000) {
       throw new Error('INVALID_POINTS_PACKAGE');
     }
     await client.query(
@@ -83,8 +83,8 @@ router.get('/points/packages', (_req, res) => res.json({
 router.post('/payments/checkout', requireAuth, async (req, res) => {
   try {
     const points = Number(req.body?.points);
-    if (!Number.isInteger(points) || points < ZP_PACKAGE_STEP || points > 5000 || points % ZP_PACKAGE_STEP !== 0) {
-      return res.status(400).json({ error: 'Choose a ZP package in multiples of 20, up to 5,000 ZP.' });
+    if (!Number.isInteger(points) || points < 1 || points > 5000) {
+      return res.status(400).json({ error: 'Choose a whole-number amount from 1 to 5,000 ZP.' });
     }
     if (!paymentGateway.isConfigured()) {
       return res.status(503).json({ error: 'Live payments are not enabled yet. Paystack credentials must be configured securely by ZELOS.' });
