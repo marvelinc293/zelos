@@ -10,78 +10,40 @@ export function resolveMatchByDeadline({
   now = new Date(),
   deadline,
 }) {
-  const expired = !deadline || now.getTime() > new Date(deadline).getTime();
+  const expired = Boolean(deadline) && now.getTime() >= new Date(deadline).getTime();
+  if (!expired) {
+    return { status: 'awaiting_verification', score_a: null, score_b: null, winner_id: null, nonSubmitters: [] };
+  }
 
+  // The route stores scores in canonical Player A / Player B order.
+  // A missing submission or disagreement is never converted into a win or draw.
   if (submissionA && submissionB) {
     const sameScore =
-      submissionA.claimed_score_a === submissionB.claimed_score_a &&
-      submissionA.claimed_score_b === submissionB.claimed_score_b;
-
+      Number(submissionA.claimed_score_a) === Number(submissionB.claimed_score_a) &&
+      Number(submissionA.claimed_score_b) === Number(submissionB.claimed_score_b);
     if (sameScore) {
-      const sA = submissionA.claimed_score_a;
-      const sB = submissionB.claimed_score_b;
-      const winnerId = sA > sB ? playerAId : sB > sA ? playerBId : null;
+      const scoreA = Number(submissionA.claimed_score_a);
+      const scoreB = Number(submissionA.claimed_score_b);
+      const winnerId = scoreA > scoreB ? playerAId : scoreB > scoreA ? playerBId : null;
       return {
         status: winnerId ? 'completed' : 'draw',
-        score_a: sA,
-        score_b: sB,
+        score_a: scoreA,
+        score_b: scoreB,
         winner_id: winnerId,
         nonSubmitters: [],
       };
     }
-
-    return {
-      status: 'disputed',
-      score_a: null,
-      score_b: null,
-      winner_id: null,
-      nonSubmitters: [],
-    };
   }
 
-  if (!expired) {
-    return {
-      status: 'awaiting_verification',
-      score_a: null,
-      score_b: null,
-      winner_id: null,
-      nonSubmitters: [],
-    };
-  }
-
-  // Deadline passed: single valid screenshot accepted; neither -> draw
-  if (submissionA && !submissionB) {
-    const sA = submissionA.claimed_score_a;
-    const sB = submissionA.claimed_score_b;
-    const winnerId = sA > sB ? playerAId : sB > sA ? playerBId : null;
-    return {
-      status: winnerId ? 'completed' : 'draw',
-      score_a: sA,
-      score_b: sB,
-      winner_id: winnerId,
-      nonSubmitters: [playerBId].filter(Boolean),
-    };
-  }
-
-  if (submissionB && !submissionA) {
-    const sA = submissionB.claimed_score_a;
-    const sB = submissionB.claimed_score_b;
-    const winnerId = sA > sB ? playerAId : sB > sA ? playerBId : null;
-    return {
-      status: winnerId ? 'completed' : 'draw',
-      score_a: sA,
-      score_b: sB,
-      winner_id: winnerId,
-      nonSubmitters: [playerAId].filter(Boolean),
-    };
-  }
-
+  const nonSubmitters = [];
+  if (!submissionA && playerAId) nonSubmitters.push(playerAId);
+  if (!submissionB && playerBId) nonSubmitters.push(playerBId);
   return {
-    status: 'draw',
-    score_a: 0,
-    score_b: 0,
+    status: 'disputed',
+    score_a: null,
+    score_b: null,
     winner_id: null,
-    nonSubmitters: [playerAId, playerBId].filter(Boolean),
+    nonSubmitters,
   };
 }
 
