@@ -209,25 +209,24 @@ router.get('/leaderboards', async (req, res) => {
       return res.status(400).json({ error: 'Invalid game_id.' });
     }
     const params = gameId ? [gameId, limit] : [limit];
-    const where = gameId ? 'WHERE ps.game_id = $1' : 'WHERE ps.game_id IS NOT NULL';
     const limitParam = gameId ? '$2' : '$1';
+    const gameJoin = gameId ? 'AND ps.game_id = $1' : '';
     const rows = await query(
       `SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
               (SELECT COALESCE(jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key),'{}'::jsonb)
                  FROM user_equipped_cosmetics uc WHERE uc.user_id=u.id) AS equipped_cosmetics,
-              g.id AS game_id, g.name AS game_name,
-              SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
-              SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
-              (SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws))::int AS matches,
-              ROUND((SUM(ps.wins) * 3.0 + SUM(ps.draws)) /
-                NULLIF(SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws),0), 2) AS average_points_per_game,
-              GREATEST(100, 100 + SUM(ps.wins) * 10 + SUM(ps.draws) * 5)::int AS elo_rating
-       FROM player_stats ps
-       JOIN users u ON u.id = ps.user_id
+              MAX(g.id) AS game_id, MAX(g.name) AS game_name,
+              COALESCE(SUM(ps.wins),0)::int AS wins, COALESCE(SUM(ps.losses),0)::int AS losses,
+              COALESCE(SUM(ps.draws),0)::int AS draws,
+              (COALESCE(SUM(ps.wins),0) * 3 + COALESCE(SUM(ps.draws),0))::int AS points,
+              (COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0))::int AS matches,
+              ROUND((COALESCE(SUM(ps.wins),0) * 3.0 + COALESCE(SUM(ps.draws),0)) /
+                NULLIF(COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0),0), 2) AS average_points_per_game,
+              GREATEST(100, 100 + COALESCE(SUM(ps.wins),0) * 10 + COALESCE(SUM(ps.draws),0) * 5)::int AS elo_rating
+       FROM users u
+       LEFT JOIN player_stats ps ON ps.user_id = u.id ${gameJoin}
        LEFT JOIN games g ON g.id = ps.game_id
-       ${where}
-       GROUP BY u.id, u.username, u.display_name, u.avatar_url, g.id, g.name
-       HAVING SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws) > 0
+       GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
        ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC
        LIMIT ${limitParam}`,
       params
@@ -236,15 +235,16 @@ router.get('/leaderboards', async (req, res) => {
       `SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
               (SELECT COALESCE(jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key),'{}'::jsonb)
                  FROM user_equipped_cosmetics uc WHERE uc.user_id=u.id) AS equipped_cosmetics,
-              SUM(ps.wins)::int AS wins, SUM(ps.losses)::int AS losses,
-              SUM(ps.draws)::int AS draws, (SUM(ps.wins) * 3 + SUM(ps.draws))::int AS points,
-              (SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws))::int AS matches,
-              ROUND((SUM(ps.wins) * 3.0 + SUM(ps.draws)) /
-                NULLIF(SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws),0), 2) AS average_points_per_game,
-              GREATEST(100, 100 + SUM(ps.wins) * 10 + SUM(ps.draws) * 5)::int AS elo_rating
-       FROM player_stats ps JOIN users u ON u.id = ps.user_id
-       GROUP BY u.id, u.username, u.display_name, u.avatar_url
-       HAVING SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws) > 0
+              COALESCE(SUM(ps.wins),0)::int AS wins, COALESCE(SUM(ps.losses),0)::int AS losses,
+              COALESCE(SUM(ps.draws),0)::int AS draws,
+              (COALESCE(SUM(ps.wins),0) * 3 + COALESCE(SUM(ps.draws),0))::int AS points,
+              (COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0))::int AS matches,
+              ROUND((COALESCE(SUM(ps.wins),0) * 3.0 + COALESCE(SUM(ps.draws),0)) /
+                NULLIF(COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0),0), 2) AS average_points_per_game,
+              GREATEST(100, 100 + COALESCE(SUM(ps.wins),0) * 10 + COALESCE(SUM(ps.draws),0) * 5)::int AS elo_rating
+       FROM users u
+       LEFT JOIN player_stats ps ON ps.user_id = u.id
+       GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
        ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC LIMIT $1`,
       [limit]
     );
