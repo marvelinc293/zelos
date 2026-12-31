@@ -936,7 +936,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     #settingsPanel #themePaymentStatus{min-height:20px;margin:0}
     @media(max-width:620px){#settingsPanel{gap:15px}#settingsPanel>.form-grid{grid-template-columns:minmax(0,1fr)}#settingsPanel .account-delete-actions{display:grid;grid-template-columns:1fr}#settingsPanel .account-delete-actions button{width:100%}}
 
-  </style>
+  
+    /* Global leaderboard: full-length, photo-led standings, separate from profile statistics. */
+    .global-leaderboard-summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 14px;color:var(--text-secondary);font-size:12px}
+    .global-leaderboard-summary strong{color:var(--text-primary);font-size:14px}
+    .global-leaderboard-list{display:grid;gap:8px}
+    .global-leaderboard-row{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(115px,auto);align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--border);border-radius:13px;background:var(--bg-card)}
+    .global-rank{font-size:15px;font-weight:900;color:var(--gold-bright);text-align:center}
+    .global-player-link{display:flex;align-items:center;gap:10px;min-width:0;text-align:left;border:0;background:transparent;color:inherit;cursor:pointer}
+    .global-player-link img{width:44px;height:44px;flex:0 0 44px;object-fit:cover;border-radius:50%;border:2px solid var(--border-strong)}
+    .global-player-name{display:grid;gap:3px;min-width:0}
+    .global-player-name strong{overflow-wrap:anywhere;color:var(--text-primary);font-size:13px}
+    .global-player-name small,.global-player-stats span{color:var(--text-secondary);font-size:11px}
+    .global-player-stats{display:grid;gap:3px;text-align:right;white-space:nowrap}
+    .global-player-stats strong{color:var(--gold-bright);font-size:14px}
+    .global-player-stats strong small{font-size:10px}
+    .global-leaderboard-empty{padding:20px;text-align:center;color:var(--text-secondary)}
+    @media(max-width:520px){.global-leaderboard-row{grid-template-columns:34px minmax(0,1fr);gap:8px;padding:10px}.global-rank{font-size:13px}.global-player-link img{width:38px;height:38px;flex-basis:38px}.global-player-stats{grid-column:2;text-align:left;display:flex;flex-wrap:wrap;gap:5px 12px;padding-left:48px}.global-player-stats strong{font-size:13px}}
+</style>
 </head>
 <body>
   <header class="navbar">
@@ -1195,12 +1212,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       <div id="publicProfileResults" class="card-meta"></div>
     </section>
     <section class="panel menu-section" id="leaderboardsPanel">
-      <h3>Player Leaderboards</h3>
+      <h3>Global Leaderboard</h3>
       <div class="toolbar">
         <select id="leaderboardGame" class="field-select"><option value="">Overall leaderboard</option></select>
         <button type="button" id="loadLeaderboard" class="btn-gold">Load rankings</button>
       </div>
-      <div id="leaderboardResults" class="card-meta">Select a game or view overall rankings.</div>
+      <div id="leaderboardResults" class="card-meta">Loading global rankings…</div>
     </section>
 
     <section class="panel menu-section requires-auth" id="messagesPanel">
@@ -2505,9 +2522,12 @@ installGameImageFallbacks(document);
       const rows = data.leaderboard || [];
       const overall = !document.getElementById('leaderboardGame').value;
       const list = overall ? (data.overall || []) : rows;
+      const label = overall ? 'Overall ZELOS rankings' : 'Selected game rankings';
       document.getElementById('leaderboardResults').innerHTML = list.length
-        ? '<ol>' + list.map((u,i) => `<li>${i+1}. <button type="button" class="username-link" data-profile-username="${safeText(u.username)}">${safeText(u.display_name || u.username)}</button> (@${safeText(u.username)}) — ${u.points || 0} points, ${u.wins || 0} wins, ${u.elo_rating || 1200} rating</li>`).join('') + '</ol>'
-        : 'No ranked players yet.';
+        ? '<div class="global-leaderboard-summary"><strong>'+label+'</strong><span>'+list.length.toLocaleString()+' ranked players · complete standings</span></div><div class="global-leaderboard-list">' +
+          list.map((u,i) => '<div class="global-leaderboard-row"><span class="global-rank">#'+(i+1)+'</span><button type="button" class="global-player-link" data-profile-username="'+safeText(u.username)+'"><img src="'+safeText(u.avatar_url||'/default-avatar.svg')+'" alt="" loading="lazy"><span class="global-player-name"><strong>'+safeText(u.display_name||u.username)+'</strong><small>@'+safeText(u.username)+'</small></span></button><div class="global-player-stats"><strong>'+Number(u.points||0).toLocaleString()+' <small>points</small></strong><span>'+Number(u.wins||0)+'W · '+Number(u.losses||0)+'L · '+Number(u.draws||0)+'D</span><span>Rating '+Number(u.elo_rating||1200).toLocaleString()+'</span></div></div>').join('') +
+          '</div>'
+        : '<div class="global-leaderboard-empty">No ranked players yet. Rankings appear when players complete scored competitions.</div>';
     }
     let profileCompletionInFlight = false;
     document.getElementById('profileSetupForm').addEventListener('submit', async (e) => {
@@ -2563,6 +2583,7 @@ installGameImageFallbacks(document);
         renderLeaderboard(result);
       } catch(err) { notify(err.message, true); }
     });
+    document.getElementById('leaderboardGame').addEventListener('change',()=>document.getElementById('loadLeaderboard').click());
     document.getElementById('loadMessagesForm').addEventListener('submit',async e=>{
       e.preventDefault();openChatWith(document.getElementById('messageUsername').value.trim());
     });
