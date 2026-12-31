@@ -12,13 +12,13 @@ async function targetAccess(client,type,id,userId){
     const r=await client.query(`SELECT e.id,e.host_id,e.status,e.ends_at,
       EXISTS(SELECT 1 FROM event_registrations er WHERE er.event_id=e.id AND er.user_id=$2) AS participant
       FROM events e WHERE e.id=$1`,[id,userId]);
-    const x=r.rows[0]; return x?{...x,allowed:x.host_id===userId||x.participant,active:!['completed','cancelled','closed','archived'].includes(String(x.status).toLowerCase())}:null;
+    const x=r.rows[0]; return x?{...x,allowed:x.host_id===userId||x.participant,active:!['completed','cancelled','closed','archived'].includes(String(x.status).toLowerCase())&&(!x.ends_at||new Date(x.ends_at)>new Date())}:null;
   }
   if(type==='match'){
     const r=await client.query(`SELECT m.id,m.event_id,m.player_a_id,m.player_b_id,m.status,e.host_id,e.ends_at,
       (m.player_a_id=$2 OR m.player_b_id=$2 OR e.host_id=$2) AS participant
       FROM matches m JOIN events e ON e.id=m.event_id WHERE m.id=$1`,[id,userId]);
-    const x=r.rows[0]; return x?{...x,allowed:x.participant,active:!['completed','draw','cancelled','archived'].includes(String(x.status).toLowerCase())}:null;
+    const x=r.rows[0]; return x?{...x,allowed:x.participant,active:!['completed','draw','cancelled','archived'].includes(String(x.status).toLowerCase())&&(!x.ends_at||new Date(x.ends_at)>new Date())}:null;
   }
   const r=await client.query('SELECT id,host_id,status,expires_at FROM private.live_match_streams WHERE id=$1',[id]);
   const x=r.rows[0];return x?{...x,allowed:x.host_id===userId,active:x.status==='active'&&new Date(x.expires_at)>new Date()}:null;
