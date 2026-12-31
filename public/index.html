@@ -1001,6 +1001,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .global-player-stats strong small{font-size:10px}
     .global-leaderboard-empty{padding:20px;text-align:center;color:var(--text-secondary)}
     @media(max-width:520px){.global-leaderboard-row{grid-template-columns:34px minmax(0,1fr);gap:8px;padding:10px}.global-rank{font-size:13px}.global-player-link img{width:38px;height:38px;flex-basis:38px}.global-player-stats{grid-column:2;text-align:left;display:flex;flex-wrap:wrap;gap:5px 12px;padding-left:48px}.global-player-stats strong{font-size:13px}}
+
+    /* Full-width conversation rows with real profile photos, never initials. */
+    .chat-shell{width:100%;max-width:100%;min-width:0}
+    .chat-sidebar{width:100%;min-width:0}
+    .conversation-list{display:flex!important;flex-direction:column!important;width:100%;min-width:0;padding:0!important;gap:0!important}
+    .conversation-item{display:flex!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;align-items:center;justify-content:flex-start;padding:12px 14px!important}
+    .conversation-item:before{display:none!important;content:none!important}
+    .conversation-avatar{display:block!important;flex:0 0 52px!important;width:52px!important;height:52px!important;border-radius:10px!important;object-fit:cover!important}
+    .conversation-copy{flex:1 1 auto!important;width:calc(100% - 64px)!important;min-width:0!important}
+    @media(max-width:650px){
+      .chat-shell{display:block!important;width:100%!important;max-width:100%!important;height: min(72vh,720px)!important;min-height:520px!important}
+      .chat-sidebar{width:100%!important;height:100%;min-width:0!important}
+      .conversation-list{width:100%!important}
+      .conversation-item{width:100%!important}
+    }
 </style>
 </head>
 <body>
@@ -1408,10 +1423,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       if (pendingRequests > 0) return;
       busyButtons.forEach((button) => setButtonLoading(button, false));
     }
-    document.addEventListener('submit', (event) => {
-      const submitButton = event.submitter || event.target.querySelector('button[type="submit"]');
-      if (submitButton) setButtonLoading(submitButton, true);
-    }, true);
+    // Keep unrelated background API requests from locking form buttons.
+    // Individual forms may disable their own submit button while their own write is pending.
     // Do not disable every button during the capture phase: doing so can swallow
     // mobile taps before the button's own handler runs. Forms manage their own loading state.
     const loadingStyle = document.createElement('style');
@@ -1446,7 +1459,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         return data;
       } finally {
         pendingRequests = Math.max(0, pendingRequests - 1);
-        if (pendingRequests === 0) loadingReleaseTimer = setTimeout(releaseBusyButtons, 80);
       }
     }
 
