@@ -469,6 +469,18 @@
     @media(max-width:900px){.feature-carousel{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:650px){.home-section-heading{align-items:flex-start;flex-direction:column}.feature-carousel,.live-carousel{grid-template-columns:1fr}.feature-card{min-height:225px}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-card{min-height:185px}.live-card{grid-template-columns:100px minmax(0,1fr)}.live-card-media{width:100px;min-height:105px}.live-card-media>img{width:100px;min-height:105px}.chat-shell{display:block;height:590px;min-height:590px}.chat-sidebar{height:100%;border:0}.chat-main{display:none;height:100%;min-height:0}.chat-shell.chat-active .chat-sidebar{display:none}.chat-shell.chat-active .chat-main{display:flex}.chat-thread{max-height:none}.chat-back{display:inline-flex}.chat-peer{gap:8px}.chat-peer .peer-name{flex:1}.conversation-list{max-height:none}.chat-compose{position:sticky;bottom:0}}
     
+    .chat-shared-profile{display:flex;align-items:center;gap:12px;padding:12px 16px;background:linear-gradient(120deg,#182336,#111a27);border-bottom:1px solid var(--border)}
+    .chat-shared-avatar{width:64px;height:64px;object-fit:cover;border:4px solid var(--shared-frame,#a78bfa);border-radius:var(--shared-radius,50%);clip-path:var(--shared-clip,none);box-shadow:0 0 0 3px #ffffff12,0 0 16px color-mix(in srgb,var(--shared-frame,#a78bfa) 45%,transparent)}
+    .chat-shared-pet{width:54px;height:54px;object-fit:contain;mix-blend-mode:screen;filter:drop-shadow(0 3px 6px #0009)}
+    .chat-shared-copy{display:grid;gap:3px;min-width:0}.chat-shared-copy strong{font-size:15px}.chat-shared-copy small{font-size:11px;color:#aeb9c4}.chat-shared-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}.chat-shared-tags span{font-size:10px;padding:3px 7px;border-radius:999px;background:#ffffff12;color:#e5eaf1}
+    .chat-call-actions{display:flex;gap:6px;margin-left:auto}.chat-call-actions button{white-space:nowrap;padding:8px 10px}.chat-peer{gap:9px}
+    .zelos-call-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#02040bd9;backdrop-filter:blur(10px)}
+    .zelos-call-card{width:min(760px,100%);padding:16px;border:1px solid #ffffff24;border-radius:18px;background:#101722;box-shadow:0 25px 90px #0009}
+    .zelos-call-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.zelos-call-heading h3{font-size:18px}.zelos-call-heading p{font-size:12px;color:#aeb9c4;margin-top:3px}
+    .zelos-call-videos{position:relative;display:grid;grid-template-columns:1fr 180px;gap:8px;min-height:220px}.zelos-call-videos video{width:100%;height:clamp(180px,48vh,460px);object-fit:cover;border-radius:12px;background:#05080d}.zelos-call-videos video:only-child{grid-column:1/-1}
+    #localCallVideo{position:absolute;right:10px;bottom:10px;width:26%;height:28%;border:1px solid #ffffff66}
+    .zelos-call-incoming{display:flex;justify-content:center;gap:10px;margin-top:14px}
+    @media(max-width:650px){.chat-peer{flex-wrap:wrap}.chat-call-actions{width:100%;margin-left:0;justify-content:flex-end}.chat-shared-avatar{width:54px;height:54px}.zelos-call-videos{grid-template-columns:1fr}.zelos-call-videos video{height:52vh}#localCallVideo{width:30%;height:20%}}
     .chat-shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:470px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#0b1019}
     .chat-sidebar{border-right:1px solid var(--border);background:#0e1420}.chat-search{display:flex;gap:7px;padding:12px;border-bottom:1px solid var(--border)}
     .chat-search .field-input{min-width:0}.conversation-list{padding:8px;display:grid;align-content:start;gap:5px}
@@ -1289,11 +1301,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <form id="loadMessagesForm" class="chat-search"><input id="messageUsername" class="field-input" placeholder="Search username" required><button class="btn-gold" type="submit">Open</button></form>
         <div id="conversationList" class="conversation-list">No conversations yet.</div>
       </aside><section class="chat-main">
-        <div class="chat-peer" id="chatPeer"><button type="button" class="chat-back" id="chatBackButton">Back</button><span class="peer-name">Select a conversation</span></div>
+        <div class="chat-shared-profile" id="chatSharedProfile" hidden></div>
+        <div class="chat-peer" id="chatPeer"><button type="button" class="chat-back" id="chatBackButton">Back</button><span class="peer-name">Select a conversation</span><div class="chat-call-actions"><button type="button" class="quiet-button" id="voiceCallButton" title="Start voice call" disabled>☎ Voice</button><button type="button" class="quiet-button" id="videoCallButton" title="Start video call" disabled>▣ Video</button></div></div>
         <div id="messageThread" class="chat-thread" aria-live="polite">Choose a conversation to start messaging.</div>
         <form id="sendMessageForm" class="chat-compose" style="display:none;"><input id="messageBody" class="field-input" maxlength="4000" placeholder="Message" required><button class="btn-gold" type="submit">Send</button></form>
       </section></div>
     </section>
+    <div class="zelos-call-overlay" id="zelosCallOverlay" hidden>
+      <section class="zelos-call-card" role="dialog" aria-modal="true" aria-labelledby="zelosCallTitle">
+        <div class="zelos-call-heading"><div><h3 id="zelosCallTitle">ZELOS call</h3><p id="zelosCallStatus">Connecting…</p></div><button type="button" class="quiet-button" id="endZelosCallButton">End call</button></div>
+        <div class="zelos-call-videos"><video id="remoteCallVideo" autoplay playsinline></video><video id="localCallVideo" autoplay muted playsinline></video></div>
+        <div class="zelos-call-incoming" id="zelosIncomingActions" hidden><button type="button" class="btn-gold" id="acceptZelosCallButton">Answer</button><button type="button" class="quiet-button" id="declineZelosCallButton">Decline</button></div>
+      </section>
+    </div>
     <section class="panel menu-section requires-auth" id="notificationsPanel">
       <div class="chat-heading"><div><h3>Notifications</h3><p class="auth-note">Tournament updates, match activity and new messages.</p></div></div>
       <div class="notification-actions">
@@ -2704,6 +2724,107 @@ installGameImageFallbacks(document);
     document.getElementById('loadMessagesForm').addEventListener('submit',async e=>{
       e.preventDefault();openChatWith(document.getElementById('messageUsername').value.trim());
     });
+
+    const chatPetImages={'pet-dragon':'/assets/pets/zelos-dragon.webp','pet-eagle':'/assets/pets/zelos-eagle.webp','pet-snake':'/assets/pets/zelos-snake.webp','pet-lion':'/assets/pets/zelos-lion.webp'};
+    const chatFrameColors={'frame-obsidian':'#64748b','frame-amethyst':'#a78bfa','frame-gold':'#fbbf24','frame-platinum':'#e2e8f0'};
+    function renderChatSharedProfile(peer){
+      const equipped=peer.equipped_cosmetics||{},frame=chatFrameColors[equipped.frame]||'#a78bfa',pet=chatPetImages[equipped.pet]||'';
+      const shape=equipped.shape==='shape-rounded-square'?'--shared-radius:17px;--shared-clip:none;':equipped.shape==='shape-hexagon'?'--shared-radius:0;--shared-clip:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);':'--shared-radius:50%;--shared-clip:none;';
+      const tags=[equipped.frame?equipped.frame.replace('frame-','')+' frame':'Default frame',equipped.shape?equipped.shape.replace('shape-','').replaceAll('-',' '):'Circle photo',equipped.pet?equipped.pet.replace('pet-',''):'No profile animal'];
+      document.getElementById('chatSharedProfile').innerHTML='<img class="chat-shared-avatar" style="--shared-frame:'+frame+';'+shape+'" src="'+safeText(peer.avatar_url||'/default-avatar.svg')+'" alt="'+safeText(peer.display_name||peer.username)+' profile picture"><div class="chat-shared-copy"><strong style="color:'+safeText(peer.username_color||'#f3f5f9')+'">'+safeText(peer.display_name||peer.username)+'</strong><small>@'+safeText(peer.username)+' · Shared profile</small><div class="chat-shared-tags">'+tags.map(t=>'<span>'+safeText(t)+'</span>').join('')+'</div></div>'+(pet?'<img class="chat-shared-pet" src="'+pet+'" alt="'+safeText(equipped.pet)+' profile animal">':'');
+      document.getElementById('chatSharedProfile').hidden=false;
+    }
+
+    let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, callPollHandle=null, incomingCallId=null;
+    const seenRemoteIce=new Set();
+    const callOverlay=document.getElementById('zelosCallOverlay');
+    function showCallOverlay(title,status,incoming=false){
+      document.getElementById('zelosCallTitle').textContent=title;
+      document.getElementById('zelosCallStatus').textContent=status;
+      document.getElementById('zelosIncomingActions').hidden=!incoming;
+      callOverlay.hidden=false;
+    }
+    async function setupDirectPeerConnection(callId){
+      if(directCallPc)return directCallPc;
+      directCallPc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+      directCallPc.onicecandidate=e=>{if(e.candidate)api('/api/social/calls/'+encodeURIComponent(callId),{method:'PATCH',body:JSON.stringify({action:'ice',candidate:e.candidate.toJSON()})}).catch(err=>console.warn('Call ICE update failed:',err.message));};
+      directCallPc.ontrack=e=>{const video=document.getElementById('remoteCallVideo');if(video.srcObject!==e.streams[0])video.srcObject=e.streams[0];};
+      directCallPc.onconnectionstatechange=()=>{const s=directCallPc?.connectionState;if(s==='connected')document.getElementById('zelosCallStatus').textContent='Connected';else if(s==='failed')document.getElementById('zelosCallStatus').textContent='Connection failed. Check your network and try again.';else if(s==='disconnected')document.getElementById('zelosCallStatus').textContent='Connection interrupted…';};
+      return directCallPc;
+    }
+    async function startDirectCall(callType){
+      if(!activeMessageUsername||activeDirectCall)return;
+      try{
+        directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callType==='video'});
+        document.getElementById('localCallVideo').srcObject=directCallStream;
+        showCallOverlay(callType==='video'?'Video call':'Voice call','Calling @'+activeMessageUsername+'…');
+        const started=await api('/api/social/calls/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({call_type:callType})});
+        activeDirectCall={id:started.call.id,role:'caller',callType};
+        directCallPeer=activeMessageUsername;
+        const pc=await setupDirectPeerConnection(activeDirectCall.id);
+        directCallStream.getTracks().forEach(track=>pc.addTrack(track,directCallStream));
+        const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+        await api('/api/social/calls/'+encodeURIComponent(activeDirectCall.id),{method:'PATCH',body:JSON.stringify({action:'offer',description:pc.localDescription})});
+        beginDirectCallPolling();
+      }catch(err){await cleanupDirectCall();notify(err.message||'Could not start call. Check camera and microphone permissions.',true);}
+    }
+    async function acceptDirectCall(call){
+      if(activeDirectCall)return;
+      try{
+        incomingCallId=null;
+        directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.call_type==='video'});
+        document.getElementById('localCallVideo').srcObject=directCallStream;
+        activeDirectCall={id:call.id,role:'callee',callType:call.call_type};
+        directCallPeer=call.username;
+        await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'accept'})});
+        const pc=await setupDirectPeerConnection(call.id);
+        directCallStream.getTracks().forEach(track=>pc.addTrack(track,directCallStream));
+        showCallOverlay(call.call_type==='video'?'Video call':'Voice call','Connecting to @'+call.username+'…');
+        beginDirectCallPolling();
+      }catch(err){if(call?.id)api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not answer call. Check microphone/camera permissions.',true);}
+    }
+    async function cleanupDirectCall(){
+      if(callPollHandle){clearInterval(callPollHandle);callPollHandle=null;}
+      if(directCallPc){directCallPc.ontrack=null;directCallPc.onicecandidate=null;directCallPc.close();directCallPc=null;}
+      if(directCallStream){directCallStream.getTracks().forEach(t=>t.stop());directCallStream=null;}
+      document.getElementById('localCallVideo').srcObject=null;document.getElementById('remoteCallVideo').srcObject=null;
+      activeDirectCall=null;directCallPeer='';incomingCallId=null;seenRemoteIce.clear();callOverlay.hidden=true;
+    }
+    async function endDirectCall(){
+      const id=activeDirectCall?.id||incomingCallId;
+      if(id)await api('/api/social/calls/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({action:'end'})}).catch(()=>{});
+      await cleanupDirectCall();
+    }
+    async function pollDirectCall(){
+      if(!activeDirectCall)return;
+      try{
+        const {call}=await api('/api/social/calls/'+encodeURIComponent(activeDirectCall.id));
+        if(['ended','rejected','missed'].includes(call.status)){document.getElementById('zelosCallStatus').textContent=call.status==='rejected'?'Call declined':'Call ended';await cleanupDirectCall();return;}
+        const pc=directCallPc;if(!pc)return;
+        if(activeDirectCall.role==='caller'&&call.answer&&!pc.currentRemoteDescription){await pc.setRemoteDescription(new RTCSessionDescription(call.answer));}
+        if(activeDirectCall.role==='callee'&&call.offer&&!pc.currentRemoteDescription){await pc.setRemoteDescription(new RTCSessionDescription(call.offer));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'answer',description:pc.localDescription})});}
+        const remoteIce=activeDirectCall.role==='caller'?call.callee_ice:call.caller_ice;
+        for(const item of remoteIce||[]){if(seenRemoteIce.has(item.id))continue;seenRemoteIce.add(item.id);try{await pc.addIceCandidate(new RTCIceCandidate(item.candidate));}catch(err){console.warn('Could not add call ICE candidate:',err.message);}}
+      }catch(err){console.warn('Call signal polling failed:',err.message);}
+    }
+    function beginDirectCallPolling(){if(callPollHandle)clearInterval(callPollHandle);pollDirectCall();callPollHandle=setInterval(pollDirectCall,1100);}
+    async function checkIncomingDirectCalls(){
+      if(activeDirectCall||incomingCallId||!state.token)return;
+      try{
+        const result=await api('/api/social/calls/incoming');
+        const call=result.calls?.[0];if(!call||callSeenIds.has(call.id))return;
+        callSeenIds.add(call.id);incomingCallId=call.id;
+        showCallOverlay(call.call_type==='video'?'Incoming video call':'Incoming voice call',call.display_name+' (@'+call.username+') is calling.',true);
+        document.getElementById('acceptZelosCallButton').onclick=()=>acceptDirectCall(call);
+        document.getElementById('declineZelosCallButton').onclick=async()=>{await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();};
+      }catch(err){if(err.status!==401)console.warn('Incoming call check failed:',err.message);}
+    }
+    const callSeenIds=new Set();
+    document.getElementById('voiceCallButton').addEventListener('click',()=>startDirectCall('voice'));
+    document.getElementById('videoCallButton').addEventListener('click',()=>startDirectCall('video'));
+    document.getElementById('endZelosCallButton').addEventListener('click',endDirectCall);
+    setInterval(checkIncomingDirectCalls,3000);
+
     async function loadConversationList() {
       try {
         const result = await api('/api/social/messages');
@@ -2721,6 +2842,8 @@ installGameImageFallbacks(document);
           api('/api/social/presence/'+encodeURIComponent(activeMessageUsername)).catch(()=>({online:false,typing:false}))
         ]);
         document.querySelector('#chatPeer .peer-name').innerHTML='<button type="button" class="username-link" data-profile-username="'+safeText(result.peer.username)+'">'+safeText(result.peer.display_name)+' · @'+safeText(result.peer.username)+'</button><span class="peer-status '+(presence.online?'online':'')+'">'+(presence.typing?'typing…':presence.online?'online':'offline')+'</span>';
+        renderChatSharedProfile(result.peer);
+        document.getElementById('voiceCallButton').disabled=false;document.getElementById('videoCallButton').disabled=false;
         document.querySelector('.chat-shell').classList.add('chat-active');
         document.getElementById('messageThread').innerHTML = result.messages.map(m=>{
           const mine=m.sender_id===state.user?.id;
