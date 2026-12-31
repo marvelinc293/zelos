@@ -788,9 +788,22 @@ router.get('/:id', async (req, res) => {
        ORDER BY er.registered_at ASC`, [ev.id]
     );
     const matchesRes = await query(
-      `SELECT id, round_number, match_order, player_a_id, player_b_id,
-              score_a, score_b, winner_id, status, spectate_url, submission_deadline
-       FROM matches WHERE event_id = $1 ORDER BY round_number ASC, match_order ASC`,
+      `SELECT m.id, m.round_number, m.match_order, m.player_a_id, m.player_b_id,
+              m.score_a, m.score_b, m.winner_id, m.status, m.spectate_url, m.submission_deadline,
+              COALESCE((
+                SELECT jsonb_agg(jsonb_build_object(
+                  'submitted_by', latest.submitted_by,
+                  'score_a', latest.claimed_score_a,
+                  'score_b', latest.claimed_score_b,
+                  'created_at', latest.created_at
+                ) ORDER BY latest.created_at ASC)
+                FROM (
+                  SELECT DISTINCT ON (submitted_by) submitted_by, claimed_score_a, claimed_score_b, created_at
+                  FROM match_submissions WHERE match_id=m.id
+                  ORDER BY submitted_by, created_at DESC
+                ) latest
+              ), '[]'::jsonb) AS result_submissions
+       FROM matches m WHERE m.event_id = $1 ORDER BY m.round_number ASC, m.match_order ASC`,
       [ev.id]
     );
 
