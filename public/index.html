@@ -1345,6 +1345,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       setButtonLoading(button,true);
       try{return await action();}finally{setButtonLoading(button,false);}
     }
+    let lastActionButton=null;
+    document.addEventListener('click',event=>{
+      const button=event.target.closest?.('button');
+      if(!button||button.type==='submit'||button.disabled)return;
+      lastActionButton=button;
+    },true);
     document.addEventListener('submit',event=>{
       const button=event.submitter||event.target.querySelector('button[type="submit"],input[type="submit"]');
       if(!button)return;
@@ -1376,6 +1382,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       if (state.token) headers.Authorization = `Bearer ${state.token}`;
       if (!(options.body instanceof FormData) && !headers['Content-Type']) {
         headers['Content-Type'] = 'application/json';
+      }
+      if(lastActionButton&&!busyButtons.has(lastActionButton)){
+        setButtonLoading(lastActionButton,true);
+        lastActionButton=null;
       }
       pendingRequests += 1;
       clearTimeout(loadingReleaseTimer);
