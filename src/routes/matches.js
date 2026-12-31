@@ -360,8 +360,15 @@ router.post('/:id/resolve-deadline', requireAuth, async (req, res) => {
       const mRes = await client.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [req.params.id]);
       const m = mRes.rows[0];
       if (!m) throw new Error('NOT_FOUND');
+      if (['completed','draw','disputed'].includes(m.status)) return { match:m, alreadyResolved:true };
+      const access = await client.query(
+        `SELECT e.host_id FROM events e WHERE e.id=$1`, [m.event_id]
+      );
+      if (req.user.id !== m.player_a_id && req.user.id !== m.player_b_id && req.user.id !== access.rows[0]?.host_id) {
+        throw new Error('FORBIDDEN');
+      }
 
-      const subs = await client.query('SELECT * FROM match_submissions WHERE match_id = $1', [m.id]);
+      const subs = await client.query('SELECT * FROM match_submissions WHERE match_id = $1 ORDER BY created_at ASC', [m.id]);
       const subA = subs.rows.find((s) => s.submitted_by === m.player_a_id) || null;
       const subB = subs.rows.find((s) => s.submitted_by === m.player_b_id) || null;
 
@@ -408,12 +415,14 @@ router.post('/:id/resolve-deadline', requireAuth, async (req, res) => {
       return upd.rows[0];
     });
 
+    if (out.alreadyResolved) return res.json({ match:out.match, already_resolved:true });
     if (['completed','draw'].includes(out.status)) await applyConfirmedMatchOutcome(out.id);
     return res.json({ match: out });
   } catch (err) {
     if (err.message === 'NOT_FOUND') {
       return res.status(404).json({ error: 'Match not found.' });
     }
+    if (err.message === 'FORBIDDEN') return res.status(403).json({ error:'Only a match participant or tournament host can resolve this round.' });
     return res.status(500).json({ error: 'Deadline resolution failed.', detail: err.message });
   }
 });
