@@ -5,7 +5,7 @@ import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
-const livekitUrl = () => String(process.env.LIVEKIT_URL || '').replace(/^\\uFEFF/, '').trim();
+const livekitUrl = () => String(process.env.LIVEKIT_URL || '').replace(/^\uFEFF/, '').trim();
 const configured = () => Boolean(livekitUrl() && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
 const livekitApi = () => new LiveKitAPI({ host: livekitUrl().replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), apiKey: process.env.LIVEKIT_API_KEY, secret: process.env.LIVEKIT_API_SECRET });
 const roomNameFor = (challengeId, streamId) => 'zelos-match-' + String(challengeId).replace(/[^a-zA-Z0-9-]/g, '') + '-' + streamId;
