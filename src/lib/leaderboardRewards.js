@@ -1,4 +1,4 @@
-import { query, withTransaction } from '../config/db.js';
+import { withTransaction } from '../config/db.js';
 import { createNotification, deliverPush } from './notifications.js';
 
 const overallTopThreeSql = `
@@ -74,7 +74,7 @@ export async function runDailyOverallLeaderboardRewards() {
     const localTime = String(clock.rows[0]?.local_time || '');
     const hour = Number(localTime.slice(0, 2));
     const minute = Number(localTime.slice(3, 5));
-    if (hour !== 0 || minute > 9) return [];
+    if (hour !== 0) return [];
 
     const awardDate = clock.rows[0].award_date;
     const run = await client.query(`
