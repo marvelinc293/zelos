@@ -1,6 +1,8 @@
 package com.marvelinc.zelos
 
 import android.app.Activity
+import android.content.Context
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.webkit.JavascriptInterface
@@ -72,6 +74,7 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 try {
                     liveRoom?.disconnect()
+                    ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ScreenShareForegroundService::class.java))
                     val room = LiveKit.create(applicationContext)
                     liveRoom = room
                     room.connect(serverUrl, token)
@@ -80,6 +83,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (error: Exception) {
                     try { liveRoom?.disconnect() } catch (_: Exception) {}
                     liveRoom = null
+                    stopService(Intent(this@MainActivity, ScreenShareForegroundService::class.java))
                     val message = jsString(error.message ?: "Could not start Android screen sharing.")
                     notifyPage("window.__zelosNativeStreamResult && window.__zelosNativeStreamResult(false,$message)")
                 }
@@ -95,6 +99,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                 } finally {
                     liveRoom = null
+                    stopService(Intent(this@MainActivity, ScreenShareForegroundService::class.java))
                     projectionResult = null
                 }
             }
@@ -105,7 +110,7 @@ class MainActivity : AppCompatActivity() {
         "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ") + "\""
 
     override fun onDestroy() {
-        lifecycleScope.launch { try { liveRoom?.disconnect() } catch (_: Exception) {} }
+        lifecycleScope.launch { try { liveRoom?.disconnect() } catch (_: Exception) {}; stopService(Intent(this@MainActivity, ScreenShareForegroundService::class.java)) }
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("ZelosAndroidScreenShare")
             webView.destroy()
