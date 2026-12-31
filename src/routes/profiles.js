@@ -99,7 +99,7 @@ router.post('/me/theme', requireAuth, async (req,res) => {
     const accents = Array.isArray(req.body?.accents)
       ? [...new Set(req.body.accents.map(value => String(value)))]
       : [];
-    if (!['dark','light'].includes(mode) || !accents.length ||
+    if (!['dark','light'].includes(mode) || accents.length !== 3 ||
         accents.some(value => !allowedAccents.includes(value))) {
       return res.status(400).json({error:'Choose a valid theme and accent colour palette.'});
     }
