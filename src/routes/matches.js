@@ -11,6 +11,34 @@ const router = express.Router();
 
 const opponentIdForReview = (match, userId) => match.player_a_id === userId ? match.player_b_id : match.player_a_id;
 
+async function recordCompletedGameReward(client, userId, sourceType, sourceId) {
+  const inserted = await client.query(`
+    INSERT INTO private.user_game_completion_records(user_id,source_type,source_id)
+    VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING user_id
+  `, [userId, sourceType, sourceId]);
+  if (!inserted.rows[0]) return false;
+  const progress = await client.query(`
+    INSERT INTO private.user_game_reward_progress(user_id,completed_games)
+    VALUES($1,1)
+    ON CONFLICT(user_id) DO UPDATE
+      SET completed_games=private.user_game_reward_progress.completed_games+1,
+          updated_at=NOW()
+    RETURNING completed_games
+  `, [userId]);
+  const completedGames = Number(progress.rows[0]?.completed_games || 0);
+  if (!completedGames || completedGames % 10 !== 0) return false;
+  const milestone = await client.query(`
+    INSERT INTO private.user_game_reward_milestones(user_id,milestone_games)
+    VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING milestone_games
+  `, [userId, completedGames]);
+  if (!milestone.rows[0]) return false;
+  await client.query(
+    "INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,3,$2)",
+    [userId, '10 completed games reward (' + completedGames + ' games)']
+  );
+  return true;
+}
+
 async function applyConfirmedMatchOutcome(matchId) {
   const outcome = await withTransaction(async client => {
     const found = await client.query(
@@ -25,6 +53,9 @@ async function applyConfirmedMatchOutcome(matchId) {
        WHERE er.event_id=$1 AND er.user_id=ANY($2::uuid[])`,
       [match.event_id,[match.player_a_id,match.player_b_id].filter(Boolean)]);
     const byId=new Map(participants.rows.map(p=>[p.user_id,p]));
+    for (const userId of [match.player_a_id, match.player_b_id].filter(Boolean)) {
+      await recordCompletedGameReward(client, userId, 'event_match', match.id);
+    }
     const winner=match.winner_id?byId.get(match.winner_id):null;
     const loserId=match.winner_id?(match.winner_id===match.player_a_id?match.player_b_id:match.player_a_id):null;
     const format=String(match.default_match_format||'').toLowerCase();

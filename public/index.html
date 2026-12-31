@@ -682,7 +682,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .game-showcase-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px; }
     .game-showcase-card { min-height:230px; border-color:rgba(255,255,255,.10); box-shadow:0 12px 28px rgba(0,0,0,.20); }
     .game-showcase-info { padding:15px; }
-    .game-host-button { min-height:38px; border-radius:8px; border:1px solid rgba(196,181,253,.38); background:linear-gradient(105deg,#6d45c6,#a78bfa); color:#fff; font-weight:800; font-size:11px; cursor:pointer; }
+    .game-host-button { min-height:38px; border-radius:8px; border:1px solid var(--gold); background:var(--zelos-accent-gradient,linear-gradient(105deg,#6d45c6,#a78bfa)); color:#10131b; font-weight:800; font-size:11px; cursor:pointer; }
     .game-host-button:hover,.quiet-button:hover,.btn-gold:hover { filter:brightness(1.12); transform:translateY(-1px); }
     /* Keep navigation controls tappable and the closed panel truly hidden. */
     .navbar .nav-inner { position:relative; z-index:2; }
@@ -3312,7 +3312,7 @@ installGameImageFallbacks(document);
       root.style.setProperty('--gold',palette[first]);root.style.setProperty('--gold-bright',palette[first]);
       root.style.setProperty('--gold-soft',palette[first]+'26');root.style.setProperty('--border-strong',palette[first]+'70');
       root.style.setProperty('--zelos-accent-gradient','linear-gradient(120deg,'+accents.map(colour=>palette[colour]).join(',')+')');
-      document.querySelectorAll('.btn-gold').forEach(button=>button.style.background='var(--zelos-accent-gradient)');
+      document.querySelectorAll('.btn-gold,.game-host-button').forEach(button=>button.style.background='var(--zelos-accent-gradient)');
     }
     function setThemeControls(mode,accents){
       document.getElementById('themeMode').value=mode;

@@ -7,8 +7,39 @@ import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
 
+async function recordCompletedGameReward(client, userId, sourceType, sourceId) {
+  const inserted = await client.query(`
+    INSERT INTO private.user_game_completion_records(user_id,source_type,source_id)
+    VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING user_id
+  `, [userId, sourceType, sourceId]);
+  if (!inserted.rows[0]) return false;
+  const progress = await client.query(`
+    INSERT INTO private.user_game_reward_progress(user_id,completed_games)
+    VALUES($1,1)
+    ON CONFLICT(user_id) DO UPDATE
+      SET completed_games=private.user_game_reward_progress.completed_games+1,
+          updated_at=NOW()
+    RETURNING completed_games
+  `, [userId]);
+  const completedGames = Number(progress.rows[0]?.completed_games || 0);
+  if (!completedGames || completedGames % 10 !== 0) return false;
+  const milestone = await client.query(`
+    INSERT INTO private.user_game_reward_milestones(user_id,milestone_games)
+    VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING milestone_games
+  `, [userId, completedGames]);
+  if (!milestone.rows[0]) return false;
+  await client.query(
+    "INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,3,$2)",
+    [userId, '10 completed games reward (' + completedGames + ' games)']
+  );
+  return true;
+}
+
 async function recordConfirmedChallengeOutcome(client, challenge, scoreA, scoreB, winnerId) {
   const participants = [challenge.challenger_id, challenge.challenged_id];
+  for (const userId of participants) {
+    await recordCompletedGameReward(client, userId, 'challenge', challenge.id);
+  }
   for (const userId of participants) {
     const isWinner = Boolean(winnerId && winnerId === userId);
     const isDraw = !winnerId;
