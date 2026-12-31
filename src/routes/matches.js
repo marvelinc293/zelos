@@ -90,6 +90,55 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+export async function processMatchResultDeadlines() {
+  const due = await query(`
+    SELECT m.id
+    FROM matches m
+    WHERE m.status = 'awaiting_verification'
+      AND m.submission_deadline IS NOT NULL
+      AND NOW() >= m.submission_deadline + INTERVAL '5 minutes'
+    ORDER BY m.submission_deadline ASC
+    LIMIT 100
+  `);
+  let resolved = 0;
+  for (const item of due.rows) {
+    const result = await withTransaction(async client => {
+      const found = await client.query('SELECT * FROM matches WHERE id=$1 FOR UPDATE',[item.id]);
+      const match = found.rows[0];
+      if (!match || match.status !== 'awaiting_verification' || !match.submission_deadline ||
+          Date.now() < new Date(match.submission_deadline).getTime() + 5 * 60 * 1000) return null;
+      const submissions = await client.query(`
+        SELECT DISTINCT ON (submitted_by) submitted_by,claimed_score_a,claimed_score_b,created_at
+        FROM match_submissions WHERE match_id=$1
+        ORDER BY submitted_by,created_at DESC
+      `,[match.id]);
+      if (submissions.rows.length !== 1) return null;
+      const first = submissions.rows[0];
+      const scoreA = Number(first.claimed_score_a), scoreB = Number(first.claimed_score_b);
+      const winnerId = scoreA > scoreB ? match.player_a_id : scoreB > scoreA ? match.player_b_id : null;
+      const status = winnerId ? 'completed' : 'draw';
+      const updated = await client.query(`
+        UPDATE matches SET status=$1,score_a=$2,score_b=$3,winner_id=$4,resolved_at=NOW()
+        WHERE id=$5 AND status='awaiting_verification' RETURNING id,status
+      `,[status,scoreA,scoreB,winnerId,match.id]);
+      if (!updated.rows[0]) return null;
+      await client.query(`
+        INSERT INTO match_audit_log(match_id,actor_id,action,previous_state,new_state,reason)
+        VALUES($1,$2,'unopposed_result_auto_accepted',$3::jsonb,$4::jsonb,$5)
+      `,[match.id,first.submitted_by,
+        JSON.stringify({status:match.status}),
+        JSON.stringify({status,score_a:scoreA,score_b:scoreB,winner_id:winnerId}),
+        'Opponent did not submit a mirrored result within five minutes after the next round began; the first submitted result was accepted.']);
+      return updated.rows[0];
+    });
+    if (result) {
+      await applyConfirmedMatchOutcome(result.id);
+      resolved++;
+    }
+  }
+  return {resolved};
+}
+
 router.post(
   '/:id/submit',
   requireAuth,
@@ -112,8 +161,22 @@ router.post(
         if(![match.player_a_id,match.player_b_id].includes(req.user.id))
           return {error:'FORBIDDEN'};
         if(['completed','draw'].includes(match.status))return {error:'COMPLETED'};
-        if(match.submission_deadline&&new Date(match.submission_deadline).getTime()<Date.now())
-          return {error:'DEADLINE'};
+        const priorSubmissions = await client.query(`
+          SELECT DISTINCT ON (submitted_by) submitted_by,created_at
+          FROM match_submissions WHERE match_id=$1
+          ORDER BY submitted_by,created_at DESC
+        `,[match.id]);
+        const submittedBy = new Set(priorSubmissions.rows.map(row=>row.submitted_by));
+        const userAlreadySubmitted = submittedBy.has(req.user.id);
+        const opponentAlreadySubmitted = priorSubmissions.rows.some(row=>row.submitted_by!==req.user.id);
+        if(match.submission_deadline){
+          const deadlineMs=new Date(match.submission_deadline).getTime();
+          const nowMs=Date.now();
+          if(nowMs>deadlineMs && (!opponentAlreadySubmitted || userAlreadySubmitted))
+            return {error:'DEADLINE'};
+          if(nowMs>deadlineMs+5*60*1000)
+            return {error:'GRACE_EXPIRED'};
+        }
         // Store every submission in canonical Player A / Player B order.
         // Player B's own score is Player A's opponent score and vice versa.
         const {scoreA,scoreB}=normalizePlayerScore({
@@ -155,7 +218,7 @@ router.post(
           playerIds:[match.player_a_id,match.player_b_id],eventId:match.event_id,eventTitle:match.event_title};
       });
       const errors={NOT_FOUND:[404,'Match not found.'],FORBIDDEN:[403,'Only the two players in this match can submit its result.'],
-        COMPLETED:[409,'This match result has already been confirmed.'],DEADLINE:[409,'This round result deadline has passed. The result cannot be changed after the deadline.']};
+        COMPLETED:[409,'This match result has already been confirmed.'],DEADLINE:[409,'The initial round result deadline has passed. Only the opponent may submit during the five-minute confirmation window.'],GRACE_EXPIRED:[409,'The five-minute opponent confirmation window has ended. The first submitted result is being accepted.']};
       if(saved.error){const [status,message]=errors[saved.error];return res.status(status).json({error:message});}
       const title=saved.status==='completed'||saved.status==='draw'?'Match result confirmed':
         saved.status==='disputed'?'Match result suspended — scores differ':'Match result submitted';
