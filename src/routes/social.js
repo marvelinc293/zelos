@@ -375,9 +375,10 @@ router.post('/challenges', requireAuth, async (req,res) => {
   try {
     const targetUsername=String(req.body?.username||'').trim().toLowerCase();
     const gameId=Number.parseInt(req.body?.game_id,10);
+    const gameType=String(req.body?.game_type||'').trim().slice(0,120);
     const proposedAt=new Date(req.body?.proposed_at);
     const streamRequested=Boolean(req.body?.stream_requested);
-    if(!targetUsername||!Number.isInteger(gameId)||!Number.isFinite(proposedAt.getTime())||proposedAt.getTime()<=Date.now())
+    if(!targetUsername||!Number.isInteger(gameId)||!gameType||!Number.isFinite(proposedAt.getTime())||proposedAt.getTime()<=Date.now())
       return res.status(400).json({error:'Choose a player, game, and future date and time.'});
     const peer=await query('SELECT id,username,display_name FROM users WHERE lower(username)=lower($1)',[targetUsername]);
     if(!peer.rows[0])return res.status(404).json({error:'Player not found.'});
@@ -387,13 +388,13 @@ router.post('/challenges', requireAuth, async (req,res) => {
     const challenger=await query('SELECT username,display_name FROM users WHERE id=$1',[req.user.id]);
     const challenge=await withTransaction(async client=>{
       const saved=await client.query(`INSERT INTO user_challenges
-        (challenger_id,challenged_id,game_id,proposed_at,stream_requested)
-        VALUES($1,$2,$3,$4,$5) RETURNING *`,
-        [req.user.id,peer.rows[0].id,gameId,proposedAt.toISOString(),streamRequested]);
+        (challenger_id,challenged_id,game_id,proposed_at,stream_requested,game_type)
+        VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,
+        [req.user.id,peer.rows[0].id,gameId,proposedAt.toISOString(),streamRequested,gameType]);
       const row=saved.rows[0];
       const title='You have been challenged';
       const body=(challenger.rows[0]?.display_name||challenger.rows[0]?.username||'A ZELOS user')+
-        ' challenged you to '+game.rows[0].name+' on '+proposedAt.toLocaleString()+'.';
+        ' challenged you to '+game.rows[0].name+' ('+gameType+') on '+proposedAt.toLocaleString()+'.';
       await client.query(`INSERT INTO notifications(user_id,type,title,message,body,data)
         VALUES($1,'user_challenge',$2,$3,$3,$4::jsonb)`,
         [peer.rows[0].id,title,body,JSON.stringify({challenge_id:row.id,username:challenger.rows[0]?.username,game_name:game.rows[0].name,proposed_at:row.proposed_at,stream_requested:streamRequested})]);
@@ -407,7 +408,7 @@ router.post('/challenges', requireAuth, async (req,res) => {
 router.get('/challenges', requireAuth, async (req,res)=>{
   try{
     const rows=await query(`SELECT c.id,c.status,c.proposed_at,c.stream_requested,c.created_at,
-      c.result_status,c.result_score_challenger,c.result_score_challenged,c.result_winner_id,c.result_completed_at,
+      c.result_status,c.result_score_challenger,c.result_score_challenged,c.result_winner_id,c.result_completed_at,c.game_type,
       c.challenger_team_name,c.challenger_team_logo_url,c.challenged_team_name,c.challenged_team_logo_url,c.match_started_at,
       g.id AS game_id,g.name AS game_name,
       a.username AS challenger_username,a.display_name AS challenger_name,
