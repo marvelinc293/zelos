@@ -1405,6 +1405,67 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     #scheduledGamesPanel .chat-heading>div{min-width:0;flex:1 1 auto}
     @media(max-width:480px){.wallet-history-row{gap:7px;padding:10px;flex-wrap:wrap}.wallet-history-reason{flex-basis:100%}.wallet-history-row time{margin-left:auto}#refreshScheduledGames{padding:6px 8px;font-size:11px}}
 
+
+    /* Mobile messaging: show one complete screen at a time, never a short list above an empty pane. */
+    @media(max-width:760px){
+      #messagesPanel .chat-shell{
+        display:block!important;
+        height:min(72dvh,700px)!important;
+        min-height:min(460px,72dvh)!important;
+        overflow:hidden!important;
+      }
+      #messagesPanel .chat-sidebar{
+        display:flex!important;
+        width:100%!important;
+        height:100%!important;
+        max-height:none!important;
+        min-height:0!important;
+        overflow:hidden!important;
+      }
+      #messagesPanel .conversation-list{
+        flex:1 1 auto!important;
+        min-height:0!important;
+        max-height:none!important;
+        overflow-y:auto!important;
+        overscroll-behavior:contain;
+      }
+      #messagesPanel .chat-main{
+        display:none!important;
+        width:100%!important;
+        height:100%!important;
+        min-height:0!important;
+        overflow:hidden!important;
+      }
+      #messagesPanel .chat-shell.chat-active .chat-sidebar{display:none!important}
+      #messagesPanel .chat-shell.chat-active .chat-main{display:flex!important;flex-direction:column!important}
+      #messagesPanel .chat-thread{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
+      #messagesPanel .chat-compose{flex:0 0 auto!important;position:relative!important;bottom:auto!important}
+      #messagesPanel .chat-peer{grid-template-columns:44px minmax(0,1fr)!important;align-items:center!important}
+      #messagesPanel .chat-peer .chat-back{
+        display:inline-flex!important;
+        align-items:center!important;
+        justify-content:center!important;
+        grid-column:1!important;
+        grid-row:1 / span 2!important;
+        width:42px!important;
+        height:42px!important;
+        min-width:42px!important;
+        min-height:42px!important;
+        padding:0!important;
+        border:1px solid #506575!important;
+        border-radius:13px!important;
+        background:#263b49!important;
+        color:#f5f8fb!important;
+        font-size:25px!important;
+        line-height:1!important;
+        font-weight:600!important;
+        box-shadow:0 2px 8px #0003;
+      }
+      #messagesPanel .chat-peer .peer-name,
+      #messagesPanel .chat-peer .chat-call-actions{grid-column:2!important}
+      #messagesPanel .chat-peer .chat-call-actions{justify-content:flex-start!important}
+    }
+
 </style>
 </head>
 <body>
@@ -1725,7 +1786,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div id="conversationList" class="conversation-list">No conversations yet.</div>
       </aside><section class="chat-main">
         <div class="chat-shared-profile" id="chatSharedProfile" hidden></div>
-        <div class="chat-peer" id="chatPeer"><button type="button" class="chat-back" id="chatBackButton">Back</button><span class="peer-name">Select a conversation</span><div class="chat-call-actions"><button type="button" class="quiet-button" id="voiceCallButton" title="Start voice call" disabled>☎ Voice</button><button type="button" class="quiet-button" id="videoCallButton" title="Start video call" disabled>▣ Video</button></div></div>
+        <div class="chat-peer" id="chatPeer"><button type="button" class="chat-back" id="chatBackButton" aria-label="Back to conversations" title="Back to conversations">←</button><span class="peer-name">Select a conversation</span><div class="chat-call-actions"><button type="button" class="quiet-button" id="voiceCallButton" title="Start voice call" disabled>☎ Voice</button><button type="button" class="quiet-button" id="videoCallButton" title="Start video call" disabled>▣ Video</button></div></div>
         <div id="messageThread" class="chat-thread" aria-live="polite">Choose a conversation to start messaging.</div>
         <form id="sendMessageForm" class="chat-compose" style="display:none;"><input id="messageBody" class="field-input" maxlength="4000" placeholder="Message" required><button class="btn-gold" type="submit">Send</button></form>
       </section></div>
