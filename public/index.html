@@ -908,6 +908,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     /* Medal icons stay inside their circles; ZELOS Point amounts always lead with the coin and use gold. */
     .medal b{display:grid;place-items:center;overflow:hidden;flex:0 0 30px;width:30px;min-width:30px;max-width:30px;height:30px;padding:0;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;line-height:30px;text-align:center;font-size:22px}
     .zp-inline{display:inline-flex;align-items:center;gap:5px;color:#ffd34e;font-weight:800;white-space:nowrap;vertical-align:middle}.zp-inline img{width:18px;height:18px;object-fit:contain;flex:0 0 18px}.zp-pill #zpText{color:#ffd34e}.zp-balance-card>strong,#profileZpBalance{color:#ffd34e}
+    /* Keep profile wallet controls directly beneath the five profile actions and use high-contrast dark buttons. */
+    #myProfilePanel .profile-zp-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 0 18px;padding:16px 18px;background:#090e17;border:1px solid #39445a;border-radius:13px}
+    #myProfilePanel .profile-zp-panel .auth-note{display:block;color:#c1cad8;font-weight:650;margin-bottom:5px}
+    #myProfilePanel .profile-zp-panel #profileZpBalance{display:inline-flex;color:#ffd34e;font-size:22px;font-weight:900}
+    #myProfilePanel .profile-zp-panel #profileBuyZp{min-height:44px;background:#172235;border:1px solid #52627d;color:#f1f5fb;box-shadow:inset 0 1px rgba(255,255,255,.05)}
+    #myProfilePanel .profile-zp-panel #profileBuyZp:hover{background:#22324b;border-color:#8496b5}
+    #myProfilePanel .chat-heading>button{background:#080d16;border:1px solid #46516a;color:#f0edfa}
+    #myProfilePanel .chat-heading>button:hover{background:#151e2d;border-color:#8492ad}
+    @media(max-width:480px){#myProfilePanel .profile-zp-panel{align-items:flex-start;flex-direction:column}#myProfilePanel .profile-zp-panel #profileBuyZp{width:100%}}
 </style>
 </head>
 <body>
@@ -1131,6 +1140,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
     <section class="panel menu-section requires-auth" id="myProfilePanel">
       <div class="chat-heading"><div><h2>My ZELOS profile</h2><p class="auth-note">Your private performance, game income and competitive record.</p></div><button type="button" class="quiet-button" id="shareMyProfile">Share profile</button><button type="button" class="quiet-button" id="shareMyProfileChat">Share in chat</button><button type="button" class="quiet-button" id="profilePageEdit">Edit profile</button><button type="button" class="quiet-button" id="profilePageDelete">Delete account</button><button type="button" class="quiet-button" id="profilePageLogout">Log out</button></div>
+      <div class="profile-zp-panel">
+        <div><span class="auth-note">Your ZELOS Points balance</span><strong id="profileZpBalance">— ZP</strong></div>
+        <button type="button" class="btn-gold" id="profileBuyZp">Buy ZP Coins</button>
+      </div>
       <div id="accountDeleteConfirm" class="account-delete-confirm" hidden>
         <h3>Are you sure you want to delete your account?</h3>
         <p>This action is permanent. Your profile and account access will be deleted. Accounts with hosted tournaments or unsettled financial, wallet, withdrawal, or ledger records cannot be deleted until those obligations are resolved. Type your exact username below to enable the red Delete Account button.</p>
@@ -1143,10 +1156,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <p id="accountDeleteError" role="alert" aria-live="assertive" hidden></p>
       </div>
       <div id="myProfileSummary" class="card-meta">Loading profile…</div>
-      <div class="profile-zp-panel">
-        <div><span class="auth-note">Your ZELOS Points balance</span><strong id="profileZpBalance">— ZP</strong></div>
-        <button type="button" class="btn-gold" id="profileBuyZp">Buy ZP Coins</button>
-      </div>
       <form id="editMyProfileForm" class="form-grid profile-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle" hidden>
         <div class="profile-edit-modal-heading"><h3 id="editProfileTitle">Edit profile</h3><button type="button" id="closeEditProfile" class="profile-edit-close" aria-label="Close edit profile">×</button></div>
         <label class="auth-field"><span>Username</span><input class="field-input" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" required></label>
