@@ -1350,6 +1350,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       #messagesPanel .chat-compose .btn-gold{min-width:58px;padding-inline:12px}
       .panel{padding:14px 12px}
     }
+
+    /* Challenge result and streaming controls: clear, non-overlapping responsive layout. */
+    .challenge-result-form{width:100%;min-width:0;gap:14px}
+    .challenge-result-form .match-score-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .challenge-result-form label,.challenge-result-form .match-evidence-label{min-width:0;width:100%;overflow-wrap:anywhere}
+    .challenge-result-form input[type="file"]{display:block;width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:9px;background:#111722;color:var(--text-primary)}
+    .challenge-result-form>button[type="submit"]{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;white-space:normal}
+    .challenge-submit-spinner{display:inline-block;width:17px;height:17px;flex:0 0 17px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:challenge-spin .7s linear infinite}
+    @keyframes challenge-spin{to{transform:rotate(360deg)}}
+    .match-play-panel,.match-stream-choice{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;width:100%}
+    .match-play-panel>*{min-width:0;max-width:100%}
+    .match-play-panel>.btn-gold,.match-play-panel>.quiet-button{width:100%;min-height:44px;white-space:normal}
+    .match-stream-choice{padding:16px;border:1px solid rgba(167,139,250,.24);border-radius:12px;background:rgba(167,139,250,.055)}
+    .match-stream-choice>label{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;color:var(--text-secondary);font-size:13px;font-weight:700}
+    .match-stream-choice select{width:100%;min-width:0;min-height:44px}
+    .stream-payment-confirm{display:grid;gap:12px;padding:14px;border:1px solid rgba(245,212,119,.4);border-radius:12px;background:rgba(245,212,119,.07)}
+    .stream-payment-confirm[hidden]{display:none!important}
+    .stream-payment-summary{font-weight:850;color:#f5d477;line-height:1.5}
+    .stream-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+    .stream-confirm-actions button{width:100%;min-width:0;min-height:44px;white-space:normal}
+    .match-stream-view{display:grid;gap:12px;width:100%;min-width:0;margin-top:14px;padding:14px;border:1px solid rgba(52,211,153,.32);border-radius:13px;background:#0a1716}
+    .match-stream-view video{display:block;width:100%;max-width:100%;height:auto;max-height:360px;object-fit:contain;background:#000;border-radius:10px}
+    .match-stream-view button{width:100%;min-height:44px}
+    @media(max-width:560px){
+      .challenge-result-form .match-score-fields{grid-template-columns:minmax(0,1fr)}
+      .stream-confirm-actions{grid-template-columns:minmax(0,1fr)}
+      .challenge-result-panel{padding:12px}
+      .scheduled-game-card{padding:12px}
+      .match-stream-choice{padding:12px}
+    }
 </style>
 </head>
 <body>
@@ -2838,7 +2868,7 @@ installGameImageFallbacks(document);
           const resultLine=status==='completed'?'<p><strong>Confirmed score (you–opponent):</strong> '+safeText(String(isChallenger?c.result_score_challenger:c.result_score_challenged)+'–'+String(isChallenger?c.result_score_challenged:c.result_score_challenger))+'</p>':'';
           const form=status==='completed'||!c.match_started_at?'':('<form class="challenge-result-form" data-challenge-id="'+safeText(c.id)+'" enctype="multipart/form-data"><div class="match-score-fields"><label>Your score<input name="own_score" type="number" min="0" max="999" inputmode="numeric" required value="'+(mySub?safeText(mySub.own_score):'')+'"></label><label>Opponent score<input name="opponent_score" type="number" min="0" max="999" inputmode="numeric" required value="'+(mySub?safeText(mySub.opponent_score):'')+'"></label></div><label class="match-evidence-label">Upload screenshot proof<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label><button class="btn-gold" type="submit">'+(mySub?'Correct and resubmit result':'Review and submit result')+'</button><small>Both players must submit the score from their own perspective. Your opponent’s scores must be the reverse of yours for automatic confirmation.</small></form>');
           const teamSetup='<section class="challenge-result-panel"><h5>Team details — required before the match starts</h5><div class="challenge-team-pair"><p><strong>Your team:</strong> '+(myTeamName&&myTeamLogo?'<img class="challenge-team-logo" src="'+safeText(myTeamLogo)+'" alt=""> '+safeText(myTeamName):'Not submitted yet')+'</p><p><strong>Opponent team:</strong> '+(opponentTeamName&&opponentTeamLogo?'<img class="challenge-team-logo" src="'+safeText(opponentTeamLogo)+'" alt=""> '+safeText(opponentTeamName):'Waiting for opponent')+'</p></div>'+(c.match_started_at?'':'<form class="challenge-team-form" data-challenge-id="'+safeText(c.id)+'" enctype="multipart/form-data"><label>Your team name<input name="team_name" maxlength="60" required value="'+safeText(myTeamName||'')+'"></label><label>Upload your team logo<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label><button type="submit" class="btn-gold">'+(myTeamName?'Update team details':'Submit team name and logo')+'</button></form>')+'</section>';
-          const streamControls='<section class="challenge-result-panel match-play-panel"><h5>Play this match</h5>'+(bothTeamsReady?'<button type="button" class="btn-gold play-match-now" data-challenge-id="'+safeText(c.id)+'" data-match-started="'+(c.match_started_at?'true':'false')+'">'+(c.match_started_at?'Continue match':'Start match now')+'</button>':'<p class="auth-note">Both players must submit a team name and team logo before this match can start. Submit yours above and wait for your opponent.</p>')+'<div class="match-stream-choice" hidden><p>Choose whether to broadcast this match publicly. Streaming is optional.</p><button type="button" class="quiet-button play-no-stream">Play without streaming</button><label>Streaming duration<select class="field-select stream-duration"><option value="5">5 minutes — 1 ZP</option><option value="10">10 minutes — 2 ZP</option><option value="15">15 minutes — 3 ZP</option><option value="20">20 minutes — 4 ZP</option></select></label><button type="button" class="btn-gold start-match-stream" data-challenge-id="'+safeText(c.id)+'">Stream match</button><p class="auth-note match-stream-status" role="status"></p></div></section>';
+          const streamControls='<section class="challenge-result-panel match-play-panel"><h5>Play this match</h5>'+(bothTeamsReady?'<button type="button" class="btn-gold play-match-now" data-challenge-id="'+safeText(c.id)+'" data-match-started="'+(c.match_started_at?'true':'false')+'">'+(c.match_started_at?'Continue match':'Start match now')+'</button>':'<p class="auth-note">Both players must submit a team name and team logo before this match can start. Submit yours above and wait for your opponent.</p>')+'<div class="match-stream-choice" hidden><p>Choose whether to broadcast this match publicly. Streaming is optional.</p><button type="button" class="quiet-button play-no-stream">Play without streaming</button><label>Streaming duration<select class="field-select stream-duration"><option value="5">5 minutes — 1 ZP</option><option value="10">10 minutes — 2 ZP</option><option value="15">15 minutes — 3 ZP</option><option value="20">20 minutes — 4 ZP</option></select></label><button type="button" class="btn-gold start-match-stream" data-challenge-id="'+safeText(c.id)+'">Stream match</button><div class="stream-payment-confirm" hidden><p class="stream-payment-summary"></p><p class="auth-note">No ZP will be deducted unless you choose Continue.</p><div class="stream-confirm-actions"><button type="button" class="quiet-button stream-confirm-cancel">Cancel</button><button type="button" class="btn-gold stream-confirm-continue">Continue</button></div></div><p class="auth-note match-stream-status" role="status"></p></div></section>';
           return '<article class="scheduled-game-card"><h4>'+safeText(c.game_name||'Scheduled game')+'</h4><p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p>'+teamSetup+streamControls+'<section class="challenge-result-panel"><h5>Match result</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+(!c.match_started_at?'<p class="auth-note">Both players must submit their team name and logo and start the match before submitting a result.</p>':'')+form+'</section></article>';
         }).join(''):'<p class="auth-note">No accepted challenges are scheduled yet. When a player accepts your challenge, it will appear here.</p>';
         list.querySelectorAll('.challenge-team-form').forEach(form=>form.addEventListener('submit',async event=>{
@@ -2849,11 +2879,25 @@ installGameImageFallbacks(document);
         }));
         list.querySelectorAll('.challenge-result-form').forEach(form=>form.addEventListener('submit',async event=>{
           event.preventDefault();
-          const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Submitting result…';
-          try{const fd=new FormData(form);const saved=await api('/api/social/challenges/'+encodeURIComponent(form.dataset.challengeId)+'/result',{method:'POST',body:fd});
+          const button=form.querySelector('button[type="submit"]');
+          const originalText=button.dataset.idleText||button.textContent;
+          const controller=new AbortController();
+          const timeout=setTimeout(()=>controller.abort(),60000);
+          button.disabled=true;
+          button.innerHTML='<span class="challenge-submit-spinner" aria-hidden="true"></span><span>Submitting result</span>';
+          button.setAttribute('aria-live','polite');
+          try{
+            const fd=new FormData(form);
+            const saved=await api('/api/social/challenges/'+encodeURIComponent(form.dataset.challengeId)+'/result',{method:'POST',body:fd,signal:controller.signal});
             notify(saved.result_status==='completed'?'Both score submissions match. The challenge result is confirmed.':saved.result_status==='disputed'?'Scores differ. The result is suspended until both players correct their submissions.':'Result saved. Waiting for your opponent to submit.');
-            await loadScheduledGames();
-          }catch(err){notify(err.message||'Could not submit result.',true);button.disabled=false;button.textContent='Review and submit result';}
+            try{await loadScheduledGames();}catch(refreshError){notify('Your result was saved. Refresh the scheduled games to see its latest status.');}
+          }catch(err){
+            const message=err.name==='AbortError'?'The result upload took too long and was stopped. Check your connection and try again.':(err.message||'Could not submit result.');
+            notify(message,true);
+          }finally{
+            clearTimeout(timeout);
+            if(button.isConnected){button.disabled=false;button.textContent=originalText;}
+          }
         }));
         list.querySelectorAll('.play-match-now').forEach(button=>button.addEventListener('click',async()=>{
           if(button.dataset.matchStarted==='true'){button.hidden=true;button.parentElement.querySelector('.match-stream-choice').hidden=false;return;}
@@ -2868,9 +2912,27 @@ installGameImageFallbacks(document);
           button.closest('.match-play-panel').querySelector('.play-match-now').hidden=false;
           notify('You can play without streaming. No ZP has been charged.');
         }));
-        list.querySelectorAll('.start-match-stream').forEach(button=>button.addEventListener('click',async()=>{
-          const panel=button.closest('.match-play-panel'),status=panel.querySelector('.match-stream-status');
+        list.querySelectorAll('.start-match-stream').forEach(button=>button.addEventListener('click',()=>{
+          const panel=button.closest('.match-play-panel');
           const minutes=Number(panel.querySelector('.stream-duration').value);
+          const confirmation=panel.querySelector('.stream-payment-confirm');
+          const cost=minutes/5;
+          confirmation.querySelector('.stream-payment-summary').textContent='Start a '+minutes+'-minute ZELOS challenge stream for '+cost+' ZP?';
+          confirmation.hidden=false;
+          button.hidden=true;
+        }));
+        list.querySelectorAll('.stream-confirm-cancel').forEach(button=>button.addEventListener('click',()=>{
+          const panel=button.closest('.match-play-panel');
+          panel.querySelector('.stream-payment-confirm').hidden=true;
+          panel.querySelector('.start-match-stream').hidden=false;
+          panel.querySelector('.match-stream-status').textContent='Streaming was cancelled. No ZP was deducted.';
+        }));
+        list.querySelectorAll('.stream-confirm-continue').forEach(button=>button.addEventListener('click',async()=>{
+          const panel=button.closest('.match-play-panel'),status=panel.querySelector('.match-stream-status');
+          const launchButton=panel.querySelector('.start-match-stream');
+          const minutes=Number(panel.querySelector('.stream-duration').value);
+          button.disabled=true;
+          button.innerHTML='<span class="challenge-submit-spinner" aria-hidden="true"></span><span>Preparing stream…</span>';
           button.disabled=true;status.textContent='Preparing secure screen capture…';
           let capture=null,room=null,streamId=null;
           try{
@@ -2903,12 +2965,16 @@ installGameImageFallbacks(document);
             screenTrack.onended=stopStream;
             status.textContent='Broadcast is live. Share it from the Live streams page.';
             notify('Match stream started. '+started.stream.zp_cost+' ZP charged for '+minutes+' minutes.');
+            panel.querySelector('.stream-payment-confirm').hidden=true;
             button.hidden=true;
           }catch(err){
             capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
             if(streamId)await api('/api/live-streams/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
             status.textContent=err.message||'Could not start streaming.';
             button.disabled=false;
+            button.textContent='Continue';
+            launchButton.hidden=false;
+            panel.querySelector('.stream-payment-confirm').hidden=true;
             notify(status.textContent,true);
           }
         }));
