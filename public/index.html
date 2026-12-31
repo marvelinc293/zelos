@@ -1100,6 +1100,80 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       .profile-medals .medal b{font-size:16px}
     }
 
+  
+    /* Stable profile medal cabinet and match-performance graph layout. */
+    .profile-medals.profile-medal-cabinet,
+    #publicProfileResults .profile-medals.profile-medal-cabinet{
+      display:grid!important;
+      grid-template-columns:repeat(4,minmax(0,1fr))!important;
+      align-items:stretch!important;
+      justify-content:stretch!important;
+      gap:9px!important;
+      width:100%!important;
+      padding:13px!important;
+      margin:14px 0!important;
+      border:1px solid rgba(167,139,250,.42)!important;
+      border-radius:15px!important;
+      background:linear-gradient(145deg,rgba(91,49,151,.42),rgba(38,23,70,.88) 58%,rgba(20,16,42,.96))!important;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 8px 24px rgba(0,0,0,.22)!important;
+    }
+    .profile-medal-cabinet .medal{
+      display:flex!important;
+      flex-direction:column!important;
+      align-items:center!important;
+      justify-content:center!important;
+      gap:5px!important;
+      min-width:0!important;
+      min-height:72px!important;
+      padding:9px 4px!important;
+      border-radius:11px!important;
+      font-size:12px!important;
+      font-weight:850!important;
+      line-height:1.15!important;
+      text-align:center!important;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 3px 8px rgba(0,0,0,.22)!important;
+    }
+    .profile-medal-cabinet .medal b{display:block!important;font-size:25px!important;line-height:1!important}
+    .profile-medal-cabinet .medal strong{display:block!important;font-size:17px!important;font-variant-numeric:tabular-nums!important}
+    .profile-medal-cabinet .gold-medal{color:#4c3100!important;background:linear-gradient(145deg,#fff1a8,#e9b83d 58%,#b87913)!important;border:1px solid #f0c34e!important}
+    .profile-medal-cabinet .silver-medal{color:#263342!important;background:linear-gradient(145deg,#fff,#cbd5e1 58%,#8795a8)!important;border:1px solid #dbe4ee!important}
+    .profile-medal-cabinet .bronze-medal{color:#49250d!important;background:linear-gradient(145deg,#f8c99e,#bd7744 58%,#814522)!important;border:1px solid #d18a52!important}
+    .profile-medal-cabinet .trophy-medal{color:#4b2a75!important;background:linear-gradient(145deg,#eadcff,#b99ae8 58%,#7851a9)!important;border:1px solid #c5a8ed!important}
+    .profile-line-graph,
+    #publicProfileResults .profile-line-graph{
+      display:block!important;
+      visibility:visible!important;
+      opacity:1!important;
+      width:100%!important;
+      height:150px!important;
+      min-height:150px!important;
+      max-width:560px!important;
+      margin:12px auto!important;
+      overflow:visible!important;
+      padding:8px 10px!important;
+      border:1px solid rgba(167,139,250,.22)!important;
+      border-radius:12px!important;
+      background:linear-gradient(150deg,rgba(35,27,58,.86),rgba(13,18,31,.96))!important;
+    }
+    .profile-line-graph .graph-axis{stroke:rgba(205,190,235,.48)!important;stroke-width:1.2!important}
+    .profile-line-graph .graph-line{display:inline!important;fill:none!important;stroke:#b69aff!important;stroke-width:3.5!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+    .profile-line-graph .graph-dot{display:inline!important;fill:#f6c85f!important;stroke:#271b3b!important;stroke-width:2!important}
+    .profile-line-graph .graph-value{fill:#fff!important;font-size:11px!important;font-weight:850!important}
+    .profile-line-graph .graph-label{fill:#e2d8f7!important;font-size:10px!important;font-weight:750!important}
+    .challenge-team-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .challenge-team-pair p{display:flex;align-items:center;gap:8px;min-width:0}
+    .challenge-team-logo{width:34px;height:34px;object-fit:contain;border-radius:8px;background:#171326;border:1px solid rgba(167,139,250,.35)}
+    .challenge-team-form{display:grid;gap:10px;margin-top:12px}
+    .challenge-team-form label{display:grid;gap:6px;color:var(--text-secondary);font-size:12px}
+    .challenge-team-form input{min-width:0;width:100%}
+    @media(max-width:420px){
+      .profile-medals.profile-medal-cabinet,#publicProfileResults .profile-medals.profile-medal-cabinet{gap:5px!important;padding:8px!important}
+      .profile-medal-cabinet .medal{min-height:62px!important;font-size:10px!important}
+      .profile-medal-cabinet .medal b{font-size:21px!important}
+      .profile-medal-cabinet .medal strong{font-size:15px!important}
+      .challenge-team-pair{grid-template-columns:1fr}
+    }
+
   </style>
 </head>
 <body>
@@ -2798,7 +2872,7 @@ installGameImageFallbacks(document);
         const safe = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
         const overall=result.overall||{};
         const medals=overall.medals||{};
-        const medalStrip=m=>'<div class="profile-medals"><span class="medal gold-medal" title="Gold medals"><b aria-label="Gold medal">🥇</b><strong>'+safe(m.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b aria-label="Silver medal">🥈</b><strong>'+safe(m.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b aria-label="Bronze medal">🥉</b><strong>'+safe(m.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Trophies from monetary tournaments and leagues"><b aria-label="Trophy">🏆</b><strong>'+safe(m.trophies||0)+'</strong></span></div>';
+        const medalStrip=m=>'<div class="profile-medals profile-medal-cabinet"><span class="medal gold-medal" title="Gold medals"><b aria-label="Gold medal">🥇</b><strong>'+safe(m.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b aria-label="Silver medal">🥈</b><strong>'+safe(m.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b aria-label="Bronze medal">🥉</b><strong>'+safe(m.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Trophies from monetary tournaments and leagues"><b aria-label="Trophy">🏆</b><strong>'+safe(m.trophies||0)+'</strong></span></div>';
         const gameRows=(result.rankings||[]).map(s=>{const m=s.medals||{};const w=Number(s.wins)||0,d=Number(s.draws)||0,l=Number(s.losses)||0,total=w+d+l;if(!total)return '';const t=total,g=state.games.find(x=>String(x.name)===String(s.game_name)),vals=[w,d,l],max=Math.max(1,...vals),pts=vals.map((v,i)=>({x:34+i*104,y:112-(v/max)*78,v,label:['Wins','Draws','Losses'][i]}));const graph='<svg class="profile-line-graph profile-game-stat-graph" viewBox="0 0 300 145" role="img" aria-label="'+w+' wins, '+d+' draws, '+l+' losses"><line x1="14" y1="114" x2="286" y2="114" class="graph-axis"/><line x1="14" y1="20" x2="14" y2="114" class="graph-axis"/><polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" class="graph-line"/>'+pts.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4.5" class="graph-dot"/><text x="'+p.x+'" y="'+Math.max(12,p.y-10)+'" text-anchor="middle" class="graph-value">'+p.v+'</text><text x="'+p.x+'" y="137" text-anchor="middle" class="graph-label">'+p.label+'</text>').join('')+'</svg>';return '<article class="profile-game-row profile-game-select" role="button" tabindex="0" aria-expanded="false" data-game-id="'+safe(g?.id||s.game_id||'')+'"><div class="profile-game-select-head"><div class="profile-game-name game-name-with-icon"><img src="'+safe(g?.icon_asset||'/default-game.svg')+'" alt="'+safe(s.game_name||'Game')+' icon">'+safe(s.game_name||'Game')+'</div><span class="profile-game-open">View game leaderboard ↗</span></div><div class="profile-game-metrics"><span><b>'+safe(s.points||0)+'</b> pts</span><span><b>'+w+'</b> W</span><span><b>'+d+'</b> D</span><span><b>'+l+'</b> L</span><span><b>'+safe(s.rating||100)+'</b> rating</span></div>'+graph+'<div class="profile-game-bar" role="img" aria-label="'+w+' wins, '+d+' draws, '+l+' losses"><span class="wins" style="width:'+(w/t*100)+'%"></span><span class="draws" style="width:'+(d/t*100)+'%"></span><span class="losses" style="width:'+(l/t*100)+'%"></span></div>'+medalStrip(m)+'<div class="profile-game-leaderboard" hidden><p class="auth-note">Loading game leaderboard…</p></div></article>';}).join('');
         const equipped=result.equipped_cosmetics||{},frameColors={'frame-obsidian':'#64748b','frame-amethyst':'#a78bfa','frame-gold':'#fbbf24','frame-platinum':'#e2e8f0'},petImages={'pet-dragon':'/assets/pets/zelos-dragon.webp','pet-eagle':'/assets/pets/zelos-eagle.webp','pet-snake':'/assets/pets/zelos-snake.webp','pet-lion':'/assets/pets/zelos-lion.webp'},frameColor=frameColors[equipped.frame]||'#a78bfa',petImage=petImages[equipped.pet]||'',shapeStyles={'shape-rounded-square':'--profile-shape-radius:17px;--profile-shape-clip:none;','shape-hexagon':'--profile-shape-radius:0;--profile-shape-clip:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);'},shapeStyle=shapeStyles[equipped.shape]||'--profile-shape-radius:50%;--profile-shape-clip:none;';
         document.getElementById('publicProfileResults').innerHTML =
@@ -2862,7 +2936,7 @@ installGameImageFallbacks(document);
       document.getElementById('profileZpBalance').innerHTML='<span class="loading-dots" role="status" aria-label="Loading balance"><i></i><i></i><i></i></span>';
       try{
         const r=await api('/api/profiles/me/dashboard'),p=r.profile||{},o=r.overall||{},m=o.medals||{};
-        const medalStrip=medals=>'<div class="profile-medals"><span class="medal gold-medal" title="Gold medals"><b aria-label="Gold medal">🥇</b><strong>'+safeText(medals.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b aria-label="Silver medal">🥈</b><strong>'+safeText(medals.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b aria-label="Bronze medal">🥉</b><strong>'+safeText(medals.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Trophies from monetary tournaments and leagues"><b>🏆</b><strong>'+safeText(o.trophies||0)+'</strong></span></div>';
+        const medalStrip=medals=>'<div class="profile-medals profile-medal-cabinet"><span class="medal gold-medal" title="Gold medals"><b aria-label="Gold medal">🥇</b><strong>'+safeText(medals.gold||0)+'</strong></span><span class="medal silver-medal" title="Silver medals"><b aria-label="Silver medal">🥈</b><strong>'+safeText(medals.silver||0)+'</strong></span><span class="medal bronze-medal" title="Bronze medals"><b aria-label="Bronze medal">🥉</b><strong>'+safeText(medals.bronze||0)+'</strong></span><span class="medal trophy-medal" title="Trophies from monetary tournaments and leagues"><b>🏆</b><strong>'+safeText(o.trophies||0)+'</strong></span></div>';
         const values=[Number(o.wins)||0,Number(o.draws)||0,Number(o.losses)||0],max=Math.max(1,...values);
         const chartPoints=values.map((v,i)=>({x:24+i*126,y:116-(v/max)*88,value:v,label:['Wins','Draws','Losses'][i]}));
         const chartLine=chartPoints.map(p=>p.x+','+p.y).join(' ');
