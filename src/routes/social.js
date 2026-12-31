@@ -548,6 +548,7 @@ router.get('/challenges', requireAuth, async (req,res)=>{
       c.result_status,c.result_score_challenger,c.result_score_challenged,c.result_winner_id,c.result_completed_at,c.game_type,
       c.challenger_team_name,c.challenger_team_logo_url,c.challenged_team_name,c.challenged_team_logo_url,c.match_started_at,
       g.id AS game_id,g.name AS game_name,
+      '/api/games/art/' || g.slug || '?type=logo&v=8' AS game_icon_asset,
       a.username AS challenger_username,a.display_name AS challenger_name,
       b.username AS challenged_username,b.display_name AS challenged_name,
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
