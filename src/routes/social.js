@@ -92,7 +92,7 @@ router.get('/messages', requireAuth, async (req,res) => {
 router.get('/messages/:username', requireAuth, async (req, res) => {
   try {
     const username = String(req.params.username || '').trim().toLowerCase();
-    const peer = await query('SELECT id, username, display_name, avatar_url, username_color FROM users WHERE username = $1', [username]);
+    const peer = await query('SELECT id, username, display_name, avatar_url, username_color FROM users WHERE lower(username) = lower($1)', [username]);
     if (!peer.rows[0]) return res.status(404).json({ error: 'User not found.' });
     const equipped = await query('SELECT cosmetic_kind,cosmetic_key FROM user_equipped_cosmetics WHERE user_id=$1',[peer.rows[0].id]);
     const [rows] = await Promise.all([
@@ -104,6 +104,10 @@ router.get('/messages/:username', requireAuth, async (req, res) => {
         [req.user.id, peer.rows[0].id]
       ),
       query(
+        'UPDATE direct_messages SET delivered_at=COALESCE(delivered_at,NOW()) WHERE sender_id=$1 AND recipient_id=$2 AND delivered_at IS NULL',
+        [peer.rows[0].id,req.user.id]
+      ),
+      query(
         'UPDATE direct_messages SET read_at=COALESCE(read_at,NOW()) WHERE sender_id=$1 AND recipient_id=$2 AND read_at IS NULL',
         [peer.rows[0].id,req.user.id]
       ),
@@ -113,7 +117,7 @@ router.get('/messages/:username', requireAuth, async (req, res) => {
       )
     ]);
     const openedAt=new Date().toISOString();
-    const messages=rows.rows.map(message=>message.sender_id===peer.rows[0].id&&!message.read_at?{...message,read_at:openedAt}:message);
+    const messages=rows.rows.map(message=>message.sender_id===peer.rows[0].id?{...message,delivered_at:message.delivered_at||openedAt,read_at:message.read_at||openedAt}:message);
     return res.json({ peer: {...peer.rows[0],equipped_cosmetics:Object.fromEntries(equipped.rows.map(row=>[row.cosmetic_kind,row.cosmetic_key]))}, messages });
   } catch {
     return res.status(500).json({ error: 'Could not load messages.' });
