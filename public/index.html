@@ -1287,6 +1287,44 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .profile-graph-stage .graph-axis{stroke:rgba(225,215,247,.7);stroke-width:1.2}.profile-graph-stage .graph-line{fill:none;stroke:#b69aff;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}.profile-graph-stage .graph-dot{fill:#f6c85f;stroke:#271b3b;stroke-width:2}.profile-graph-stage .graph-value{fill:#fff;font-size:11px;font-weight:850}.profile-graph-stage .graph-label{fill:#e2d8f7;font-size:10px;font-weight:750}
     @media(max-width:600px){.profile-graph-overlay{padding:8px}.profile-graph-dialog{height:94dvh;padding:12px}.profile-graph-stage{align-items:flex-start;justify-content:flex-start}.profile-graph-stage svg{min-width:620px;max-height:none}}
 
+    /* Keep each individual game's performance together in a strong, bounded panel. */
+    #myProfileSummary .profile-game-row,#publicProfileResults .profile-game-row{
+      display:block!important;width:100%;min-width:0;max-width:100%;margin:14px 0!important;padding:16px!important;
+      border:3px solid rgba(167,139,250,.72)!important;border-radius:16px!important;
+      background:linear-gradient(145deg,rgba(28,24,48,.96),rgba(12,17,29,.98))!important;
+      box-shadow:0 8px 24px rgba(0,0,0,.22),inset 0 0 0 1px rgba(255,255,255,.035)!important;
+      overflow:hidden!important;contain:layout paint;
+    }
+    #myProfileSummary .profile-game-name,#publicProfileResults .profile-game-name{
+      display:flex!important;align-items:center!important;justify-content:center!important;flex-direction:column!important;
+      gap:9px!important;width:100%!important;min-width:0!important;margin:0 0 14px!important;
+      text-align:center!important;font-size:clamp(17px,2.5vw,21px)!important;font-weight:850!important;
+      line-height:1.3!important;overflow-wrap:anywhere!important;
+    }
+    #myProfileSummary .profile-game-row .profile-game-metrics,#publicProfileResults .profile-game-row .profile-game-metrics{
+      justify-content:center!important;width:100%!important;min-width:0!important;margin:10px 0 12px!important;
+    }
+    #myProfileSummary .profile-game-stat-graph,#publicProfileResults .profile-game-stat-graph{
+      display:block!important;width:100%!important;max-width:100%!important;height:auto!important;min-width:0!important;
+      margin:10px auto!important;overflow:hidden!important;
+    }
+    #myProfileSummary .profile-game-row .profile-game-bar,#publicProfileResults .profile-game-row .profile-game-bar{
+      width:100%!important;max-width:100%!important;min-width:0!important;overflow:hidden!important;
+    }
+    #myProfileSummary .profile-game-row .profile-medals,#publicProfileResults .profile-game-row .profile-medals{
+      width:100%!important;min-width:0!important;justify-content:center!important;flex-wrap:wrap!important;
+    }
+    #myProfileSummary .profile-game-row .profile-graph-expand,#publicProfileResults .profile-game-row .profile-graph-expand{
+      display:flex!important;width:max-content!important;max-width:100%!important;margin:10px auto 12px!important;
+    }
+    #publicProfileResults .profile-game-select-head{display:block!important;text-align:center!important}
+    #publicProfileResults .profile-game-open{display:block!important;margin:0 0 8px!important;text-align:center!important}
+    .profile-individual-games-heading{margin:18px 0 10px!important;text-align:center!important;font-size:clamp(19px,3vw,24px)!important;font-weight:900!important;letter-spacing:.2px}
+    @media(max-width:600px){
+      #myProfileSummary .profile-game-row,#publicProfileResults .profile-game-row{padding:12px!important;border-width:3px!important}
+      #myProfileSummary .profile-game-stat-graph,#publicProfileResults .profile-game-stat-graph{max-width:100%!important}
+    }
+
     /* Thin graph-paper grid: horizontal and vertical guides behind every profile graph. */
     .profile-line-graph,
     #publicProfileResults .profile-line-graph{
@@ -3435,7 +3473,7 @@ installGameImageFallbacks(document);
           (Number(overall.matches||0)>0?'<div class="profile-overall-card"><div class="profile-overall-heading"><span>Overall leaderboard</span><strong>'+safe(overall.points||0)+' <small>points</small></strong></div><div class="profile-overall-stats"><span><b>'+safe(overall.wins||0)+'</b> Wins</span><span><b>'+safe(overall.draws||0)+'</b> Draws</span><span><b>'+safe(overall.losses||0)+'</b> Losses</span><span><b>'+safe(overall.matches||0)+'</b> Games played</span><span><b>'+safe(overall.rating||100)+'</b> Rating</span></div>'+medalStrip(medals)+'</div>'+
           '<div class="profile-leaderboard-tabs"><button type="button" class="profile-tab active" id="profileOverallTab">Overall leaderboard</button><button type="button" class="profile-tab" id="profileGamesTab">Games leaderboard</button></div>'+
           '<section id="profileOverallContent" class="profile-tab-content"><div class="profile-overall-note">Your combined competitive record across ZELOS.</div><div class="profile-chart"><div class="profile-chart-title"><span>Match performance</span><small>Wins · Draws · Losses</small></div><div class="profile-bars">'+(()=>{const values=[Number(overall.wins)||0,Number(overall.draws)||0,Number(overall.losses)||0],max=Math.max(1,...values),pts=values.map((v,i)=>({x:24+i*126,y:116-(v/max)*88,value:v,label:['Wins','Draws','Losses'][i]}));return '<svg class="profile-line-graph" viewBox="0 0 300 150" role="img" aria-label="Match results line graph: '+pts.map(p=>p.label+' '+p.value).join(', ')+'"><line x1="12" y1="118" x2="288" y2="118" class="graph-axis"/><line x1="12" y1="18" x2="12" y2="118" class="graph-axis"/><polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" class="graph-line"/>'+pts.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4.5" class="graph-dot"/><text x="'+p.x+'" y="'+Math.max(12,p.y-10)+'" text-anchor="middle" class="graph-value">'+p.value+'</text><text x="'+p.x+'" y="140" text-anchor="middle" class="graph-label">'+p.label+'</text>').join('')+'</svg><button type="button" class="profile-graph-expand">Expand graph</button>';})()+'</div></div></section>'+
-          '<section id="profileGamesContent" class="profile-tab-content" hidden>'+(gameRows||'<p>No completed game records yet.</p>')+'</section>':'')+
+          '<section id="profileGamesContent" class="profile-tab-content" hidden><h3 class="profile-individual-games-heading">Individual game performance</h3>'+(gameRows||'<p>No completed game records yet.</p>')+'</section>':'')+
           '<div class="profile-actions"><button type="button" class="btn-gold" id="messageProfileUser">Message @'+safe(p.username)+'</button>'+(state.user&&state.user.id!==p.id?'<button type="button" class="btn-gold" id="challengeProfileUser">Challenge</button>':'')+'<button type="button" class="quiet-button" id="shareViewedProfile">Share profile</button><button type="button" class="quiet-button" id="shareViewedProfileChat">Share in chat</button></div>';
         const overallTab=document.getElementById('profileOverallTab'),gamesTab=document.getElementById('profileGamesTab');
         if(overallTab&&gamesTab){overallTab.addEventListener('click',()=>{overallTab.classList.add('active');gamesTab.classList.remove('active');document.getElementById('profileOverallContent').hidden=false;document.getElementById('profileGamesContent').hidden=true;});
@@ -3516,7 +3554,7 @@ installGameImageFallbacks(document);
           '<div class="stats-grid profile-highlight-grid"><article class="stat-card profile-highlight-card profile-zp-highlight"><div class="profile-highlight-label"><img src="/zp-coin.svg" alt="ZELOS Points coin"><span>ZELOS Points</span></div><strong>'+safeText(r.zelos_points||0)+'</strong><small>Available coin balance</small></article><article class="stat-card profile-highlight-card profile-wallet-highlight"><div class="profile-highlight-label"><span aria-hidden="true">💳</span><span>Wallet balance</span></div><strong>₦'+Number(r.wallet_balance||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><small>Cash wallet</small></article><article class="stat-card profile-highlight-card profile-income-highlight"><div class="profile-highlight-label"><span aria-hidden="true">💰</span><span>Confirmed game income</span></div><strong>₦'+Number(r.game_income||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><small>Verified earnings</small></article></div>'+
           '<section class="profile-overall-card profile-performance-highlight"><div class="profile-overall-heading"><span>🏆 Overall competitive rating</span><strong>'+safeText(o.rating||100)+' <small>RATING</small></strong></div><div class="profile-overall-stats"><span class="profile-result-win"><b>'+safeText(o.wins||0)+'</b><strong>WINS</strong></span><span class="profile-result-draw"><b>'+safeText(o.draws||0)+'</b><strong>DRAWS</strong></span><span class="profile-result-loss"><b>'+safeText(o.losses||0)+'</b><strong>LOSSES</strong></span><span class="profile-result-rate"><b>'+safeText(o.win_rate||0)+'%</b><strong>WIN RATE</strong></span><span class="profile-result-matches"><b>'+safeText(o.matches||0)+'</b><strong>GAMES PLAYED</strong></span></div>'+medalStrip(m)+'<p class="profile-rating-note">Rating starts at 100: +10 per win, +3 per draw, -5 per loss, +100 per gold, +60 per silver and +30 per bronze medal.</p></section>'+
           '<div class="profile-chart"><div class="profile-chart-title"><span>Match performance</span><small>Wins · Draws · Losses</small></div><div class="profile-bars">'+chart+'</div></div>'+
-          '<h3>Individual game performance</h3>'+(gameRows||'<p>No completed match records yet. Your rating starts at 100.</p>');
+          '<h3 class="profile-individual-games-heading">Individual game performance</h3>'+(gameRows||'<p>No completed match records yet. Your rating starts at 100.</p>');
         document.getElementById('profileZpBalance').innerHTML=zpMarkup(Number(r.zelos_points||0));
         const form=document.getElementById('editMyProfileForm');
         form.elements.username.value=p.username||'';
