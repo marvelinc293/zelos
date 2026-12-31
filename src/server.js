@@ -16,7 +16,7 @@ import socialRoutes, { processChallengeResultDeadlines } from './routes/social.j
 import notificationRoutes from './routes/notifications.js';
 import assistantRoutes from './routes/assistant.js';
 import liveStreamRoutes, { expireLiveMatchStreams } from './routes/liveStreams.js';
-import { runDailyOverallLeaderboardRewards } from './lib/leaderboardRewards.js';
+import { runDailyOverallLeaderboardRewards, checkFirstTimeOverallTopThree } from './lib/leaderboardRewards.js';
 import activityCodeRoutes from './routes/activityCodes.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -97,6 +97,11 @@ if (env.nodeEnv !== 'test') {
     };
     void resolveResultDeadlines();
     setInterval(resolveResultDeadlines, 30 * 1000);
+    const checkLeaderboardEntries = () => checkFirstTimeOverallTopThree().catch(err =>
+      console.error('ZELOS first-time leaderboard reward check error:', err?.message || err)
+    );
+    void checkLeaderboardEntries();
+    setInterval(checkLeaderboardEntries, 60 * 1000);
     const runLeaderboardRewards = () => runDailyOverallLeaderboardRewards().catch(err =>
       console.error('ZELOS daily leaderboard reward error:', err?.message || err)
     );
