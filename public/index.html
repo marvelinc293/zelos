@@ -2972,7 +2972,10 @@ installGameImageFallbacks(document);
     });
 
     const initialPath = window.location.pathname;
-    if (initialPath === '/signin' || initialPath === '/register' || initialPath === '/verify-email') setAuthPage(initialPath === '/register' ? 'register' : initialPath === '/verify-email' ? 'verify' : 'login', false);
+    // Always enter ZELOS through the public homepage. Sign-in remains available
+    // from the header button; a stale/direct /signin entry should not replace home.
+    if (initialPath === '/signin') history.replaceState({}, document.title, '/');
+    else if (initialPath === '/register' || initialPath === '/verify-email') setAuthPage(initialPath === '/register' ? 'register' : 'verify', false);
     // Last-resort UI watchdog: never leave homepage placeholders spinning forever,
     // even if a browser/network request stalls outside the normal API timeout.
     window.setTimeout(() => {
