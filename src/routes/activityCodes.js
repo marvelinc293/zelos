@@ -21,7 +21,7 @@ async function targetAccess(client,type,id,userId){
     const x=r.rows[0]; return x?{...x,allowed:x.participant,active:!['completed','draw','cancelled','archived'].includes(String(x.status).toLowerCase())}:null;
   }
   const r=await client.query('SELECT id,host_id,status,expires_at FROM private.live_match_streams WHERE id=$1',[id]);
-  const x=r.rows[0];return x?{...x,allowed:x.host_id===userId,active:x.status==='live'&&new Date(x.expires_at)>new Date()}:null;
+  const x=r.rows[0];return x?{...x,allowed:x.host_id===userId,active:x.status==='active'&&new Date(x.expires_at)>new Date()}:null;
 }
 
 router.post('/',requireAuth,async(req,res)=>{
