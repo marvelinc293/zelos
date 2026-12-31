@@ -1523,9 +1523,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <section class="panel menu-section" id="settingsPanel"><h3>Appearance</h3><p class="auth-note">Choose dark or light mode and combine any of 50 accent colours. Default accents are green, grey, pink and purple.</p>
       <div class="form-grid"><label class="auth-field"><span>Site language</span><select id="siteLanguage" class="field-select"><option value="en">English</option><option value="ar">Arabic</option><option value="bn">Bengali</option><option value="zh-CN">Chinese (Simplified)</option><option value="zh-TW">Chinese (Traditional)</option><option value="nl">Dutch</option><option value="fr">French</option><option value="de">German</option><option value="ha">Hausa</option><option value="hi">Hindi</option><option value="ig">Igbo</option><option value="id">Indonesian</option><option value="it">Italian</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="pl">Polish</option><option value="pt">Portuguese</option><option value="ru">Russian</option><option value="sw">Swahili</option><option value="es">Spanish</option><option value="th">Thai</option><option value="tr">Turkish</option><option value="ur">Urdu</option><option value="vi">Vietnamese</option><option value="yo">Yorùbá</option></select></label><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label></div><div id="google_translate_element" hidden></div><p class="auth-note">Changing this setting translates the site interface and dynamically loaded pages.</p>
       <div class="auth-field"><span>Accent colours — choose from 50 available colours</span><p class="auth-note">Select one or more colours to create your own combination.</p><div class="theme-colours" id="themeColours" aria-label="50 accent colour choices"></div></div>
-      <p class="auth-note" id="themePaymentNote">Default ZELOS appearance is free. Applying a different theme or custom accent colours costs 10 ZP.</p>
-      <div class="account-delete-actions" style="margin-top:12px"><button type="button" class="btn-gold" id="applyCustomThemeButton">Apply custom theme — 10 ZP</button><button type="button" class="account-delete-cancel" id="restoreDefaultThemeButton">Restore free default</button></div>
+      <p class="auth-note" id="themePaymentNote">Unlock custom themes once for 10 ZP. After unlocking, all colours are available and you can change your three-colour combination whenever you like without paying again.</p>
+      <div class="account-delete-actions" style="margin-top:12px"><button type="button" class="btn-gold" id="applyCustomThemeButton">Apply my three-colour theme</button><button type="button" class="account-delete-cancel" id="restoreDefaultThemeButton">Restore free default</button></div>
       <p class="auth-note" id="themePaymentStatus" role="status" aria-live="polite"></p>
+      <div id="themePaymentConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="themePaymentTitle" class="challenge-result-panel" style="margin-top:14px;border:1px solid var(--gold,#d6ad55);padding:16px">
+        <h4 id="themePaymentTitle">Confirm custom-theme unlock</h4>
+        <p><strong>Item:</strong> Permanent access to all custom theme colours (choose three colours).</p>
+        <p><strong>Amount:</strong> 10 ZP — one-time payment.</p>
+        <p>You will not be charged again for changing your colours.</p>
+        <div class="account-delete-actions"><button type="button" class="account-delete-cancel" id="cancelThemePayment">Cancel</button><button type="button" class="btn-gold" id="continueThemePayment">Continue — pay 10 ZP</button></div>
+      </div>
     </section>
     </section>
 
@@ -2812,26 +2819,45 @@ installGameImageFallbacks(document);
       if(!document.querySelector('#themeColours input:checked'))input.checked=true;
       document.getElementById('themePaymentStatus').textContent='Your colour selection is pending. Apply it for 10 ZP; your current theme remains active until payment succeeds.';
     }));
-    document.getElementById('applyCustomThemeButton').addEventListener('click',async()=>{
-      const button=document.getElementById('applyCustomThemeButton');
-      const mode=document.getElementById('themeMode').value;
-      const accents=Array.from(document.querySelectorAll('#themeColours input:checked')).map(input=>input.value);
+    let pendingCustomTheme = null;
+    const themePaymentConfirm=document.getElementById('themePaymentConfirm');
+    const applyPendingCustomTheme=async()=>{
+      if(!pendingCustomTheme)return;
+      const {mode,accents}=pendingCustomTheme;
+      const button=document.getElementById('continueThemePayment');
       const status=document.getElementById('themePaymentStatus');
-      if(!state.token){status.textContent='Sign in to purchase a custom theme with 10 ZP.';return;}
-      if(!accents.length){status.textContent='Select at least one accent colour.';return;}
-      if(mode===activeTheme.mode&&accents.length===activeTheme.accents.length&&accents.every(colour=>activeTheme.accents.includes(colour))){
-        status.textContent='This theme is already active. No ZP was charged.';return;
-      }
-      button.disabled=true;status.textContent='Applying theme and processing 10 ZP…';
+      button.disabled=true;status.textContent='Applying your theme…';
       try{
         const result=await api('/api/profiles/me/theme',{method:'POST',body:JSON.stringify({mode,accents})});
         activeTheme={mode,accents};localStorage.setItem(themePreferenceKey,JSON.stringify(activeTheme));
-        applyTheme(mode,accents);status.textContent='Custom theme applied. 10 ZP deducted. Remaining balance: '+result.zelos_points+' ZP.';
+        applyTheme(mode,accents);
+        status.textContent=result.charged ? 'Custom themes permanently unlocked. 10 ZP paid once. Remaining balance: '+result.zelos_points+' ZP.' : 'Custom theme updated. No payment was needed. Balance: '+result.zelos_points+' ZP.';
+        themePaymentConfirm.hidden=true;pendingCustomTheme=null;
       }catch(error){
-        setThemeControls(activeTheme.mode,activeTheme.accents);
         status.textContent=error.message||'Payment failed. Your current theme was not changed.';
       }finally{button.disabled=false;}
+    };
+    document.getElementById('applyCustomThemeButton').addEventListener('click',async()=>{
+      const mode=document.getElementById('themeMode').value;
+      const accents=Array.from(document.querySelectorAll('#themeColours input:checked')).map(input=>input.value);
+      const status=document.getElementById('themePaymentStatus');
+      if(!state.token){status.textContent='Sign in to use custom themes.';return;}
+      if(accents.length!==3){status.textContent='Select exactly three colours for your custom theme.';return;}
+      if(mode===activeTheme.mode&&accents.length===activeTheme.accents.length&&accents.every(colour=>activeTheme.accents.includes(colour))){
+        status.textContent='This theme is already active. No ZP was charged.';return;
+      }
+      try{
+        const access=await api('/api/profiles/me/theme-status');
+        pendingCustomTheme={mode,accents};
+        if(access.unlocked){await applyPendingCustomTheme();return;}
+        themePaymentConfirm.hidden=false;
+      }catch(error){status.textContent=error.message||'Could not verify custom-theme access. No ZP was charged.';}
     });
+    document.getElementById('cancelThemePayment').addEventListener('click',()=>{
+      pendingCustomTheme=null;themePaymentConfirm.hidden=true;
+      document.getElementById('themePaymentStatus').textContent='Payment cancelled. No ZP was deducted.';
+    });
+    document.getElementById('continueThemePayment').addEventListener('click',applyPendingCustomTheme);
     document.getElementById('restoreDefaultThemeButton').addEventListener('click',()=>{
       activeTheme={mode:'dark',accents:[...defaultAccents]};
       localStorage.removeItem(themePreferenceKey);setThemeControls(activeTheme.mode,activeTheme.accents);
