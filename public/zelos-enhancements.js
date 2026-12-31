@@ -120,7 +120,7 @@
       backdrop.querySelector('.store-confirm-name').textContent = item.name;
       backdrop.querySelector('.store-confirm-cost').textContent = item.price.toLocaleString() + ' ZP';
       backdrop.querySelector('.store-confirm-balance').textContent = 'Your current balance: ' + balance.toLocaleString() + ' ZP. Points will only be deducted if you continue.';
-      const finish = value => { backdrop.remove(); resolve(value); };
+      const finish = value => { document.removeEventListener('keydown', onKey); backdrop.remove(); resolve(value); };
       backdrop.querySelector('.store-confirm-cancel').addEventListener('click', () => finish(false));
       backdrop.querySelector('.store-confirm-continue').addEventListener('click', () => finish(true));
       backdrop.addEventListener('click', event => { if (event.target === backdrop) finish(false); });
@@ -186,7 +186,7 @@
           if (zp) zp.textContent = Number(history.balance || 0).toLocaleString() + ' ZP';
         } catch (error) {
           const notice = document.getElementById('storeNotice');
-          if (error.status === 409) {
+          if (error.status === 409 && error.message.includes('enough ZP')) {
             notice.textContent = 'Insufficient ZP balance. Please top up your ZELOS Points to continue.';
             const walletNotice = document.getElementById('walletPaymentNotice');
             if (walletNotice) walletNotice.textContent = 'Insufficient ZP balance for this purchase. Buy ZELOS Points below, then return to the Store.';
