@@ -427,7 +427,6 @@ router.patch('/challenges/:id/respond', requireAuth, async (req,res)=>{
       if(!challenge)return {error:'NOT_FOUND'};
       if(challenge.challenged_id!==req.user.id)return {error:'FORBIDDEN'};
       if(challenge.status!=='pending')return {error:'ALREADY_RESPONDED'};
-      if(decision==='accepted'&&new Date(challenge.proposed_at).getTime()<=Date.now())return {error:'TIME_PASSED'};
       const updated=await client.query(`UPDATE user_challenges SET status=$1,responded_at=NOW(),updated_at=NOW()
         WHERE id=$2 RETURNING *`,[decision,challenge.id]);
       const recipient=challenge.challenger_id;
@@ -438,7 +437,7 @@ router.patch('/challenges/:id/respond', requireAuth, async (req,res)=>{
         [recipient,noticeTitle,body,JSON.stringify({challenge_id:challenge.id,status:decision})]);
       return {challenge:updated.rows[0],recipient,noticeTitle,body};
     });
-    const errors={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only the challenged user can respond.'],ALREADY_RESPONDED:[409,'This challenge has already been answered.'],TIME_PASSED:[409,'The proposed challenge time has passed.']};
+    const errors={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only the challenged user can respond.'],ALREADY_RESPONDED:[409,'This challenge has already been answered.']};
     if(result.error){const [status,message]=errors[result.error];return res.status(status).json({error:message});}
     void deliverPush(result.recipient,{title:result.noticeTitle,body:result.body,url:'/?notifications',tag:'challenge-response-'+req.params.id}).catch(()=>null);
     return res.json({challenge:result.challenge});
