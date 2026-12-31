@@ -1031,7 +1031,76 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       #messagesPanel .chat-peer .chat-call-actions button{padding:7px 10px;font-size:11px}
     }
 
-</style>
+
+    /* Restore the profile's compact medal strip and visible match-stat graphs. */
+    .profile-medals{
+      display:grid;
+      grid-template-columns:repeat(4,minmax(0,1fr));
+      align-items:stretch;
+      gap:8px;
+      width:100%;
+      margin:14px 0 8px;
+    }
+    .profile-medals .medal{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:7px;
+      min-width:0;
+      min-height:42px;
+      padding:8px 7px;
+      border:1px solid rgba(255,255,255,.13);
+      border-radius:11px;
+      font-size:13px;
+      font-weight:800;
+      line-height:1.15;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 10px rgba(0,0,0,.16);
+    }
+    .profile-medals .medal b{font-size:19px;line-height:1;flex:0 0 auto}
+    .profile-medals .medal strong{font-variant-numeric:tabular-nums}
+    .profile-medals .gold-medal{
+      color:#5a3900;
+      border-color:#e8b943;
+      background:linear-gradient(145deg,#fff0a8 0%,#e9b83d 52%,#b97912 100%);
+    }
+    .profile-medals .silver-medal{
+      color:#263342;
+      border-color:#cbd5e1;
+      background:linear-gradient(145deg,#f8fafc 0%,#cbd5e1 52%,#8795a8 100%);
+    }
+    .profile-medals .bronze-medal{
+      color:#49250d;
+      border-color:#d18a52;
+      background:linear-gradient(145deg,#f8c99e 0%,#bd7744 55%,#814522 100%);
+    }
+    .profile-medals .trophy-medal{
+      color:#5a3900;
+      border-color:#e8b943;
+      background:linear-gradient(145deg,#fff2bd 0%,#e5b64a 55%,#aa741c 100%);
+    }
+    .profile-chart{display:block!important;visibility:visible!important}
+    .profile-chart .profile-bars{display:block!important;min-height:0}
+    .profile-line-graph{
+      display:block;
+      width:100%;
+      height:auto;
+      max-width:520px;
+      min-height:120px;
+      margin:10px auto 0;
+      overflow:visible;
+    }
+    .profile-line-graph .graph-axis{stroke:rgba(180,190,210,.42);stroke-width:1}
+    .profile-line-graph .graph-line{fill:none;stroke:#a78bfa;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+    .profile-line-graph .graph-dot{fill:#f4c65e;stroke:#171321;stroke-width:1.5}
+    .profile-line-graph .graph-value{fill:#f8fafc;font-size:11px;font-weight:800}
+    .profile-line-graph .graph-label{fill:#cbd5e1;font-size:10px;font-weight:650}
+    @media(max-width:420px){
+      .profile-medals{gap:5px}
+      .profile-medals .medal{gap:4px;padding:7px 3px;font-size:11px;min-height:38px}
+      .profile-medals .medal b{font-size:16px}
+    }
+
+  </style>
 </head>
 <body>
   <header class="navbar">
