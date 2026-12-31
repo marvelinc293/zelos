@@ -974,6 +974,53 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       #messagesPanel .chat-compose{padding:9px}
       #messagesPanel .chat-compose .field-input{height:44px}
     }
+
+    /* Chat header: keep the contact identity separate from call controls. */
+    #messagesPanel .chat-peer{
+      display:grid!important;
+      grid-template-columns:auto minmax(0,1fr);
+      align-items:center;
+      column-gap:10px;
+      row-gap:8px;
+      min-width:0;
+      width:100%;
+      padding:10px 12px;
+    }
+    #messagesPanel .chat-peer .peer-name{
+      grid-column:2;
+      min-width:0;
+      max-width:100%;
+      overflow-wrap:anywhere;
+      word-break:break-word;
+      line-height:1.35;
+    }
+    #messagesPanel .chat-peer .chat-call-actions{
+      grid-column:2;
+      display:flex;
+      flex:0 0 auto;
+      width:auto;
+      max-width:100%;
+      min-width:0;
+      margin:0;
+      justify-content:flex-end;
+      align-items:center;
+      flex-wrap:wrap;
+      gap:7px;
+    }
+    #messagesPanel .chat-peer .chat-call-actions button{
+      position:static!important;
+      flex:0 0 auto;
+      min-width:0;
+      white-space:nowrap;
+      margin:0;
+    }
+    @media(max-width:650px){
+      #messagesPanel .chat-peer{grid-template-columns:auto minmax(0,1fr);padding:9px 10px}
+      #messagesPanel .chat-peer .peer-name{font-size:13px}
+      #messagesPanel .chat-peer .chat-call-actions{grid-column:2;justify-content:flex-start;width:auto}
+      #messagesPanel .chat-peer .chat-call-actions button{padding:7px 10px;font-size:11px}
+    }
+
 </style>
 </head>
 <body>
