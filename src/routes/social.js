@@ -408,6 +408,7 @@ router.get('/challenges', requireAuth, async (req,res)=>{
   try{
     const rows=await query(`SELECT c.id,c.status,c.proposed_at,c.stream_requested,c.created_at,
       c.result_status,c.result_score_challenger,c.result_score_challenged,c.result_winner_id,c.result_completed_at,
+      c.challenger_team_name,c.challenger_team_logo_url,c.challenged_team_name,c.challenged_team_logo_url,c.match_started_at,
       g.id AS game_id,g.name AS game_name,
       a.username AS challenger_username,a.display_name AS challenger_name,
       b.username AS challenged_username,b.display_name AS challenged_name,
@@ -421,6 +422,52 @@ router.get('/challenges', requireAuth, async (req,res)=>{
       ORDER BY c.proposed_at DESC LIMIT 100`,[req.user.id]);
     return res.json({challenges:rows.rows});
   }catch(err){console.error('ZELOS challenge list failed:',err?.message||err);return res.status(500).json({error:'Could not load challenges.'});}
+});
+
+router.post('/challenges/:id/team-profile', requireAuth, (req,res,next)=>{
+  singleImageUpload(req,res,err=>err?res.status(400).json({error:err.message}):next());
+}, attachUploadHash, async (req,res)=>{
+  try{
+    const teamName=String(req.body?.team_name||'').trim();
+    if(!teamName||teamName.length>60)return res.status(400).json({error:'Enter a team name between 1 and 60 characters.'});
+    if(!req.file?.buffer)return res.status(400).json({error:'Upload one team logo image before continuing.'});
+    const saved=await withTransaction(async client=>{
+      const found=await client.query('SELECT * FROM user_challenges WHERE id=$1 FOR UPDATE',[req.params.id]);
+      const challenge=found.rows[0];
+      if(!challenge)return {error:'NOT_FOUND'};
+      if(![challenge.challenger_id,challenge.challenged_id].includes(req.user.id))return {error:'FORBIDDEN'};
+      if(challenge.status!=='accepted')return {error:'NOT_ACCEPTED'};
+      if(challenge.match_started_at)return {error:'STARTED'};
+      const logo='data:'+req.file.mimetype+';base64,'+req.file.buffer.toString('base64');
+      const side=challenge.challenger_id===req.user.id?'challenger':'challenged';
+      const updated=await client.query('UPDATE user_challenges SET '+side+'_team_name=$1,'+side+'_team_logo_url=$2,updated_at=NOW() WHERE id=$3 RETURNING challenger_team_name,challenger_team_logo_url,challenged_team_name,challenged_team_logo_url,match_started_at',
+        [teamName,logo,challenge.id]);
+      return {profile:updated.rows[0],side};
+    });
+    const errors={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only a participant can submit their team details.'],NOT_ACCEPTED:[409,'Only accepted challenges can receive team details.'],STARTED:[409,'Team details cannot be changed after the match starts.']};
+    if(saved.error){const [status,message]=errors[saved.error];return res.status(status).json({error:message});}
+    return res.json({ok:true,...saved});
+  }catch(err){console.error('ZELOS challenge team profile failed:',err?.message||err);return res.status(500).json({error:'Could not save your team details.'});}
+});
+
+router.post('/challenges/:id/start-match', requireAuth, async (req,res)=>{
+  try{
+    const result=await withTransaction(async client=>{
+      const found=await client.query('SELECT * FROM user_challenges WHERE id=$1 FOR UPDATE',[req.params.id]);
+      const challenge=found.rows[0];
+      if(!challenge)return {error:'NOT_FOUND'};
+      if(![challenge.challenger_id,challenge.challenged_id].includes(req.user.id))return {error:'FORBIDDEN'};
+      if(challenge.status!=='accepted')return {error:'NOT_ACCEPTED'};
+      const a=Boolean(String(challenge.challenger_team_name||'').trim()&&challenge.challenger_team_logo_url);
+      const b=Boolean(String(challenge.challenged_team_name||'').trim()&&challenge.challenged_team_logo_url);
+      if(!a||!b)return {error:'TEAMS_REQUIRED'};
+      const updated=await client.query('UPDATE user_challenges SET match_started_at=COALESCE(match_started_at,NOW()),updated_at=NOW() WHERE id=$1 RETURNING match_started_at',[challenge.id]);
+      return {started_at:updated.rows[0].match_started_at};
+    });
+    const errors={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only a participant can start this match.'],NOT_ACCEPTED:[409,'Only accepted challenges can be started.'],TEAMS_REQUIRED:[409,'Both players must submit a team name and team logo before the match can start.']};
+    if(result.error){const [status,message]=errors[result.error];return res.status(status).json({error:message});}
+    return res.json({ok:true,...result});
+  }catch(err){console.error('ZELOS challenge start failed:',err?.message||err);return res.status(500).json({error:'Could not start the match.'});}
 });
 
 router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
@@ -439,6 +486,7 @@ router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
       if(![challenge.challenger_id,challenge.challenged_id].includes(req.user.id))return {error:'FORBIDDEN'};
       if(challenge.status!=='accepted')return {error:'NOT_ACCEPTED'};
       if(challenge.result_status==='completed')return {error:'COMPLETED'};
+      if(!challenge.match_started_at||!challenge.challenger_team_name||!challenge.challenger_team_logo_url||!challenge.challenged_team_name||!challenge.challenged_team_logo_url)return {error:'TEAMS_REQUIRED'};
       const isChallenger=challenge.challenger_id===req.user.id;
       const scoreChallenger=isChallenger?ownScore:opponentScore;
       const scoreChallenged=isChallenger?opponentScore:ownScore;
@@ -492,7 +540,7 @@ router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
         })),jobs};
     });
     const map={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only the two users in this challenge may submit its result.'],
-      NOT_ACCEPTED:[409,'Only an accepted challenge can receive a result.'],COMPLETED:[409,'This challenge result has already been confirmed.']};
+      NOT_ACCEPTED:[409,'Only an accepted challenge can receive a result.'],TEAMS_REQUIRED:[409,'Both players must submit their team name and logo and start the match before submitting a result.'],COMPLETED:[409,'This challenge result has already been confirmed.']};
     if(result.error){const [status,message]=map[result.error];return res.status(status).json({error:message});}
     await Promise.all(result.jobs.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
     return res.status(201).json({...result,jobs:undefined});
