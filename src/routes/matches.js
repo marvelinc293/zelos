@@ -196,7 +196,9 @@ router.post('/:id/resolve-deadline', requireAuth, async (req, res) => {
         throw new Error('FORBIDDEN');
       }
 
-      const subs = await client.query('SELECT * FROM match_submissions WHERE match_id = $1 ORDER BY created_at ASC', [m.id]);
+      const subs = await client.query(
+        `SELECT DISTINCT ON (submitted_by) * FROM match_submissions
+         WHERE match_id=$1 ORDER BY submitted_by,created_at DESC`,[m.id]);
       const subA = subs.rows.find((s) => s.submitted_by === m.player_a_id) || null;
       const subB = subs.rows.find((s) => s.submitted_by === m.player_b_id) || null;
 
