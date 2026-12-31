@@ -72,11 +72,11 @@ router.get('/:username', async (req, res) => {
     overall.elo_rating=overall.rating;
     overall.matches=Number(overall.wins||0)+Number(overall.losses||0)+Number(overall.draws||0);
     overall.win_rate=overall.matches?Math.round(Number(overall.wins||0)/overall.matches*100):0;
-    const favoritesRes = await query(
-      'SELECT g.id,g.name FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',
-      [user.id]
-    );
-    return res.json({profile:user,rankings,overall,favorite_games:favoritesRes.rows});
+    const [favoritesRes, equippedRes] = await Promise.all([
+      query('SELECT g.id,g.name FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',[user.id]),
+      query('SELECT cosmetic_kind,cosmetic_key FROM user_equipped_cosmetics WHERE user_id=$1',[user.id]),
+    ]);
+    return res.json({profile:user,rankings,overall,favorite_games:favoritesRes.rows,equipped_cosmetics:Object.fromEntries(equippedRes.rows.map(row=>[row.cosmetic_kind,row.cosmetic_key]))});
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load profile.' });
   }
@@ -119,7 +119,7 @@ router.post('/me/theme', requireAuth, async (req,res) => {
 
 router.get('/me/dashboard', requireAuth, async (req,res) => {
   try {
-    const [user,stats,points,wallet,income,gameMedals,allMedals,favorites] = await Promise.all([
+    const [user,stats,points,wallet,income,gameMedals,allMedals,favorites,equipped] = await Promise.all([
       query('SELECT id,username,display_name,email,avatar_url,gender,country,phone_number,whatsapp_number,username_color,created_at FROM users WHERE id=$1',[req.user.id]),
       query(`SELECT ps.game_id,g.name AS game_name,ps.wins,ps.losses,ps.draws,ps.points,ps.elo_rating
              FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id WHERE ps.user_id=$1
@@ -145,7 +145,8 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
         FROM event_registrations er JOIN events e ON e.id=er.event_id
         WHERE er.user_id=$1 AND er.final_position BETWEEN 1 AND 3`,[req.user.id]),
       query(`SELECT g.id,g.name FROM user_favorite_games ufg
-             JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name`,[req.user.id])
+             JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name`,[req.user.id]),
+      query('SELECT cosmetic_kind,cosmetic_key FROM user_equipped_cosmetics WHERE user_id=$1',[req.user.id])
     ]);
     const medalMap=new Map(gameMedals.rows.map(row=>[Number(row.game_id),row]));
     const rankings=stats.rows.map(row=>{
@@ -161,6 +162,7 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
     const rating=calculatePlayerRating({...overall,medals});
     const matches=overall.wins+overall.losses+overall.draws;
     return res.json({profile:user.rows[0],rankings, favorite_games:favorites.rows,
+      equipped_cosmetics:Object.fromEntries(equipped.rows.map(row=>[row.cosmetic_kind,row.cosmetic_key])),
       overall:{...overall,medals,trophies:Number(medals.gold||0)+Number(medals.silver||0)+Number(medals.bronze||0),rating,elo_rating:rating,matches,win_rate:matches?Math.round(overall.wins/matches*100):0},
       zelos_points:points.rows[0]?.zelos_points||0,wallet_balance:wallet.rows[0]?.balance||'0.00',game_income:income.rows[0]?.game_income||'0.00'});
   } catch (err) {
