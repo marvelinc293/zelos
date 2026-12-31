@@ -2948,7 +2948,6 @@ installGameImageFallbacks(document);
         document.getElementById('messageThread').scrollTop=document.getElementById('messageThread').scrollHeight;
         // Opening a conversation marks its incoming messages and message alerts read on the server.
         // Refresh the menu counters after that read operation has completed.
-        void refreshNotifications();
       } catch(err) { notify(err.message,true); }
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
