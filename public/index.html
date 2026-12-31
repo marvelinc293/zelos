@@ -2492,6 +2492,7 @@ installGameImageFallbacks(document);
             await room.connect(started.livekit_url,started.token);
             const screenTrack=capture.getVideoTracks()[0];
             await room.localParticipant.publishTrack(screenTrack,{source:lk.Track.Source.ScreenShare});
+            await api('/api/live-streams/'+encodeURIComponent(streamId)+'/published',{method:'POST'});
             const view=document.createElement('div');view.className='match-stream-view';view.innerHTML='<p><strong>Live match stream is active.</strong></p><video autoplay muted playsinline style="width:100%;max-height:360px;object-fit:contain;background:#000;border-radius:12px"></video><p class="auth-note stream-countdown"></p><button type="button" class="quiet-button stop-match-stream">Stop streaming</button>';
             panel.appendChild(view);
             const preview=view.querySelector('video');preview.srcObject=capture;
@@ -2514,7 +2515,7 @@ installGameImageFallbacks(document);
             button.hidden=true;
           }catch(err){
             capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
-            if(streamId)await api('/api/live-streams/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);
+            if(streamId)await api('/api/live-streams/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
             status.textContent=err.message||'Could not start streaming.';
             button.disabled=false;
             notify(status.textContent,true);
