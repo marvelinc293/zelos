@@ -580,7 +580,7 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
           dedupeKey:'tournament-results:'+event.id
         });
         pushJobs.push({userId:item.user_id,payload:{title:notice.title,body:notice.body,url:'/?event='+event.id,tag:'results-'+event.id}});
-        // Award repeatable medal milestones in batches: 10 gold, 5 silver, or 10 bronze.
+        // Award repeatable medal milestones in batches: 5 gold, 10 silver, or 15 bronze.
         // Lock the player row so simultaneous event finalizations cannot pay the same batch twice.
         await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[item.user_id]);
         const medalTotals=await client.query(`
@@ -591,9 +591,9 @@ router.post('/:id/placements', requireAuth, async (req, res) => {
         `,[item.user_id]);
         const totals=medalTotals.rows[0]||{gold:0,silver:0,bronze:0};
         const milestones=[
-          {kind:'gold',threshold:10,count:Number(totals.gold||0)},
-          {kind:'silver',threshold:5,count:Number(totals.silver||0)},
-          {kind:'bronze',threshold:10,count:Number(totals.bronze||0)}
+          {kind:'gold',threshold:5,count:Number(totals.gold||0)},
+          {kind:'silver',threshold:10,count:Number(totals.silver||0)},
+          {kind:'bronze',threshold:15,count:Number(totals.bronze||0)}
         ];
         for(const milestone of milestones){
           const earnedBatches=Math.floor(milestone.count/milestone.threshold);
