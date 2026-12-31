@@ -1050,7 +1050,32 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <img class="zp-wallet-pouch" src="/zp-pouch.svg" alt="A ZELOS coin pouch overflowing with gold ZP coins">
       </div>
       <div id="walletSummary" class="stats-grid"><article class="stat-card zp-balance-card"><div class="zp-stat-label"><img src="/zp-coin.svg" alt="" aria-hidden="true"><span>ZELOS Points</span></div><strong id="walletZpBalance">—</strong></article><article class="stat-card"><span>Wallet balance</span><strong id="walletNairaBalance">₦0.00</strong></article></div>
-      <p class="auth-note">Confirmed rate: 20 ZP = ₦1,100 (₦55 per ZP). Payments are processed through Paystack using supported card and bank-transfer options.</p>
+      <p class="auth-note">Confirmed rate: 1 ZP = ₦55. Nigerian checkout is charged in Naira. International card issuers may convert the charge to the cardholder's currency.</p>
+      <section class="panel" style="padding:18px;margin:16px 0">
+        <h3 style="margin-top:0">Buy a custom amount of ZP</h3>
+        <p class="auth-note">Enter any whole-number amount from 1 to 5,000 ZP. The total updates automatically.</p>
+        <label class="auth-field" for="customZpAmount"><span>How many ZP do you want?</span><input id="customZpAmount" class="field-input" type="number" min="1" max="5000" step="1" value="20" inputmode="numeric"></label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0"><span>Amount to pay</span><strong id="customZpPrice" style="font-size:1.35rem">₦1,100</strong></div>
+        <button type="button" class="btn-gold" id="buyCustomZp" style="width:100%">Continue to secure payment</button>
+        <small id="customZpHint" class="auth-note">20 ZP × ₦55 = ₦1,100</small>
+      </section>
+      <section class="panel" style="padding:18px;margin:16px 0">
+        <h3 style="margin-top:0">Earn ZP by winning — no purchase required</h3>
+        <p class="auth-note">You can earn ZELOS Points by competing and reaching medal milestones. Medal milestone rewards repeat for each new completed batch.</p>
+        <div class="stats-grid">
+          <article class="stat-card"><strong>10 ZP</strong><span>Every 10 gold medals</span></article>
+          <article class="stat-card"><strong>10 ZP</strong><span>Every 5 silver medals</span></article>
+          <article class="stat-card"><strong>10 ZP</strong><span>Every 10 bronze medals</span></article>
+        </div>
+        <h4>Competition placement rewards</h4>
+        <div class="stats-grid">
+          <article class="stat-card"><strong>5 ZP</strong><span>1st place</span></article>
+          <article class="stat-card"><strong>3 ZP</strong><span>2nd place</span></article>
+          <article class="stat-card"><strong>2 ZP</strong><span>3rd place</span></article>
+        </div>
+        <p class="auth-note">For example, 20 gold medals earn 20 ZP; 10 silver medals earn 20 ZP; and 20 bronze medals earn 20 ZP. You receive an in-app notification when a medal milestone reward is credited.</p>
+      </section>
+      <h3>Choose a quick package</h3>
       <div id="zpPackages" class="form-grid"></div>
       <div id="walletPaymentNotice" class="auth-note" role="status"></div>
       <h3>Recent ZP activity</h3><div id="walletHistory"></div>
@@ -1881,11 +1906,16 @@ installGameImageFallbacks(document);
         document.getElementById('walletZpBalance').innerHTML=zpMarkup(points.balance||0);
         document.getElementById('walletNairaBalance').textContent='₦'+Number(wallet.wallet?.balance||0).toLocaleString('en-NG',{minimumFractionDigits:2});
         document.getElementById('zpPackages').innerHTML=(packages.packages||[]).map(p=>'<article class="panel zp-package-card"><img src="/zp-coin.svg" alt="ZELOS coin" class="zp-package-coin"><div><strong>'+zpMarkup(p.points)+'</strong><p>₦'+Number(p.amount_ngn).toLocaleString('en-NG')+'</p></div><button type="button" class="btn-gold buy-zp" data-points="'+p.points+'" '+(!packages.live_checkout_enabled?'disabled':'')+'>Buy ZP</button></article>').join('');
-        document.getElementById('walletPaymentNotice').textContent=packages.live_checkout_enabled?'Choose a package to continue to Paystack.':'Paystack checkout is awaiting secure provider credentials. Your ZP balance and pricing are ready.';
+        const customInput=document.getElementById('customZpAmount'),customPrice=document.getElementById('customZpPrice'),customHint=document.getElementById('customZpHint'),customButton=document.getElementById('buyCustomZp');
+        const updateCustomPrice=()=>{const n=Number(customInput.value),valid=Number.isInteger(n)&&n>=1&&n<=5000;customPrice.textContent=valid?'₦'+(n*55).toLocaleString('en-NG'):'—';customHint.textContent=valid?n+' ZP × ₦55 = ₦'+(n*55).toLocaleString('en-NG'):'Enter a whole number from 1 to 5,000 ZP.';customButton.disabled=!valid||!packages.live_checkout_enabled;};
+        customInput.addEventListener('input',updateCustomPrice);updateCustomPrice();
+        const startCustomCheckout=async(points,button)=>{button.disabled=true;const label=button.textContent;button.textContent='Opening checkout…';try{const result=await api('/api/payments/checkout',{method:'POST',body:JSON.stringify({points})});if(!result.gateway_intent?.authorizationUrl)throw new Error('The payment provider did not return a checkout link.');window.location.assign(result.gateway_intent.authorizationUrl);}catch(err){notify(err.message,true);button.disabled=false;button.textContent=label;}};
+        customButton.addEventListener('click',()=>startCustomCheckout(Number(customInput.value),customButton));
+        document.getElementById('walletPaymentNotice').textContent=packages.live_checkout_enabled?'Choose a custom amount or quick package to continue to secure Paystack checkout.':'Live checkout is awaiting secure payment-provider credentials. Your ZP balance and pricing are ready.';
         document.getElementById('walletHistory').innerHTML=(points.transactions||[]).slice(0,12).map(t=>'<div class="card-meta">'+safeText(t.reason)+' · '+zpMarkup((Number(t.delta)>0?'+':'')+safeText(t.delta))+' · '+new Date(t.created_at).toLocaleDateString()+'</div>').join('')||'No ZP activity yet.';
         document.querySelectorAll('.buy-zp').forEach(btn=>btn.addEventListener('click',async()=>{
           btn.disabled=true;btn.textContent='Opening checkout…';
-          try{const result=await api('/api/payments/checkout',{method:'POST',body:JSON.stringify({points:Number(btn.dataset.points)})});if(!result.gateway_intent?.authorizationUrl)throw new Error('Paystack did not return a checkout link.');window.location.assign(result.gateway_intent.authorizationUrl);}
+          try{const result=await api('/api/payments/checkout',{method:'POST',body:JSON.stringify({points:Number(btn.dataset.points)})});if(!result.gateway_intent?.authorizationUrl)throw new Error('The payment provider did not return a checkout link.');window.location.assign(result.gateway_intent.authorizationUrl);}
           catch(err){notify(err.message,true);btn.disabled=false;btn.textContent='Buy ZP';}
         }));
       }catch(err){document.getElementById('walletPaymentNotice').textContent=err.message;}
