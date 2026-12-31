@@ -717,6 +717,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .game-showcase-info { padding:15px; }
     .game-host-button { min-height:38px; border-radius:8px; border:1px solid rgba(196,181,253,.38); background:linear-gradient(105deg,#6d45c6,#a78bfa); color:#fff; font-weight:800; font-size:11px; cursor:pointer; }
     .game-host-button:hover,.quiet-button:hover,.btn-gold:hover { filter:brightness(1.12); transform:translateY(-1px); }
+    /* Keep the menu control above decorative/header layers and reliably tappable on mobile. */
+    .navbar .nav-inner { position:relative; z-index:2; }
+    .navbar #menuToggle { position:relative; z-index:5; display:inline-flex; align-items:center; justify-content:center; pointer-events:auto; touch-action:manipulation; }
+    .navbar #menuPanel { z-index:100; pointer-events:auto; }
+    .navbar .seasonal-decor { pointer-events:none !important; }
     .navbar { background:rgba(8,11,18,.96); border-bottom-color:rgba(167,139,250,.16); }
     .brand { display:flex; }
     .nav-inner { max-width:1440px; }
@@ -2239,10 +2244,14 @@ installGameImageFallbacks(document);
       finally{deleteConfirmButton.textContent='Delete Account';updateDeleteAccountButton();}
     });
 
-    document.getElementById('menuToggle').addEventListener('click', () => {
-      const panel = document.getElementById('menuPanel');
-      panel.hidden = !panel.hidden;
-      document.getElementById('menuToggle').setAttribute('aria-expanded', String(!panel.hidden));
+    const menuToggleButton = document.getElementById('menuToggle');
+    const menuPanelElement = document.getElementById('menuPanel');
+    menuToggleButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const shouldOpen = menuPanelElement.hidden;
+      menuPanelElement.hidden = !shouldOpen;
+      menuToggleButton.setAttribute('aria-expanded', String(shouldOpen));
     });
     document.addEventListener('click',event=>{
       const menu=document.getElementById('menuPanel'),toggle=document.getElementById('menuToggle');
