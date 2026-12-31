@@ -1542,6 +1542,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       #messagesPanel .chat-peer-pet{width:24px!important;height:24px!important}
       #messagesPanel .chat-call-actions button{width:34px!important;height:34px!important;min-width:34px!important}
     }
+    #messagesPanel.chat-open>.chat-heading{display:none!important}
 </style>
 </head>
 <body>
@@ -3370,6 +3371,7 @@ installGameImageFallbacks(document);
       navigateMenuPage('messagesPanel');
       document.getElementById('sendMessageForm').style.display='flex';
       document.querySelector('.chat-shell').classList.add('chat-active');
+      document.getElementById('messagesPanel').classList.add('chat-open');
       document.getElementById('messageThread').innerHTML='<div class="zelos-chat-loading"><span>Opening conversation</span><span class="loading-dots" role="status" aria-label="Loading"><i></i><i></i><i></i></span></div>';
       void refreshMessages(true);
       if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
@@ -3926,7 +3928,10 @@ installGameImageFallbacks(document);
       }
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
-    document.getElementById('chatBackButton').addEventListener('click',()=>document.querySelector('.chat-shell').classList.remove('chat-active'));
+    document.getElementById('chatBackButton').addEventListener('click',()=>{
+      document.querySelector('.chat-shell').classList.remove('chat-active');
+      document.getElementById('messagesPanel').classList.remove('chat-open');
+    });
     let typingStopTimer=null,typingStartTimer=null;
     document.getElementById('messageBody').addEventListener('input',()=>{
       if(!activeMessageUsername)return;
