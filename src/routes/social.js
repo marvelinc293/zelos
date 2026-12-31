@@ -1,9 +1,35 @@
 import express from 'express';
+import crypto from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
+
+let callSchemaReady;
+async function ensureCallSchema() {
+  if (!callSchemaReady) callSchemaReady = query(`
+    CREATE TABLE IF NOT EXISTS direct_calls (
+      id TEXT PRIMARY KEY,
+      caller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      callee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      call_type TEXT NOT NULL CHECK (call_type IN ('voice','video')),
+      status TEXT NOT NULL DEFAULT 'ringing' CHECK (status IN ('ringing','accepted','rejected','ended','missed')),
+      offer JSONB,
+      answer JSONB,
+      caller_ice JSONB NOT NULL DEFAULT '[]'::jsonb,
+      callee_ice JSONB NOT NULL DEFAULT '[]'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ended_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS direct_calls_callee_active_idx
+      ON direct_calls(callee_id, created_at DESC) WHERE status IN ('ringing','accepted');
+    CREATE INDEX IF NOT EXISTS direct_calls_caller_active_idx
+      ON direct_calls(caller_id, created_at DESC) WHERE status IN ('ringing','accepted');
+  `);
+  return callSchemaReady;
+}
 
 router.get('/leaderboards', async (req, res) => {
   try {
@@ -66,8 +92,9 @@ router.get('/messages', requireAuth, async (req,res) => {
 router.get('/messages/:username', requireAuth, async (req, res) => {
   try {
     const username = String(req.params.username || '').trim().toLowerCase();
-    const peer = await query('SELECT id, username, display_name, avatar_url FROM users WHERE username = $1', [username]);
+    const peer = await query('SELECT id, username, display_name, avatar_url, username_color FROM users WHERE username = $1', [username]);
     if (!peer.rows[0]) return res.status(404).json({ error: 'User not found.' });
+    const equipped = await query('SELECT cosmetic_kind,cosmetic_key FROM user_equipped_cosmetics WHERE user_id=$1',[peer.rows[0].id]);
     const [rows] = await Promise.all([
       query(
         `SELECT id, sender_id, recipient_id, body, delivered_at, read_at, created_at
@@ -87,7 +114,7 @@ router.get('/messages/:username', requireAuth, async (req, res) => {
     ]);
     const openedAt=new Date().toISOString();
     const messages=rows.rows.map(message=>message.sender_id===peer.rows[0].id&&!message.read_at?{...message,read_at:openedAt}:message);
-    return res.json({ peer: peer.rows[0], messages });
+    return res.json({ peer: {...peer.rows[0],equipped_cosmetics:Object.fromEntries(equipped.rows.map(row=>[row.cosmetic_kind,row.cosmetic_key]))}, messages });
   } catch {
     return res.status(500).json({ error: 'Could not load messages.' });
   }
@@ -158,6 +185,78 @@ router.get('/presence/:username', requireAuth, async (req,res) => {
         FROM user_presence WHERE user_id=$1),FALSE) AS typing`,[peer.rows[0].id,req.user.id]);
     return res.json(status.rows[0]);
   } catch { return res.status(500).json({error:'Could not load user status.'}); }
+});
+
+
+router.post('/calls/:username', requireAuth, async (req,res) => {
+  try {
+    await ensureCallSchema();
+    const username=String(req.params.username||'').trim().toLowerCase();
+    const callType=String(req.body?.call_type||'');
+    if(!['voice','video'].includes(callType))return res.status(400).json({error:'Choose a voice or video call.'});
+    const peer=await query('SELECT id,username,display_name FROM users WHERE lower(username)=lower($1)',[username]);
+    if(!peer.rows[0])return res.status(404).json({error:'User not found.'});
+    if(peer.rows[0].id===req.user.id)return res.status(400).json({error:'You cannot call yourself.'});
+    const active=await query("SELECT id FROM direct_calls WHERE ((caller_id=$1 AND callee_id=$2) OR (caller_id=$2 AND callee_id=$1)) AND status IN ('ringing','accepted') AND created_at>NOW()-INTERVAL '2 minutes' ORDER BY created_at DESC LIMIT 1",[req.user.id,peer.rows[0].id]);
+    if(active.rows[0])return res.status(409).json({error:'There is already an active call between these users.',call_id:active.rows[0].id});
+    const id=crypto.randomUUID();
+    const saved=await query("INSERT INTO direct_calls(id,caller_id,callee_id,call_type) VALUES($1,$2,$3,$4) RETURNING id,caller_id,callee_id,call_type,status,created_at",[id,req.user.id,peer.rows[0].id,callType]);
+    const caller=await query('SELECT username,display_name FROM users WHERE id=$1',[req.user.id]);
+    const callerName=caller.rows[0]?.display_name||caller.rows[0]?.username||'A ZELOS user';
+    void deliverPush(peer.rows[0].id,{title:(callType==='video'?'Incoming video call':'Incoming voice call'),body:callerName+' is calling you on ZELOS.',url:'/?chat='+encodeURIComponent(caller.rows[0]?.username||''),tag:'call-'+id,call_id:id,call_type:callType}).catch(()=>null);
+    return res.status(201).json({call:saved.rows[0],peer:peer.rows[0]});
+  }catch(err){console.error('ZELOS call start failed:',err?.message||err);return res.status(500).json({error:'Could not start the call.'});}
+});
+
+router.get('/calls/incoming', requireAuth, async (req,res) => {
+  try {
+    await ensureCallSchema();
+    const rows=await query(`SELECT c.id,c.call_type,c.status,c.created_at,u.username,u.display_name,u.avatar_url
+      FROM direct_calls c JOIN users u ON u.id=c.caller_id
+      WHERE c.callee_id=$1 AND c.status='ringing' AND c.created_at>NOW()-INTERVAL '90 seconds'
+      ORDER BY c.created_at DESC LIMIT 3`,[req.user.id]);
+    return res.json({calls:rows.rows});
+  }catch{return res.status(500).json({error:'Could not check incoming calls.'});}
+});
+
+router.get('/calls/:id', requireAuth, async (req,res) => {
+  try {
+    await ensureCallSchema();
+    const found=await query('SELECT * FROM direct_calls WHERE id=$1 AND (caller_id=$2 OR callee_id=$2)',[req.params.id,req.user.id]);
+    if(!found.rows[0])return res.status(404).json({error:'Call not found.'});
+    const call=found.rows[0];
+    return res.json({call:{id:call.id,caller_id:call.caller_id,callee_id:call.callee_id,call_type:call.call_type,status:call.status,offer:call.offer,answer:call.answer,caller_ice:call.caller_ice,callee_ice:call.callee_ice,created_at:call.created_at}});
+  }catch{return res.status(500).json({error:'Could not load call.'});}
+});
+
+router.patch('/calls/:id', requireAuth, async (req,res) => {
+  try {
+    await ensureCallSchema();
+    const action=String(req.body?.action||'');
+    const found=await query('SELECT * FROM direct_calls WHERE id=$1 AND (caller_id=$2 OR callee_id=$2)',[req.params.id,req.user.id]);
+    const call=found.rows[0];
+    if(!call)return res.status(404).json({error:'Call not found.'});
+    const isCaller=call.caller_id===req.user.id;
+    if(action==='accept'||action==='reject'){
+      if(isCaller)return res.status(403).json({error:'Only the recipient can answer this call.'});
+      if(call.status!=='ringing')return res.status(409).json({error:'This call is no longer ringing.'});
+      await query('UPDATE direct_calls SET status=$1,updated_at=NOW() WHERE id=$2',[action==='accept'?'accepted':'rejected',call.id]);
+    } else if(action==='offer'){
+      if(!isCaller||call.status!=='ringing'||!req.body?.description)return res.status(400).json({error:'Invalid call offer.'});
+      await query('UPDATE direct_calls SET offer=$1::jsonb,updated_at=NOW() WHERE id=$2',[JSON.stringify(req.body.description),call.id]);
+    } else if(action==='answer'){
+      if(isCaller||call.status!=='accepted'||!req.body?.description)return res.status(400).json({error:'Invalid call answer.'});
+      await query('UPDATE direct_calls SET answer=$1::jsonb,updated_at=NOW() WHERE id=$2',[JSON.stringify(req.body.description),call.id]);
+    } else if(action==='ice'){
+      if(!req.body?.candidate)return res.status(400).json({error:'ICE candidate is required.'});
+      const column=isCaller?'caller_ice':'callee_ice';
+      await query(`UPDATE direct_calls SET ${column}=${column} || $1::jsonb,updated_at=NOW() WHERE id=$2`,[JSON.stringify([{id:crypto.randomUUID(),candidate:req.body.candidate}]),call.id]);
+    } else if(action==='end'||action==='reject'){
+      await query("UPDATE direct_calls SET status=$1,ended_at=NOW(),updated_at=NOW() WHERE id=$2 AND status IN ('ringing','accepted')",[action==='reject'?'rejected':'ended',call.id]);
+    } else return res.status(400).json({error:'Unsupported call action.'});
+    const updated=await query('SELECT id,status,offer,answer,caller_ice,callee_ice FROM direct_calls WHERE id=$1',[call.id]);
+    return res.json({call:updated.rows[0]});
+  }catch(err){console.error('ZELOS call signal failed:',err?.message||err);return res.status(500).json({error:'Could not update call.'});}
 });
 
 router.get('/streams', async (req, res) => {
