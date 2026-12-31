@@ -14,7 +14,7 @@ const overallTopThreeSql = `
   JOIN users u ON u.id = ps.user_id
   GROUP BY u.id, u.username, u.display_name
   HAVING SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws) > 0
-  ORDER BY (SUM(ps.wins) * 3.0 + SUM(ps.draws)) / NULLIF(SUM(ps.wins) + SUM(ps.losses) + SUM(ps.draws),0) DESC, elo_rating DESC, wins DESC, lower(u.username) ASC
+  ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC
   LIMIT 3
 `;
 
