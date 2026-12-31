@@ -1684,7 +1684,7 @@ installGameImageFallbacks(document);
           }
         }
         const canSubmitMatch=match=>state.user&&[match.player_a_id,match.player_b_id].includes(state.user.id)&&!['completed','draw'].includes(match.status)&&match.player_a_id&&match.player_b_id&&(!match.submission_deadline||new Date(match.submission_deadline).getTime()>Date.now());
-        const statusLabel=status=>({scheduled:'Scheduled',awaiting_verification:'Awaiting AI and opponent review',disputed:'Disputed — manual review required',completed:'Confirmed',draw:'Draw confirmed'}[status]||String(status||'Pending').replace(/_/g,' '));
+        const statusLabel=status=>({scheduled:'Scheduled',awaiting_verification:'Waiting for opponent submission',disputed:'Suspended — scores do not match',completed:'Confirmed',draw:'Draw confirmed'}[status]||String(status||'Pending').replace(/_/g,' '));
         let standingsMarkup='';
         if(ev.event_type==='league'){
           try{
