@@ -474,168 +474,21 @@
     .chat-shared-pet{width:54px;height:54px;object-fit:contain;mix-blend-mode:screen;filter:drop-shadow(0 3px 6px #0009)}
     .chat-shared-copy{display:grid;gap:3px;min-width:0}.chat-shared-copy strong{font-size:15px}.chat-shared-copy small{font-size:11px;color:#aeb9c4}.chat-shared-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}.chat-shared-tags span{font-size:10px;padding:3px 7px;border-radius:999px;background:#ffffff12;color:#e5eaf1}
     .chat-call-actions{display:flex;gap:6px;margin-left:auto}.chat-call-actions button{white-space:nowrap;padding:8px 10px}.chat-peer{gap:9px}
-    .zelos-call-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#02040bd9;backdrop-filter:blur(10px)}
-    .zelos-call-card{width:min(760px,100%);padding:16px;border:1px solid #ffffff24;border-radius:18px;background:#101722;box-shadow:0 25px 90px #0009}
-    .zelos-call-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.zelos-call-heading h3{font-size:18px}.zelos-call-heading p{font-size:12px;color:#aeb9c4;margin-top:3px}
-    .zelos-call-videos{position:relative;display:grid;grid-template-columns:1fr 180px;gap:8px;min-height:220px}.zelos-call-videos video{width:100%;height:clamp(180px,48vh,460px);object-fit:cover;border-radius:12px;background:#05080d}.zelos-call-videos video:only-child{grid-column:1/-1}
-    #localCallVideo{position:absolute;right:10px;bottom:10px;width:26%;height:28%;border:1px solid #ffffff66}
-    .zelos-call-controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:14px}.zelos-call-controls button{min-height:42px}.zelos-call-card.call-fullscreen{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;display:flex;flex-direction:column;justify-content:center}.zelos-call-overlay.call-fullscreen{padding:0}.zelos-call-card.call-fullscreen .zelos-call-videos{flex:1;min-height:0}.zelos-call-card.call-fullscreen .zelos-call-videos video{height:100%;max-height:none}.zelos-call-card.call-fullscreen #localCallVideo{height:24%;max-height:210px}
-    .zelos-call-incoming{display:flex;justify-content:center;gap:10px;margin-top:14px}
-    @media(max-width:650px){.chat-peer{flex-wrap:wrap}.chat-call-actions{width:100%;margin-left:0;justify-content:flex-end}.chat-shared-avatar{width:54px;height:54px}.zelos-call-videos{grid-template-columns:1fr}.zelos-call-videos video{height:52vh}#localCallVideo{width:30%;height:20%}}
-    .chat-shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:470px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#0b1019}
-    .chat-sidebar{border-right:1px solid var(--border);background:#0e1420}.chat-search{display:flex;gap:7px;padding:12px;border-bottom:1px solid var(--border)}
-    .chat-search .field-input{min-width:0}.conversation-list{padding:8px;display:grid;align-content:start;gap:5px}
-    .conversation-item{display:grid;gap:5px;text-align:left;padding:12px;border:0;border-radius:9px;background:transparent;color:var(--text-primary);cursor:pointer}
-    .conversation-item:hover{background:rgba(167,139,250,.12)}.conversation-item small{color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .chat-main{display:flex;flex-direction:column;min-height:470px;min-width:0}.chat-peer{padding:14px 18px;border-bottom:1px solid var(--border);background:#111a27}
-    .chat-thread{flex:1;display:flex;flex-direction:column;gap:10px;padding:18px;overflow-y:auto;max-height:460px;background:radial-gradient(circle at 50% 0%,#182235,#0b111a 70%)}
-    .chat-bubble{max-width:78%;padding:10px 13px;border-radius:14px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}.chat-bubble small{display:block;margin-top:5px;font-size:10px;opacity:.65;text-align:right}
-    .chat-bubble.mine{align-self:flex-end;background:#4b347e;color:#fff;border-bottom-right-radius:4px}.chat-bubble.theirs{align-self:flex-start;background:#1c2937;color:#eef4fa;border-bottom-left-radius:4px}
-    .chat-compose{display:flex;gap:10px;padding:12px;border-top:1px solid var(--border);background:#101722}.chat-compose .field-input{flex:1}
-    html[data-theme="light"]{--bg-base:#f4f5f9;--bg-card:#fff;--bg-card-hover:#f2f0f8;--text-primary:#202235;--text-secondary:#5e6375;--text-muted:#73788a;--border:rgba(35,38,55,.14)}
-    html[data-theme="light"] body{background:#f4f5f9;color:var(--text-primary)}html[data-theme="light"] .navbar,html[data-theme="light"] .panel,html[data-theme="light"] .card{background:#fff;color:#202235}
-    html[data-theme="light"] .menu-panel,html[data-theme="light"] .chat-sidebar,html[data-theme="light"] .chat-main{background:#fff;color:#202235}
-    html[data-theme="light"] .chat-thread{background:#f0f2f7}html[data-theme="light"] .chat-peer{background:#f8f8fb;color:#202235}html[data-theme="light"] .chat-bubble.theirs{background:#e3e6ef;color:#202235}
-    html[data-accent="pink"]{--gold:#ec4899;--gold-bright:#f9a8d4;--gold-soft:rgba(236,72,153,.15);--border-strong:rgba(236,72,153,.45)}
-    html[data-accent="green"]{--gold:#22c55e;--gold-bright:#86efac;--gold-soft:rgba(34,197,94,.15);--border-strong:rgba(34,197,94,.45)}
-    @media(max-width:650px){.nav-inner{gap:6px}.brand{display:none}.nav-left{flex:0 0 auto}.nav-right{gap:5px}.zp-pill{display:flex!important;padding:5px 7px;font-size:10px;gap:4px}.zp-pill img{width:16px!important;height:16px!important}.profile-chip{max-width:90px}.chat-shell{grid-template-columns:1fr;min-height:0}.chat-sidebar{border-right:0;border-bottom:1px solid var(--border)}.chat-main{min-height:390px}.chat-thread{max-height:360px}.conversation-list{max-height:none;overflow:auto;grid-template-columns:1fr}.menu-panel{left:10px;right:auto}}
-    .tournament-categories{display:flex;gap:8px;overflow-x:auto;margin:12px 0 18px;padding-bottom:5px}
-    .category-tab{flex:0 0 auto;padding:9px 14px;border:1px solid var(--border);border-radius:999px;background:var(--bg-card);color:var(--text-secondary);font-weight:700;cursor:pointer}
-    .category-tab.active{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-bright)}
-    .participant-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin-top:12px}
-    .participant-row{display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg-card);border:1px solid var(--border);border-radius:10px}
-    .participant-row img{width:38px;height:38px;border-radius:9px;object-fit:cover}.participant-row span{display:grid;gap:3px}.participant-row small{color:var(--text-secondary)}
-    .profile-hero{display:flex;align-items:center;gap:15px;padding:17px 0}.profile-hero img{width:76px;height:76px;border-radius:20px;object-fit:cover;border:2px solid var(--gold-bright)}.profile-identity{display:grid;gap:4px}.profile-identity strong{font-size:21px;letter-spacing:-.3px}.profile-identity span{color:var(--text-secondary)}.profile-identity small{color:var(--gold-bright);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:10px}
-    .profile-overall-card{padding:17px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(135deg,var(--bg-card),var(--bg-base));margin:4px 0 18px}.profile-overall-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.profile-overall-heading>span{font-size:12px;color:var(--text-secondary);font-weight:700;text-transform:uppercase;letter-spacing:.07em}.profile-overall-heading>strong{font-size:26px}.profile-overall-heading small{font-size:11px;color:var(--text-secondary)}.profile-overall-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:15px 0}.profile-overall-stats span{display:grid;gap:3px;color:var(--text-secondary);font-size:11px}.profile-overall-stats b{font-size:17px;color:var(--text-primary)}
-    .profile-medals{display:flex;align-items:center;gap:9px;margin-top:12px;flex-wrap:wrap}.medal{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 11px 5px 6px;background:var(--bg-base);border:1px solid var(--border);font-size:12px}.medal b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:22px;line-height:1;color:#171717}.medal.trophy-medal b{font-size:25px}.gold-medal b{background:linear-gradient(135deg,#ffe69a,#c78b16)}.silver-medal b{background:linear-gradient(135deg,#f2f5f8,#8d9aa8)}.bronze-medal b{background:linear-gradient(135deg,#e8b18b,#92502d)}.medal strong{font-size:12px}
-    .profile-leaderboard-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;border:1px solid var(--border);background:var(--bg-base);border-radius:13px;margin:17px 0 12px}.profile-tab{border:0;border-radius:9px;padding:12px 8px;background:transparent;color:var(--text-secondary);font-weight:750;font-size:12px;cursor:pointer}.profile-tab.active{background:var(--bg-card);color:var(--gold-bright);box-shadow:0 2px 10px #0002}.profile-game-row{padding:13px 0;border-bottom:1px solid var(--border)}.profile-game-name{font-weight:800;margin-bottom:8px}.profile-game-metrics{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--text-secondary);font-size:11px}.profile-game-metrics b{color:var(--text-primary)}.profile-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.profile-actions button{flex:1 1 125px}.profile-overall-note{font-size:12px;color:var(--text-secondary);padding:7px 1px}
-    .profile-rating-note{margin:12px 0 0;color:var(--text-secondary);font-size:11px;line-height:1.55}
-    .game-name-with-icon{display:inline-flex;align-items:center;gap:8px;min-width:0;vertical-align:middle}.game-name-with-icon img{width:26px;height:26px;flex:0 0 26px;object-fit:contain;padding:2px;border-radius:7px;background:#101827;border:1px solid var(--border)}.event-card-game-label{display:flex;align-items:center;gap:8px;margin:9px 0;color:var(--text-secondary);font-size:12px;font-weight:750}.event-card-game-label img{width:25px;height:25px;object-fit:contain;padding:2px;border-radius:7px;background:#101827;border:1px solid var(--border)}.profile-favorite-option img{width:25px;height:25px;flex:0 0 25px;object-fit:contain;padding:2px;border-radius:6px;background:#101827}
-    .trophy-medal b{background:linear-gradient(135deg,#d8c6ff,#7651ba)}
-    .profile-chart{margin:14px 0 4px;padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--bg-base)}
-    .profile-chart-title{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px;font-size:12px;font-weight:800}
-    .profile-chart-title small{color:var(--text-secondary);font-weight:600}
-    .profile-favourite-games{margin:14px 0;padding:14px;border:1px solid var(--border);border-radius:12px}.profile-favourite-games>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.profile-game-chip{padding:6px 10px;border:1px solid var(--border);border-radius:20px;font-size:12px}
-    .profile-zp-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}.profile-zp-panel strong{display:block;font-size:24px;margin-top:5px}.profile-zp-panel .btn-gold{min-width:145px}
-    .profile-line-graph{display:block;width:100%;max-width:520px;height:auto;margin:10px auto 0;overflow:visible}.graph-axis{stroke:var(--border);stroke-width:1}.graph-line{fill:none;stroke:#9b7cff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.graph-dot{fill:#d7c8ff;stroke:#6d4fc3;stroke-width:2}.graph-value{fill:var(--text-primary);font-size:10px;font-weight:700}.graph-label{fill:var(--text-secondary);font-size:10px}
-    .profile-bars{height:132px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;border-bottom:1px solid var(--border);padding:0 12px}
-    .profile-bar-column{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-width:0}
-    .profile-bar-value{font-size:11px;font-weight:800;color:var(--text-primary)}
-    .profile-bar{width:min(42px,70%);min-height:3px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#a3ff12,#4b9b17);box-shadow:0 0 18px #a3ff1220}
-    .profile-bar.draw{background:linear-gradient(180deg,#a78bfa,#6244a8)}
-    .profile-bar.loss{background:linear-gradient(180deg,#fb7185,#9f2941)}
-    .profile-bar-label{font-size:10px;color:var(--text-secondary);padding:7px 0 9px}
-    .profile-game-bar{height:7px;border-radius:99px;overflow:hidden;background:#293140;display:flex;margin-top:11px}
-    .profile-game-bar span{height:100%}.profile-game-bar .wins{background:#a3ff12}.profile-game-bar .draws{background:#a78bfa}.profile-game-bar .losses{background:#fb7185}
-    @media(max-width:480px){.profile-bars{height:116px}}@media(max-width:480px){.profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-actions button{flex-basis:100%}}
-    .profile-game-select{display:block;width:100%;text-align:left;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--border);cursor:pointer}.profile-game-select:focus-visible{outline:2px solid var(--gold-bright);outline-offset:3px;border-radius:9px}.profile-game-select-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.profile-game-open{flex:0 0 auto;color:var(--gold-bright);font-size:11px;font-weight:800}.profile-game-leaderboard{margin-top:13px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-card)}.profile-game-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.profile-game-detail-heading span{font-size:11px;color:var(--text-secondary)}.profile-global-rankings{display:grid;gap:7px;max-height:390px;overflow:auto}.profile-global-rank{display:grid;grid-template-columns:32px 34px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--bg-base)}.profile-global-rank.is-current-user{border-color:var(--gold-bright);background:var(--gold-soft)}.profile-global-position{font-weight:900;color:var(--gold-bright)}.profile-global-rank img{width:32px;height:32px;border-radius:50%;object-fit:cover}.profile-global-name,.profile-global-record{display:grid;gap:3px;min-width:0}.profile-global-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profile-global-name small,.profile-global-record small{font-size:10px;color:var(--text-secondary)}.profile-global-record{text-align:right}.profile-global-record b{font-size:11px}@media(max-width:480px){.profile-game-select-head{align-items:flex-start;flex-direction:column}.profile-global-rank{grid-template-columns:25px 30px minmax(0,1fr);gap:6px}.profile-global-record{grid-column:3;text-align:left}}
-    .event-standings{border-color:rgba(34,211,238,.35);background:linear-gradient(145deg,#10243b,#0d1728 70%);box-shadow:0 10px 30px #0002}.event-standings h3{margin-bottom:14px;color:#f3f8ff}.standings-table{min-width:760px;border-collapse:separate;border-spacing:0;overflow:hidden;border-radius:10px;background:#17263a;color:#f5f8ff}.standings-table thead th{padding:13px 10px;background:linear-gradient(100deg,#0876e8,#06b8d2);color:#fff;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:0}.standings-table tbody td{padding:11px 9px;border-bottom:1px solid #ffffff12;color:#eef5ff}.standings-table tbody tr:nth-child(even){background:#ffffff0b}.standings-table tbody tr:first-child{background:linear-gradient(90deg,#087be8,#05b8ce);font-weight:800}.standings-table tbody tr:hover{background:#ffffff18}.standings-table td:last-child strong{color:#a3ff12;font-size:14px}.event-fixtures.knockout-fixtures{overflow-x:auto;background:radial-gradient(ellipse at 50% 0,#20234c,#0a1020 72%);border-color:#4a4381}.event-fixtures.knockout-fixtures .fixture-round{display:inline-flex;vertical-align:middle;flex-direction:column;justify-content:space-around;gap:18px;width:245px;min-height:360px;margin:12px 12px 18px 0;padding:8px;position:relative}.event-fixtures.knockout-fixtures .fixture-round h4{text-align:center;color:#b5ff5d;text-transform:uppercase;letter-spacing:.06em}.event-fixtures.knockout-fixtures .fixture-card{position:relative;padding:12px;border-color:#5e5b9c;background:linear-gradient(145deg,#171b37,#10172a);box-shadow:0 7px 20px #0005}.event-fixtures.knockout-fixtures .fixture-card:after{content:'';position:absolute;top:50%;right:-13px;width:12px;border-top:2px solid #83ff4f}.event-fixtures.knockout-fixtures .fixture-round:last-of-type .fixture-card:after{display:none}.event-fixtures.knockout-fixtures .fixture-teams b{padding:5px 7px;border-radius:8px;background:#080d1a;color:#c8ff7a;font-size:14px}.event-fixtures.knockout-fixtures .fixture-round:last-of-type .fixture-card{border-color:#a78bfa;box-shadow:0 0 24px #8b5cf655}.event-fixtures.knockout-fixtures .fixture-round:last-of-type .fixture-card:before{content:'🏆 FINAL';display:block;margin-bottom:10px;text-align:center;color:#ffdc84;font-weight:900;letter-spacing:.08em}@media(max-width:600px){.event-fixtures.knockout-fixtures .fixture-round{width:220px;min-height:320px}}
-    .event-standings,.event-fixtures{margin:22px 0;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--bg-card)}
-    .table-scroll{width:100%;overflow-x:auto}
-    .standings-table{width:100%;border-collapse:collapse;min-width:620px;font-size:12px}
-    .standings-table th,.standings-table td{padding:10px 9px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap}
-    .standings-table th:nth-child(2),.standings-table td:nth-child(2){text-align:left}
-    .standings-table th{color:var(--text-secondary);font-weight:800}
-    .standings-team,.fixture-team{display:inline-flex;align-items:center;gap:8px;min-width:0}
-    .standings-team img,.fixture-team img{width:30px;height:30px;flex:0 0 30px;object-fit:cover;border-radius:50%;border:1px solid var(--border);background:var(--bg-elevated)}
-    .fixture-team img{width:34px;height:34px;flex-basis:34px}
-    .standings-team span,.fixture-team span{overflow:hidden;text-overflow:ellipsis}
-
-    .fixture-round{margin:15px 0}
-    .fixture-round h4{margin:8px 0;color:var(--gold-bright)}
-    .fixture-card{padding:13px;margin:9px 0;border:1px solid var(--border);border-radius:12px;background:var(--bg-base)}
-    .fixture-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}
-    .fixture-teams strong:last-child{text-align:right}
-    .fixture-teams b{font-size:18px;white-space:nowrap}
-    .fixture-meta{display:flex;justify-content:space-between;gap:10px;margin:8px 0;color:var(--text-secondary);font-size:11px}
-    .fixture-status{font-weight:800;color:var(--gold-bright);text-transform:capitalize}
-    .fixture-team.team-eliminated{filter:grayscale(1);opacity:.48}
-    .fixture-team.team-eliminated img{filter:grayscale(1)}
-    .winner-mark{display:inline-block;margin-left:4px;font-size:14px}
-    .match-spectate-control{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--border)}
-    .match-spectate-control small{color:var(--text-secondary);font-size:11px}
-
-    .inline-match-submit{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
-    .match-score-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .match-score-fields label,.match-evidence-label{display:grid;gap:6px;font-size:12px;color:var(--text-secondary)}
-    .match-score-fields input,.match-evidence-label input{width:100%;min-width:0;padding:9px;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text-primary)}
-    .inline-match-submit small,.event-standings>small{color:var(--text-secondary);line-height:1.5}
-    @media(max-width:600px){.event-standings,.event-fixtures{padding:11px}.fixture-teams{gap:6px}.fixture-teams b{font-size:15px}.match-score-fields{grid-template-columns:1fr}}
-
-    /* Responsive layout guardrails: keep every view inside the device viewport. */
-    html, body { width: 100%; max-width: 100%; }
-    body { overflow-x: clip; }
-    *, *::before, *::after { min-width: 0; }
-    img, video, canvas, iframe, svg { max-width: 100%; }
-    input, select, textarea, button { max-width: 100%; }
-    p, h1, h2, h3, h4, a, strong, span { overflow-wrap: anywhere; }
-    .container, .nav-inner, .panel, .card, .hero, .auth-shell, .auth-card { min-width: 0; }
-    .grid > *, .form-grid > *, .toolbar > *, .nav-inner > * { min-width: 0; }
-    .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
-    .field-input, .field-select { width: 100%; }
-    .toolbar > input, .toolbar > select { flex: 1 1 180px; }
-    .card-body { flex-wrap: wrap; }
-    .home-hero { width: 100%; }
-    .game-picker-menu { max-width: 100%; }
-    @media (max-width: 600px) {
-      .navbar { height: auto; min-height: 60px; }
-      .nav-inner { padding: 8px 10px; gap: 7px; }
-      .brand { gap: 7px; flex: 0 1 auto; }
-      .brand img { width: 28px; height: 28px; }
-      .brand-name { font-size: 14px; letter-spacing: 1.5px; }
-      .brand-sub { font-size: 7px; letter-spacing: .8px; }
-      .nav-actions { gap: 5px; flex: 0 0 auto; }
-      .menu-toggle { padding: 8px 9px; font-size: 11px; }
-      .menu-toggle span { margin-left: 3px; }
-      .zp-pill { display: none !important; }
-      .profile-chip { max-width: 94px; height: 34px; padding: 0 8px; overflow: hidden; }
-      .container { width: 100%; padding: 20px 12px 72px; }
-      .home-hero { padding: 25px 16px; min-height: 0; border-radius: 15px; }
-      .home-hero h1 { font-size: clamp(27px, 8vw, 36px); letter-spacing: -1px; }
-      .home-hero p { font-size: 14px; }
-      .home-feed-heading { gap: 12px; }
-      .home-feed-heading h2 { font-size: 21px; }
-      .quiet-button { width: 100%; }
-      .panel { padding: 14px; }
-      .card-top { padding: 15px; }
-      .card-body { padding: 14px 15px; }
-      .form-grid { grid-template-columns: minmax(0, 1fr); }
-      .toolbar { width: 100%; }
-      .toolbar > * { flex: 1 1 100%; width: 100%; }
-      .round-deadline-row { grid-template-columns: minmax(0, 1fr); }
-      .auth-shell { width: 100%; max-width: 100%; }
-      body.auth-page .container { width: 100%; padding: 16px 10px; }
-      body.auth-page #authPanel { width: 100%; max-width: 100%; }
-      body.auth-page #verifyEmailView { padding: 16px 14px 22px; }
-      .otp-input { letter-spacing: 7px !important; padding-left: 12px !important; font-size: 25px !important; }
-      .menu-panel { right: 10px; max-width: calc(100vw - 20px); }
-    }
-
-    @media(max-width:600px){.zp-pill{display:flex!important;visibility:visible!important}.nav-right .zp-pill{max-width:112px}.nav-right .profile-chip{max-width:84px}.btn-gold{background:linear-gradient(120deg,#ec4899,#f9a8d4)!important;color:#321025!important}}
-    html[data-accent="pink"] .btn-gold{background:linear-gradient(120deg,#db2777,#f9a8d4)!important;color:#321025!important}
-
-    /* Final chat layout overrides: keep WhatsApp-style chat usable on mobile. */
-    .chat-shell{display:grid;grid-template-columns:310px minmax(0,1fr);height:620px;min-height:620px;overflow:hidden;background:#0b141b;border-color:#25333d}
-    .chat-sidebar{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#101b24}
-    .conversation-list{overflow-y:auto;flex:1;min-height:0;align-content:start;gap:2px;padding:4px}
-    .conversation-item{position:relative;display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 13px;border-radius:0;border-bottom:1px solid #ffffff0d;text-align:left}
-    .conversation-item:before{content:none}
-    .conversation-avatar{flex:0 0 46px;width:46px;height:46px;border-radius:50%;object-fit:cover;background:#202c33;border:1px solid #ffffff22}
-    .conversation-copy{display:grid;gap:5px;min-width:0;flex:1}
-    .conversation-copy strong{display:flex;align-items:center;gap:8px;min-width:0}
-    .conversation-copy .username-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .conversation-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aeb9c4}
-    .chat-main{display:flex;flex-direction:column;min-height:0;height:100%;background:#0b141b}
-    .chat-peer{display:flex;align-items:center;gap:10px;min-height:66px;background:#1b2a34;border-color:#ffffff10}
-    .chat-thread{flex:1;min-height:0;max-height:none;overflow-y:auto;background-color:#0b141b;background-image:radial-gradient(#ffffff08 1px,transparent 1px);background-size:18px 18px}
-    .chat-bubble{max-width:min(76%,520px);padding:9px 12px;border-radius:10px;box-shadow:0 1px 1px #0004}
-    .chat-bubble.mine{background:#075e54;border-bottom-right-radius:3px}
-    .chat-bubble.theirs{background:#202c33;border-bottom-left-radius:3px}
-    .chat-compose{background:#1b2a34;border:0;align-items:center;padding:12px 15px}
-    .chat-compose .field-input{height:42px;border:0;border-radius:22px;background:#263640;padding:0 16px}
-    .chat-back{display:none;border:0;background:transparent;color:var(--gold-bright);font-weight:800;cursor:pointer}
-    @media(max-width:650px){
-      .chat-shell{display:block;height:590px;min-height:590px}
+    .zelos-call-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:0;background:#03060bdc;backdrop-filter:blur(12px)}
+     .zelos-call-card{position:relative;width:min(900px,100%);height:min(760px,100dvh);min-height:420px;padding:18px;border:0;border-radius:0;background:#080d14;box-shadow:0 25px 90px #0009;display:flex;flex-direction:column;overflow:hidden}
+     .zelos-call-heading{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 14px}.zelos-call-heading h3{font-size:18px;font-weight:800}.zelos-call-heading p{font-size:12px;color:#b7c1ce;margin-top:4px}
+     .zelos-call-videos{position:relative;display:block;flex:1;min-height:0;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 50% 35%,#1d2a3b,#080d14 72%)}
+     .zelos-call-videos video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:18px;background:transparent}
+     #remoteCallVideo{z-index:1}
+     #localCallVideo{z-index:3;inset:auto 14px 14px auto;width:clamp(104px,25%,190px);height:clamp(145px,30%,245px);object-fit:cover;border:2px solid #ffffffa8;border-radius:16px;background:#111827;box-shadow:0 8px 28px #0009}
+     .zelos-call-controls{position:relative;z-index:4;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:0;padding:18px 4px 6px}
+     .zelos-call-controls button{min-height:52px;min-width:52px;padding:0 16px;border:1px solid #ffffff20;border-radius:999px;background:#202b38;color:#f8fafc;font-size:13px;font-weight:750}
+     #endZelosCallButton{background:#dc2626;border-color:#ef4444;color:#fff;min-width:64px}
+     .zelos-call-card.call-fullscreen{width:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:12px}.zelos-call-overlay.call-fullscreen{padding:0}.zelos-call-card.call-fullscreen .zelos-call-videos{flex:1;min-height:0}.zelos-call-card.call-fullscreen .zelos-call-videos video{height:100%;max-height:none}.zelos-call-card.call-fullscreen #localCallVideo{height:clamp(145px,25%,245px)}
+     .zelos-call-incoming{position:relative;z-index:4;display:flex;justify-content:center;gap:14px;margin-top:16px}.zelos-call-incoming button{min-height:52px;min-width:125px;border-radius:999px}
+     @media(min-width:700px){.zelos-call-card:not(.call-fullscreen){height:min(760px,92dvh);border:1px solid #ffffff20;border-radius:22px;padding:20px}}
+     @media(max-width:650px){.chat-peer{flex-wrap:wrap}.chat-call-actions{width:100%;margin-left:0;justify-content:flex-end}.chat-shared-avatar{width:54px;height:54px}.zelos-call-card{height:100dvh;min-height:0;padding:12px 10px max(12px,env(safe-area-inset-bottom))}.zelos-call-heading{padding:8px 6px 12px}.zelos-call-videos{border-radius:15px}.zelos-call-videos video{border-radius:15px}#localCallVideo{width:31%;height:24%;right:10px;bottom:10px;border-radius:13px}.zelos-call-controls{gap:8px;padding-top:14px}.zelos-call-controls button{min-height:48px;min-width:48px;padding:0 12px;font-size:12px}}
+     .chat-shell{display:block;height:590px;min-height:590px}
       .chat-sidebar{height:100%;border:0}
       .chat-main{display:none;height:100%;min-height:0}
       .chat-shell.chat-active .chat-sidebar{display:none}
@@ -2784,7 +2637,7 @@ installGameImageFallbacks(document);
       document.getElementById('chatSharedProfile').hidden=false;
     }
 
-    let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, screenShareStream=null, callPollHandle=null, incomingCallId=null, callAudioMuted=false, callVideoSender=null;
+    let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, screenShareStream=null, callPollHandle=null, incomingCallId=null, callAudioMuted=false, callVideoSender=null, directCallPollBusy=false, callConnectTimer=null;
     let callRingtoneContext=null,callRingtoneNodes=[],callRingtoneTimer=null;
     function stopCallRingtone(){if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null;}for(const node of callRingtoneNodes){try{node.stop();}catch{}try{node.disconnect();}catch{}}callRingtoneNodes=[];}
     function startCallRingtone(){
@@ -2813,10 +2666,34 @@ installGameImageFallbacks(document);
     async function setupDirectPeerConnection(callId){
       if(directCallPc)return directCallPc;
       const config=await api('/api/social/calls/config');
-      directCallPc=new RTCPeerConnection({iceServers:config.ice_servers});
-      directCallPc.onicecandidate=e=>{if(e.candidate)api('/api/social/calls/'+encodeURIComponent(callId),{method:'PATCH',body:JSON.stringify({action:'ice',candidate:e.candidate.toJSON()})}).catch(err=>console.warn('Call ICE update failed:',err.message));};
-      directCallPc.ontrack=e=>{const video=document.getElementById('remoteCallVideo');const stream=e.streams?.[0]||video.srcObject||new MediaStream();if(!e.streams?.[0]&&!stream.getTracks().some(track=>track.id===e.track.id))stream.addTrack(e.track);if(video.srcObject!==stream)video.srcObject=stream;video.hidden=false;void video.play().catch(()=>{});e.track.onunmute=()=>void video.play().catch(()=>{});};
-      directCallPc.onconnectionstatechange=()=>{const s=directCallPc?.connectionState;if(s==='connected')document.getElementById('zelosCallStatus').textContent='Connected';else if(s==='failed')document.getElementById('zelosCallStatus').textContent='Connection failed. Check your network and try again.';else if(s==='disconnected')document.getElementById('zelosCallStatus').textContent='Connection interrupted…';};
+      // TURN relays are required on some mobile and carrier networks that block direct peer connections.
+      directCallPc=new RTCPeerConnection({iceServers:config.ice_servers,iceCandidatePoolSize:10,bundlePolicy:'max-bundle'});
+      directCallPc.onicecandidate=e=>{
+        if(!e.candidate)return;
+        api('/api/social/calls/'+encodeURIComponent(callId),{method:'PATCH',body:JSON.stringify({action:'ice',candidate:e.candidate.toJSON()})})
+          .catch(err=>console.warn('Call ICE update failed:',err.message));
+      };
+      directCallPc.ontrack=e=>{
+        const video=document.getElementById('remoteCallVideo');
+        const stream=e.streams?.[0]||video.srcObject||new MediaStream();
+        if(!e.streams?.[0]&&!stream.getTracks().some(track=>track.id===e.track.id))stream.addTrack(e.track);
+        if(video.srcObject!==stream)video.srcObject=stream;
+        video.hidden=false;
+        void video.play().catch(()=>{});
+        e.track.onunmute=()=>void video.play().catch(()=>{});
+      };
+      directCallPc.onconnectionstatechange=()=>{
+        const status=document.getElementById('zelosCallStatus'),state=directCallPc?.connectionState;
+        if(state==='connected'){status.textContent='Connected';if(callConnectTimer){clearTimeout(callConnectTimer);callConnectTimer=null;}}
+        else if(state==='failed')status.textContent=config.relay_configured?'Could not establish the call. End and try again.':'Your networks could not connect directly. A TURN relay is needed for reliable calls on some mobile networks.';
+        else if(state==='disconnected')status.textContent='Connection interrupted. Trying to reconnect…';
+        else if(state==='connecting')status.textContent='Connecting securely…';
+      };
+      directCallPc.oniceconnectionstatechange=()=>{
+        const state=directCallPc?.iceConnectionState;
+        if(state==='failed')console.warn('Call ICE failed. Relay configured:',Boolean(config.relay_configured));
+        if(state==='connected'||state==='completed'){const status=document.getElementById('zelosCallStatus');if(status)status.textContent='Connected';}
+      };
       return directCallPc;
     }
     async function startDirectCall(callType){
@@ -2838,6 +2715,7 @@ installGameImageFallbacks(document);
         const offer=await pc.createOffer();await pc.setLocalDescription(offer);
         await api('/api/social/calls/'+encodeURIComponent(activeDirectCall.id),{method:'PATCH',body:JSON.stringify({action:'offer',description:pc.localDescription})});
         beginDirectCallPolling();
+        callConnectTimer=setTimeout(()=>{if(directCallPc&&directCallPc.connectionState!=='connected')document.getElementById('zelosCallStatus').textContent='Still connecting. If this does not connect, your network may require a TURN relay.';},25000);
       }catch(err){if(startedCallId)await api('/api/social/calls/'+encodeURIComponent(startedCallId),{method:'PATCH',body:JSON.stringify({action:'end'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not start call. Check camera and microphone permissions.',true);}
     }
     async function acceptDirectCall(call){
@@ -2854,6 +2732,7 @@ installGameImageFallbacks(document);
         callVideoSender=pc.getTransceivers().find(transceiver=>transceiver.receiver.track?.kind==='video')?.sender||null;
         showCallOverlay(call.call_type==='video'?'Video call':'Voice call','Connecting to @'+call.username+'…');
         beginDirectCallPolling();
+        callConnectTimer=setTimeout(()=>{if(directCallPc&&directCallPc.connectionState!=='connected')document.getElementById('zelosCallStatus').textContent='Still connecting. If this does not connect, your network may require a TURN relay.';},25000);
       }catch(err){if(call?.id)api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not answer call. Check microphone/camera permissions.',true);}
     }
     async function toggleCallMute(){
@@ -2901,7 +2780,9 @@ installGameImageFallbacks(document);
       document.getElementById('expandZelosCallButton').textContent=card.classList.contains('call-fullscreen')?'⤢ Minimise':'⛶ Full screen';
     }
     async function cleanupDirectCall(){
-      if(callPollHandle){clearInterval(callPollHandle);callPollHandle=null;}
+      if(callPollHandle){clearTimeout(callPollHandle);callPollHandle=null;}
+      if(callConnectTimer){clearTimeout(callConnectTimer);callConnectTimer=null;}
+      directCallPollBusy=false;
       if(screenShareStream){screenShareStream.getTracks().forEach(t=>t.stop());screenShareStream=null;}
       if(directCallPc){directCallPc.ontrack=null;directCallPc.onicecandidate=null;directCallPc.close();directCallPc=null;}
       stopCallRingtone();
@@ -2917,7 +2798,8 @@ installGameImageFallbacks(document);
       await cleanupDirectCall();
     }
     async function pollDirectCall(){
-      if(!activeDirectCall)return;
+      if(!activeDirectCall||directCallPollBusy)return;
+      directCallPollBusy=true;
       try{
         const {call}=await api('/api/social/calls/'+encodeURIComponent(activeDirectCall.id));
         if(['ended','rejected','missed'].includes(call.status)){document.getElementById('zelosCallStatus').textContent=call.status==='rejected'?'Call declined':'Call ended';await cleanupDirectCall();return;}
@@ -2928,8 +2810,9 @@ installGameImageFallbacks(document);
         const remoteIce=activeDirectCall.role==='caller'?call.callee_ice:call.caller_ice;
         if(pc.remoteDescription)for(const item of remoteIce||[]){if(seenRemoteIce.has(item.id))continue;try{await pc.addIceCandidate(new RTCIceCandidate(item.candidate));seenRemoteIce.add(item.id);}catch(err){console.warn('Could not add call ICE candidate:',err.message);}}
       }catch(err){console.warn('Call signal polling failed:',err.message);}
+      finally{directCallPollBusy=false;}
     }
-    function beginDirectCallPolling(){if(callPollHandle)clearInterval(callPollHandle);pollDirectCall();callPollHandle=setInterval(pollDirectCall,650);}
+    function beginDirectCallPolling(){if(callPollHandle)clearTimeout(callPollHandle);const tick=async()=>{if(!activeDirectCall)return;await pollDirectCall();if(activeDirectCall)callPollHandle=setTimeout(tick,750);};void tick();}
     let incomingCallCheckBusy=false;
     async function checkIncomingDirectCalls(){
       if(activeDirectCall||incomingCallId||!state.token||incomingCallCheckBusy)return;
