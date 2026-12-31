@@ -8,7 +8,7 @@ import { requireAuth } from '../middleware/auth.js';
 const router = express.Router();
 
 const calculatePlayerRating = ({ wins = 0, losses = 0, draws = 0, medals = {} }) =>
-  Math.max(100, 100 + (Number(wins) || 0) * 10 + (Number(draws) || 0) * 3 - (Number(losses) || 0) * 5) +
+  Math.max(100, 100 + (Number(wins) || 0) * 10 + (Number(draws) || 0) * 5) +
   (Number(medals.gold) || 0) * 100 + (Number(medals.silver) || 0) * 60 +
   (Number(medals.bronze) || 0) * 30;
 
@@ -26,9 +26,12 @@ router.get('/:username', async (req, res) => {
     if (!user) return res.status(404).json({ error: 'Player profile not found.' });
     const statsRes = await query(
       `SELECT ps.game_id, g.name AS game_name, ps.wins, ps.losses, ps.draws,
-              (ps.wins * 3 + ps.draws)::int AS points, ps.elo_rating
+              (ps.wins * 3 + ps.draws)::int AS points,
+              (ps.wins + ps.losses + ps.draws)::int AS matches,
+              ROUND((ps.wins * 3.0 + ps.draws) / NULLIF(ps.wins + ps.losses + ps.draws,0),2) AS average_points_per_game,
+              ps.elo_rating
        FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id
-       WHERE ps.user_id=$1 ORDER BY (ps.wins * 3 + ps.draws) DESC,ps.elo_rating DESC`,
+       WHERE ps.user_id=$1 ORDER BY average_points_per_game DESC NULLS LAST,ps.elo_rating DESC`,
       [user.id]
     );
     const overallRes = await query(
@@ -36,6 +39,9 @@ router.get('/:username', async (req, res) => {
               COALESCE(SUM(losses),0)::int AS losses,
               COALESCE(SUM(draws),0)::int AS draws,
               (COALESCE(SUM(wins),0) * 3 + COALESCE(SUM(draws),0))::int AS points,
+              (COALESCE(SUM(wins),0) + COALESCE(SUM(losses),0) + COALESCE(SUM(draws),0))::int AS matches,
+              ROUND((COALESCE(SUM(wins),0) * 3.0 + COALESCE(SUM(draws),0)) /
+                NULLIF(COALESCE(SUM(wins),0) + COALESCE(SUM(losses),0) + COALESCE(SUM(draws),0),0),2) AS average_points_per_game,
               COALESCE(ROUND(AVG(elo_rating)),1200)::int AS elo_rating
        FROM player_stats WHERE user_id=$1`,[user.id]
     );
@@ -71,6 +77,7 @@ router.get('/:username', async (req, res) => {
     overall.rating=calculatePlayerRating({...overall,medals:overall.medals});
     overall.elo_rating=overall.rating;
     overall.matches=Number(overall.wins||0)+Number(overall.losses||0)+Number(overall.draws||0);
+    overall.average_points_per_game=overall.matches?Number(overall.points||0)/overall.matches:0;
     overall.win_rate=overall.matches?Math.round(Number(overall.wins||0)/overall.matches*100):0;
     const [favoritesRes, equippedRes] = await Promise.all([
       query('SELECT g.id,g.name FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',[user.id]),
