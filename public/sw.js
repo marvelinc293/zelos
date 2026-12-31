@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zelos-pwa-v11';
+const CACHE_NAME = 'zelos-pwa-v12';
 const STATIC_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', event => {
@@ -50,7 +50,7 @@ self.addEventListener('push', event => {
     // Request the normal Android/browser notification sound and vibration.
     // The site cannot override the sound or heads-up policy chosen by Android.
     silent: false,
-    vibrate: [250, 120, 250],
+    vibrate: [300, 120, 300, 120, 300],
     renotify: true,
     // Ask supported browsers to keep the notification visible until dismissed.
     requireInteraction: true,
