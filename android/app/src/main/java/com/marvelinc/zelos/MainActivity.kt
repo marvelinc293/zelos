@@ -72,13 +72,18 @@ class MainActivity : AppCompatActivity() {
                 notifyPage("window.__zelosNativeStreamResult && window.__zelosNativeStreamResult(false,'Screen capture permission was not granted.')")
                 return
             }
+            val normalizedServerUrl = serverUrl.trim().removePrefix("\uFEFF").trim()
+            if (!normalizedServerUrl.startsWith("wss://") && !normalizedServerUrl.startsWith("ws://")) {
+                notifyPage("window.__zelosNativeStreamResult && window.__zelosNativeStreamResult(false,'Invalid LiveKit server address. Please check the streaming configuration.')")
+                return
+            }
             lifecycleScope.launch {
                 try {
                     liveRoom?.disconnect()
                     ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ScreenShareForegroundService::class.java))
                     val room = LiveKit.create(applicationContext)
                     liveRoom = room
-                    room.connect(serverUrl, token)
+                    room.connect(normalizedServerUrl, token)
                     room.localParticipant.setScreenShareEnabled(true, ScreenCaptureParams(projectionData))
                     notifyPage("window.__zelosNativeStreamResult && window.__zelosNativeStreamResult(true,'')")
                 } catch (error: Exception) {
