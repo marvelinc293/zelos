@@ -2790,7 +2790,7 @@ installGameImageFallbacks(document);
         await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'accept'})});
         const pc=await setupDirectPeerConnection(call.id);
         directCallStream.getTracks().forEach(track=>pc.addTrack(track,directCallStream));
-        callVideoSender=pc.getSenders().find(sender=>sender.track?.kind==='video')||null;
+        callVideoSender=pc.getTransceivers().find(transceiver=>transceiver.receiver.track?.kind==='video')?.sender||null;
         showCallOverlay(call.call_type==='video'?'Video call':'Voice call','Connecting to @'+call.username+'…');
         beginDirectCallPolling();
       }catch(err){if(call?.id)api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not answer call. Check microphone/camera permissions.',true);}
