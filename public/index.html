@@ -467,7 +467,7 @@
     .event-game-heading h2{color:white}.event-game-heading p{color:#d4d9e5}
     .chat-back{display:none;border:0;background:transparent;color:var(--gold-bright);font-weight:800;cursor:pointer}
     @media(max-width:900px){.feature-carousel{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-    @media(max-width:650px){.home-section-heading{align-items:flex-start;flex-direction:column}.feature-carousel,.live-carousel{grid-template-columns:1fr}.feature-card{min-height:225px}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-card{min-height:185px}.live-card{grid-template-columns:100px minmax(0,1fr)}.live-card-media{width:100px;min-height:105px}.live-card-media>img{width:100px;min-height:105px}.chat-shell{display:block;height:590px;min-height:590px}.chat-sidebar{height:100%;border:0}.chat-main{display:none;height:100%;min-height:0}.chat-shell.chat-active .chat-sidebar{display:none}.chat-shell.chat-active .chat-main{display:flex}.chat-thread{max-height:none}.chat-back{display:inline-flex}.chat-peer{gap:8px}.chat-peer .peer-name{flex:1}.conversation-list{max-height:none}.chat-compose{position:sticky;bottom:0}}
+    @media(max-width:650px){.home-section-heading{align-items:flex-start;flex-direction:column}.feature-carousel,.live-carousel{grid-template-columns:1fr}.feature-card{min-height:225px}.game-showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-showcase-card{min-height:185px}.live-card{grid-template-columns:100px minmax(0,1fr)}.live-card-media{width:100px;min-height:105px}.live-card-media>img{width:100px;min-height:105px}.chat-shell{display:block;height:590px;min-height:590px}.chat-sidebar{height:100%;border:0}.chat-main{display:none;height:100%;min-height:0}.chat-shell.chat-active .chat-sidebar{display:none}.chat-shell.chat-active .chat-main{display:flex}.chat-thread{max-height:none}.chat-back{display:inline-flex}.chat-peer{gap:8px}.chat-peer .peer-name{flex:1}.conversation-list{max-height:none;grid-template-columns:1fr}.chat-compose{position:sticky;bottom:0}}
     
     .chat-shared-profile{display:flex;align-items:center;gap:12px;padding:12px 16px;background:linear-gradient(120deg,#182336,#111a27);border-bottom:1px solid var(--border)}
     .chat-shared-avatar{width:64px;height:64px;object-fit:cover;border:4px solid var(--shared-frame,#a78bfa);border-radius:var(--shared-radius,50%);clip-path:var(--shared-clip,none);box-shadow:0 0 0 3px #ffffff12,0 0 16px color-mix(in srgb,var(--shared-frame,#a78bfa) 45%,transparent)}
@@ -498,7 +498,7 @@
     html[data-theme="light"] .chat-thread{background:#f0f2f7}html[data-theme="light"] .chat-peer{background:#f8f8fb;color:#202235}html[data-theme="light"] .chat-bubble.theirs{background:#e3e6ef;color:#202235}
     html[data-accent="pink"]{--gold:#ec4899;--gold-bright:#f9a8d4;--gold-soft:rgba(236,72,153,.15);--border-strong:rgba(236,72,153,.45)}
     html[data-accent="green"]{--gold:#22c55e;--gold-bright:#86efac;--gold-soft:rgba(34,197,94,.15);--border-strong:rgba(34,197,94,.45)}
-    @media(max-width:650px){.nav-inner{gap:6px}.brand{display:none}.nav-left{flex:0 0 auto}.nav-right{gap:5px}.zp-pill{display:flex!important;padding:5px 7px;font-size:10px;gap:4px}.zp-pill img{width:16px!important;height:16px!important}.profile-chip{max-width:90px}.chat-shell{grid-template-columns:1fr;min-height:0}.chat-sidebar{border-right:0;border-bottom:1px solid var(--border)}.chat-main{min-height:390px}.chat-thread{max-height:360px}.conversation-list{max-height:140px;overflow:auto;grid-template-columns:repeat(2,minmax(0,1fr))}.menu-panel{left:10px;right:auto}}
+    @media(max-width:650px){.nav-inner{gap:6px}.brand{display:none}.nav-left{flex:0 0 auto}.nav-right{gap:5px}.zp-pill{display:flex!important;padding:5px 7px;font-size:10px;gap:4px}.zp-pill img{width:16px!important;height:16px!important}.profile-chip{max-width:90px}.chat-shell{grid-template-columns:1fr;min-height:0}.chat-sidebar{border-right:0;border-bottom:1px solid var(--border)}.chat-main{min-height:390px}.chat-thread{max-height:360px}.conversation-list{max-height:none;overflow:auto;grid-template-columns:1fr}.menu-panel{left:10px;right:auto}}
     .tournament-categories{display:flex;gap:8px;overflow-x:auto;margin:12px 0 18px;padding-bottom:5px}
     .category-tab{flex:0 0 auto;padding:9px 14px;border:1px solid var(--border);border-radius:999px;background:var(--bg-card);color:var(--text-secondary);font-weight:700;cursor:pointer}
     .category-tab.active{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-bright)}
@@ -618,8 +618,13 @@
     .chat-shell{display:grid;grid-template-columns:310px minmax(0,1fr);height:620px;min-height:620px;overflow:hidden;background:#0b141b;border-color:#25333d}
     .chat-sidebar{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#101b24}
     .conversation-list{overflow-y:auto;flex:1;min-height:0;align-content:start;gap:2px;padding:4px}
-    .conversation-item{position:relative;display:grid;min-height:70px;padding:12px 13px 12px 58px;border-radius:0;border-bottom:1px solid #ffffff0d}
-    .conversation-item:before{content:attr(data-initial);position:absolute;left:10px;top:15px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#6845a4,#246a62);color:#fff;font-weight:850}
+    .conversation-item{position:relative;display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 13px;border-radius:0;border-bottom:1px solid #ffffff0d;text-align:left}
+    .conversation-item:before{content:none}
+    .conversation-avatar{flex:0 0 46px;width:46px;height:46px;border-radius:50%;object-fit:cover;background:#202c33;border:1px solid #ffffff22}
+    .conversation-copy{display:grid;gap:5px;min-width:0;flex:1}
+    .conversation-copy strong{display:flex;align-items:center;gap:8px;min-width:0}
+    .conversation-copy .username-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .conversation-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aeb9c4}
     .chat-main{display:flex;flex-direction:column;min-height:0;height:100%;background:#0b141b}
     .chat-peer{display:flex;align-items:center;gap:10px;min-height:66px;background:#1b2a34;border-color:#ffffff10}
     .chat-thread{flex:1;min-height:0;max-height:none;overflow-y:auto;background-color:#0b141b;background-image:radial-gradient(#ffffff08 1px,transparent 1px);background-size:18px 18px}
@@ -2492,7 +2497,7 @@ installGameImageFallbacks(document);
       document.getElementById('messageUsername').value=activeMessageUsername;
       navigateMenuPage('messagesPanel');
       document.getElementById('sendMessageForm').style.display='flex';
-      refreshMessages();loadConversationList();
+      refreshMessages();
       if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
       window.zelosChatRefresh=setInterval(refreshMessages,8000);
     }
@@ -2743,6 +2748,22 @@ installGameImageFallbacks(document);
     }
 
     let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, screenShareStream=null, callPollHandle=null, incomingCallId=null, callAudioMuted=false, callVideoSender=null;
+    let callRingtoneContext=null,callRingtoneNodes=[],callRingtoneTimer=null;
+    function stopCallRingtone(){if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null;}for(const node of callRingtoneNodes){try{node.stop();}catch{}try{node.disconnect();}catch{}}callRingtoneNodes=[];}
+    function startCallRingtone(){
+      if(callRingtoneTimer)return;
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContextClass)return;
+      try{
+        callRingtoneContext=callRingtoneContext||new AudioContextClass();
+        if(callRingtoneContext.state==='suspended')void callRingtoneContext.resume().catch(()=>{});
+        const gain=callRingtoneContext.createGain();gain.gain.value=0;gain.connect(callRingtoneContext.destination);
+        for(const frequency of [440,480]){const oscillator=callRingtoneContext.createOscillator();oscillator.type='sine';oscillator.frequency.value=frequency;oscillator.connect(gain);oscillator.start();callRingtoneNodes.push(oscillator);}
+        const pulse=()=>{const now=callRingtoneContext.currentTime;gain.gain.cancelScheduledValues(now);gain.gain.setValueAtTime(0,now);gain.gain.setValueAtTime(0.12,now+0.04);gain.gain.setValueAtTime(0.12,now+1.05);gain.gain.setValueAtTime(0,now+1.1);};
+        pulse();callRingtoneTimer=setInterval(pulse,3000);callRingtoneNodes.push(gain);
+      }catch(error){console.warn('Call ringtone could not start:',error?.message||error);stopCallRingtone();}
+    }
+    document.addEventListener('pointerdown',()=>{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(AudioContextClass){try{callRingtoneContext=callRingtoneContext||new AudioContextClass();if(callRingtoneContext.state==='suspended')void callRingtoneContext.resume().catch(()=>{});}catch{}}},{once:true,passive:true});
     const seenRemoteIce=new Set();
     const callOverlay=document.getElementById('zelosCallOverlay');
     function showCallOverlay(title,status,incoming=false){
@@ -2763,13 +2784,16 @@ installGameImageFallbacks(document);
     }
     async function startDirectCall(callType){
       if(!activeMessageUsername||activeDirectCall)return;
+      let startedCallId=null;
       try{
-        directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callType==='video'});
-        document.getElementById('localCallVideo').srcObject=directCallStream;
         showCallOverlay(callType==='video'?'Video call':'Voice call','Calling @'+activeMessageUsername+'…');
         const started=await api('/api/social/calls/'+encodeURIComponent(activeMessageUsername),{method:'POST',body:JSON.stringify({call_type:callType})});
-        activeDirectCall={id:started.call.id,role:'caller',callType};
+        startedCallId=started.call.id;
+        activeDirectCall={id:startedCallId,role:'caller',callType};
         directCallPeer=activeMessageUsername;
+        startCallRingtone();
+        directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callType==='video'});
+        document.getElementById('localCallVideo').srcObject=directCallStream;
         const pc=await setupDirectPeerConnection(activeDirectCall.id);
         directCallStream.getTracks().forEach(track=>pc.addTrack(track,directCallStream));
         if(callType!=='video'){const transceiver=pc.addTransceiver('video',{direction:'sendrecv'});callVideoSender=transceiver.sender;}
@@ -2777,12 +2801,12 @@ installGameImageFallbacks(document);
         const offer=await pc.createOffer();await pc.setLocalDescription(offer);
         await api('/api/social/calls/'+encodeURIComponent(activeDirectCall.id),{method:'PATCH',body:JSON.stringify({action:'offer',description:pc.localDescription})});
         beginDirectCallPolling();
-      }catch(err){await cleanupDirectCall();notify(err.message||'Could not start call. Check camera and microphone permissions.',true);}
+      }catch(err){if(startedCallId)await api('/api/social/calls/'+encodeURIComponent(startedCallId),{method:'PATCH',body:JSON.stringify({action:'end'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not start call. Check camera and microphone permissions.',true);}
     }
     async function acceptDirectCall(call){
       if(activeDirectCall)return;
       try{
-        incomingCallId=null;
+        stopCallRingtone();incomingCallId=null;
         directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.call_type==='video'});
         document.getElementById('localCallVideo').srcObject=directCallStream;
         activeDirectCall={id:call.id,role:'callee',callType:call.call_type};
@@ -2843,6 +2867,7 @@ installGameImageFallbacks(document);
       if(callPollHandle){clearInterval(callPollHandle);callPollHandle=null;}
       if(screenShareStream){screenShareStream.getTracks().forEach(t=>t.stop());screenShareStream=null;}
       if(directCallPc){directCallPc.ontrack=null;directCallPc.onicecandidate=null;directCallPc.close();directCallPc=null;}
+      stopCallRingtone();
       if(directCallStream){directCallStream.getTracks().forEach(t=>t.stop());directCallStream=null;}
       document.getElementById('localCallVideo').srcObject=null;document.getElementById('remoteCallVideo').srcObject=null;
       activeDirectCall=null;directCallPeer='';incomingCallId=null;seenRemoteIce.clear();callAudioMuted=false;callVideoSender=null;
@@ -2859,6 +2884,7 @@ installGameImageFallbacks(document);
       try{
         const {call}=await api('/api/social/calls/'+encodeURIComponent(activeDirectCall.id));
         if(['ended','rejected','missed'].includes(call.status)){document.getElementById('zelosCallStatus').textContent=call.status==='rejected'?'Call declined':'Call ended';await cleanupDirectCall();return;}
+        if(call.status==='accepted')stopCallRingtone();
         const pc=directCallPc;if(!pc)return;
         if(activeDirectCall.role==='caller'&&call.answer&&!pc.currentRemoteDescription){await pc.setRemoteDescription(new RTCSessionDescription(call.answer));}
         if(activeDirectCall.role==='callee'&&call.offer&&!pc.currentRemoteDescription){await pc.setRemoteDescription(new RTCSessionDescription(call.offer));const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'answer',description:pc.localDescription})});}
@@ -2873,7 +2899,7 @@ installGameImageFallbacks(document);
         const result=await api('/api/social/calls/incoming');
         const call=result.calls?.[0];if(!call||callSeenIds.has(call.id))return;
         callSeenIds.add(call.id);incomingCallId=call.id;
-        showCallOverlay(call.call_type==='video'?'Incoming video call':'Incoming voice call',call.display_name+' (@'+call.username+') is calling.',true);
+        showCallOverlay(call.call_type==='video'?'Incoming video call':'Incoming voice call',call.display_name+' (@'+call.username+') is calling.',true);startCallRingtone();
         document.getElementById('acceptZelosCallButton').onclick=()=>acceptDirectCall(call);
         document.getElementById('declineZelosCallButton').onclick=async()=>{await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();};
       }catch(err){if(err.status!==401)console.warn('Incoming call check failed:',err.message);}
@@ -2893,7 +2919,7 @@ installGameImageFallbacks(document);
       try {
         const result = await api('/api/social/messages');
         document.getElementById('conversationList').innerHTML = (result.conversations || []).map(c =>
-          '<button type="button" class="conversation-item '+(Number(c.unread_count)>0?'has-unread':'')+'" data-initial="' + (c.username||'U').charAt(0).toUpperCase() + '" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><strong><span class="username-link" data-profile-username="'+safeText(c.username)+'">' + safeText(c.username) + '</span>'+(Number(c.unread_count)>0?'<span class="conversation-unread">'+Math.min(99,Number(c.unread_count))+'</span>':'')+'</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></button>'
+          '<button type="button" class="conversation-item '+(Number(c.unread_count)>0?'has-unread':'')+'" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><img class="conversation-avatar" loading="lazy" decoding="async" src="'+safeText(c.avatar_url||'/default-avatar.svg')+'" alt="'+safeText(c.display_name||c.username)+' profile picture" onerror="this.onerror=null;this.src='/default-avatar.svg'"><span class="conversation-copy"><strong><span class="username-link" data-profile-username="'+safeText(c.username)+'">' + safeText(c.display_name||c.username) + '</span>'+(Number(c.unread_count)>0?'<span class="conversation-unread">'+Math.min(99,Number(c.unread_count))+'</span>':'')+'</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></span></button>'
         ).join('') || '<p class="auth-note">No conversations yet. Search a username to start.</p>';
         document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click', async () => { activeMessageUsername=btn.dataset.username; await refreshMessages(); document.getElementById('sendMessageForm').style.display='flex'; document.querySelector('.chat-shell').classList.add('chat-active'); }));
       } catch(err) { notify(err.message,true); }
@@ -2922,7 +2948,7 @@ installGameImageFallbacks(document);
         document.getElementById('messageThread').scrollTop=document.getElementById('messageThread').scrollHeight;
         // Opening a conversation marks its incoming messages and message alerts read on the server.
         // Refresh the menu counters after that read operation has completed.
-        await refreshNotifications();
+        void refreshNotifications();
       } catch(err) { notify(err.message,true); }
     }
     document.getElementById('newChatButton').addEventListener('click',()=>document.getElementById('messageUsername').focus());
