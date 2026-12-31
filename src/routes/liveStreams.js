@@ -45,6 +45,17 @@ router.post('/challenges/:id/start', requireAuth, async (req, res) => {
   } catch (err) { console.error('ZELOS LiveKit stream start failed:', err?.message || err); return res.status(500).json({ error: 'Could not start the match stream.' }); }
 });
 
+router.get('/active', requireAuth, async (_req, res) => {
+  try {
+    const rows = await query(
+      "SELECT s.id,s.challenge_id,s.host_id,s.room_name,s.duration_minutes,s.zp_cost,s.started_at,s.expires_at,g.name AS game_name,u.username AS host_username,u.display_name AS host_name FROM live_match_streams s JOIN user_challenges c ON c.id=s.challenge_id JOIN games g ON g.id=c.game_id JOIN users u ON u.id=s.host_id WHERE s.status='active' AND s.expires_at>NOW() ORDER BY s.started_at DESC LIMIT 100");
+    return res.json({ streams: rows.rows });
+  } catch (err) {
+    console.error('ZELOS active match streams failed:', err?.message || err);
+    return res.status(500).json({ error: 'Could not load live match streams.' });
+  }
+});
+
 router.get('/:streamId/token', requireAuth, async (req, res) => {
   try {
     if (!configured()) return res.status(503).json({ error: 'ZELOS public streaming is not configured yet.' });
