@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
+import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -78,7 +79,7 @@ class MainActivity : AppCompatActivity() {
                     val room = LiveKit.create(applicationContext)
                     liveRoom = room
                     room.connect(serverUrl, token)
-                    room.localParticipant.setScreenShareEnabled(true, projectionData)
+                    room.localParticipant.setScreenShareEnabled(true, ScreenCaptureParams(projectionData))
                     notifyPage("window.__zelosNativeStreamResult && window.__zelosNativeStreamResult(true,'')")
                 } catch (error: Exception) {
                     try { liveRoom?.disconnect() } catch (_: Exception) {}
