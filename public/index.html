@@ -1738,10 +1738,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <input name="title" class="field-input" type="text" placeholder="Event title" required />
           <select name="game_id" id="createGameSelect" class="field-select" required></select><div id="selectedGamePreview" class="selected-game-preview" hidden></div>
           <label class="auth-field"><span>Game mode / category</span><input name="game_type" class="field-input" type="text" maxlength="120" placeholder="Enter the mode you are playing (e.g. Headshot, Golden Goal)" required><small class="auth-note">Enter your own game mode or category. Examples: Headshot for Free Fire or Golden Goal for eFootball.</small></label>
-          <select name="event_type" class="field-select">
-            <option value="tournament">Tournament</option>
-            <option value="league">League</option>
-          </select>
+          <label class="auth-field"><span>Event structure</span><select name="event_type" id="eventTypeSelect" class="field-select"><option value="tournament">Tournament</option><option value="league">League</option><option value="knockout_tournament">Knockout tournament</option><option value="league_knockout">League stage then knockout stage</option></select></label>
           <label class="auth-field"><span>Reward category</span><select name="reward_type" id="eventRewardType" class="field-select"><option value="non_monetary">Non-monetary event</option><option value="monetary">Monetary event</option></select></label>
           <label class="auth-field"><span>Competition format</span><select name="competition_format" id="competitionFormatSelect" class="field-select" required><option value="">Choose a game first</option></select></label>
           <div class="auth-note" id="eventCostSummary" style="grid-column:1/-1;padding:12px;border:1px solid var(--border);border-radius:12px;">Hosting cost will be calculated from event type and participant capacity.</div>
@@ -1943,13 +1940,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
     <section class="panel menu-section" id="settingsPanel"><h3>Appearance</h3><p class="auth-note">Choose dark or light mode and combine any of 50 accent colours. Default accents are green, grey, pink and purple.</p>
       <div class="form-grid"><label class="auth-field"><span>Site language</span><select id="siteLanguage" class="field-select"><option value="en">English</option><option value="ar">Arabic</option><option value="bn">Bengali</option><option value="zh-CN">Chinese (Simplified)</option><option value="zh-TW">Chinese (Traditional)</option><option value="nl">Dutch</option><option value="fr">French</option><option value="de">German</option><option value="ha">Hausa</option><option value="hi">Hindi</option><option value="ig">Igbo</option><option value="id">Indonesian</option><option value="it">Italian</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="pl">Polish</option><option value="pt">Portuguese</option><option value="ru">Russian</option><option value="sw">Swahili</option><option value="es">Spanish</option><option value="th">Thai</option><option value="tr">Turkish</option><option value="ur">Urdu</option><option value="vi">Vietnamese</option><option value="yo">Yorùbá</option></select></label><label class="auth-field"><span>Theme</span><select id="themeMode" class="field-select"><option value="dark">Dark</option><option value="light">Light</option></select></label></div><div id="google_translate_element" hidden></div><p class="auth-note">Changing this setting translates the site interface and dynamically loaded pages.</p>
-      <div class="auth-field"><span>Accent colours — choose from 50 available colours</span><p class="auth-note">Select exactly three colours to create your own combination.</p><div class="theme-colours" id="themeColours" aria-label="50 accent colour choices"></div></div>
-      <p class="auth-note" id="themePaymentNote">Unlock custom themes once for 10 ZP. After unlocking, all colours are available and you can change your three-colour combination whenever you like without paying again.</p>
-      <div class="account-delete-actions" style="margin-top:12px"><button type="button" class="btn-gold" id="applyCustomThemeButton">Apply my three-colour theme</button><button type="button" class="account-delete-cancel" id="restoreDefaultThemeButton">Restore free default</button></div>
+      <div class="auth-field"><span>Accent colours — choose from 50 available colours</span><p class="auth-note">Select as many colours as you like — from one colour up to all 50.</p><div class="theme-colours" id="themeColours" aria-label="50 accent colour choices"></div></div>
+      <p class="auth-note" id="themePaymentNote">Unlock custom themes once for 10 ZP. After unlocking, choose any number of the 50 colours — including all 50 — and change your selection whenever you like without paying again.</p>
+      <div class="account-delete-actions" style="margin-top:12px"><button type="button" class="btn-gold" id="applyCustomThemeButton">Apply my custom colour theme</button><button type="button" class="account-delete-cancel" id="restoreDefaultThemeButton">Restore free default</button></div>
       <p class="auth-note" id="themePaymentStatus" role="status" aria-live="polite"></p>
       <div id="themePaymentConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="themePaymentTitle" class="challenge-result-panel" style="margin-top:14px;border:1px solid var(--gold,#d6ad55);padding:16px">
         <h4 id="themePaymentTitle">Confirm custom-theme unlock</h4>
-        <p><strong>Item:</strong> Permanent access to all custom theme colours (choose three colours).</p>
+        <p><strong>Item:</strong> Permanent access to all 50 custom theme colours (select any number, including all 50).</p>
         <p><strong>Amount:</strong> 10 ZP — one-time payment.</p>
         <p>You will not be charged again for changing your colours.</p>
         <div class="account-delete-actions"><button type="button" class="account-delete-cancel" id="cancelThemePayment">Cancel</button><button type="button" class="btn-gold" id="continueThemePayment">Continue — pay 10 ZP</button></div>
@@ -2563,8 +2560,8 @@ installGameImageFallbacks(document);
     function competitionOptionsForGame(game){
       if(!game)return [];
       const name=String(game.name||'').toLowerCase(),category=String(game.category||'').toLowerCase();
-      if(category.includes('football')||['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x=>name.includes(x)))return [
-        ['single_match','Single match (1v1 or game-supported teams)'],['home_away_aggregate','Home and away — aggregate score'],['league_table','League table — round robin'],['groups_knockout','Group stage followed by knockout'],['single_elimination','Single-elimination bracket']];
+      if(category.includes('football')||name.includes('dls')||['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x=>name.includes(x)))return [
+        ['single_match','Single match (1v1 or game-supported teams)'],['home_away_aggregate','Knockout tournament — First leg + Second leg (aggregate score)'],['league_table','League — Round-robin table'],['groups_knockout','League stage followed by knockout stage'],['single_elimination','Knockout tournament — Single-elimination bracket']];
       if(['pubg','free fire','fortnite','apex','blood strike'].some(x=>name.includes(x)))return [
         ['br_solo','Battle Royale — Solo'],['br_duo','Battle Royale — Duo'],['br_squad','Battle Royale — Squad'],['br_multi_round','Multi-round placement and elimination points']];
       if(category.includes('battle royale')||['valorant','counter-strike','overwatch','call of duty'].some(x=>name.includes(x)))return [
@@ -2582,7 +2579,11 @@ installGameImageFallbacks(document);
       const game=state.games.find(g=>String(g.id)===String(document.getElementById('createGameSelect').value));
       const options=competitionOptionsForGame(game);
       select.innerHTML=options.map(o=>'<option value="'+o[0]+'">'+safeText(o[1])+'</option>').join('');
+      const eventType=document.getElementById('eventTypeSelect')?.value||'tournament';
+      const preferred=eventType==='league'?'league_table':eventType==='league_knockout'?'groups_knockout':eventType==='knockout_tournament'?'single_elimination':(options.some(o=>o[0]==='single_elimination')?'single_elimination':options[0]?.[0]);
+      if(options.some(o=>o[0]===preferred))select.value=preferred;
     }
+    document.getElementById('eventTypeSelect')?.addEventListener('change',renderCompetitionFormats);
     function defaultEntryZpFeeForGame(game,size,type){
       if(type==='monetary')return Number(size)<=16?5:10;
       if(Number(size)<=16)return 1;
@@ -3095,8 +3096,10 @@ installGameImageFallbacks(document);
           const challengedWon=challengedScore>challengerScore;
           const teamCard=(name,logo,score,outcome)=>'<div class="challenge-score-team '+(outcome==='WIN'?'is-winner':outcome==='LOSE'?'is-loser':'is-draw')+'"><img src="'+safeText(logo||'')+'" alt="'+safeText(name||'Team')+' logo" loading="lazy"><span class="score-team-name">'+safeText(name||'Team name unavailable')+'</span><strong class="score-team-points">'+safeText(String(score))+'</strong><span class="score-team-outcome">'+outcome+'</span></div>';
           const finalScoreboard=completed?'<div class="challenge-final-scoreboard" aria-label="Final match score">'+teamCard(c.challenger_team_name,c.challenger_team_logo_url,challengerScore,challengerWon?'WIN':challengedWon?'LOSE':'DRAW')+'<span class="challenge-score-versus">FINAL</span>'+teamCard(c.challenged_team_name,c.challenged_team_logo_url,challengedScore,challengedWon?'WIN':challengerWon?'LOSE':'DRAW')+'</div>':'';
-          const matchSummary='<details class="challenge-match-summary"><summary>View match summary and history</summary><div class="challenge-match-summary-content"><p><strong>Opponent:</strong> '+safeText(opponent)+'</p><p><strong>Scheduled for:</strong> '+safeText(when)+'</p><p><strong>Game:</strong> '+safeText(c.game_name||'Scheduled game')+(c.game_type?' — '+safeText(c.game_type):'')+'</p>'+teamSetup+streamControls+'<section class="challenge-result-panel"><h5>Match result details</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+outcomeBanner+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+(!c.match_started_at?'<p class="auth-note">Both players must submit their team name and logo and start the match before submitting a result.</p>':'')+form+'</section></div></details>';
-          return '<article class="scheduled-game-card">'+(completed?'<h4>'+safeText(c.game_name||'Completed match')+'</h4>'+finalScoreboard+matchSummary:'<h4>'+safeText(c.game_name||'Scheduled game')+'</h4>'+(c.game_type?'<p>Game mode: <strong>'+safeText(c.game_type)+'</strong></p>':'')+'<p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p>'+teamSetup+streamControls+'<section class="challenge-result-panel"><h5>Match result</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+outcomeBanner+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+(!c.match_started_at?'<p class="auth-note">Both players must submit their team name and logo and start the match before submitting a result.</p>':'')+form+'</section>')+'</article>';
+          const gameHeading='<span class="game-name-with-icon"><img src="'+safeText(c.game_icon_asset||'/default-game.svg')+'" alt="" loading="lazy">'+safeText(c.game_name||'Scheduled game')+'</span>';
+          const challengeType='<span class="event-state">Challenge</span>';
+          const matchSummary='<details class="challenge-match-summary"><summary>View match summary and history</summary><div class="challenge-match-summary-content"><p><strong>Opponent:</strong> '+safeText(opponent)+'</p><p><strong>Scheduled for:</strong> '+safeText(when)+'</p><p><strong>Game:</strong> '+gameHeading+(c.game_type?' — '+safeText(c.game_type):'')+'</p>'+teamSetup+streamControls+'<section class="challenge-result-panel"><h5>Match result details</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+outcomeBanner+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+(!c.match_started_at?'<p class="auth-note">Both players must submit their team name and logo and start the match before submitting a result.</p>':'')+form+'</section></div></details>';
+          return '<article class="scheduled-game-card">'+(completed?'<h4>'+gameHeading+'</h4>'+challengeType+finalScoreboard+matchSummary:'<h4>'+gameHeading+'</h4>'+challengeType+(c.game_type?'<p>Game mode: <strong>'+safeText(c.game_type)+'</strong></p>':'')+'<p>Opponent: '+safeText(opponent)+'</p><p>Scheduled for: '+safeText(when)+'</p><span class="event-state">'+(past?'Accepted · Ready to play':'Accepted · Scheduled')+'</span><p>Play remains available after this time. The challenge does not expire because of the schedule.</p>'+teamSetup+streamControls+'<section class="challenge-result-panel"><h5>Match result</h5><p><strong>Status:</strong> '+safeText(statusText)+'</p>'+outcomeBanner+scoreRows+resultLine+(status==='disputed'?'<p class="auth-note">The two score submissions conflict. The result is suspended and has not been recorded. Check the submissions above, then correct and resubmit your score.</p>':'')+(!c.match_started_at?'<p class="auth-note">Both players must submit their team name and logo and start the match before submitting a result.</p>':'')+form+'</section>')+'</article>';
         }).join(''):'<p class="auth-note">No accepted challenges are scheduled yet. When a player accepts your challenge, it will appear here.</p>';
         list.querySelectorAll('.challenge-team-form').forEach(form=>form.addEventListener('submit',async event=>{
           event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Saving team details…';
@@ -3294,8 +3297,8 @@ installGameImageFallbacks(document);
     let activeTheme={mode:'dark',accents:[...defaultAccents]};
     try{
       const saved=JSON.parse(localStorage.getItem(themePreferenceKey)||'null');
-      if(saved&&['dark','light'].includes(saved.mode)&&Array.isArray(saved.accents)&&saved.accents.length>=3&&saved.accents.every(colour=>Object.prototype.hasOwnProperty.call(palette,colour))){
-        activeTheme={mode:saved.mode,accents:saved.accents.slice(0,3)};
+      if(saved&&['dark','light'].includes(saved.mode)&&Array.isArray(saved.accents)&&saved.accents.length>=1&&saved.accents.length<=50&&saved.accents.every(colour=>Object.prototype.hasOwnProperty.call(palette,colour))){
+        activeTheme={mode:saved.mode,accents:[...new Set(saved.accents)]};
         localStorage.setItem(themePreferenceKey,JSON.stringify(activeTheme));
       }
     }catch{}
@@ -3304,7 +3307,7 @@ installGameImageFallbacks(document);
       const mode=document.getElementById('themeMode').value;
       const accents=Array.from(document.querySelectorAll('#themeColours input:checked')).map(input=>input.value);
       const status=document.getElementById('themePaymentStatus');
-      if(accents.length!==3){status.textContent='Choose exactly three colours before applying your theme.';return;}
+      if(accents.length<1||accents.length>50){status.textContent='Select at least one colour and no more than the 50 available colours.';return;}
       try{
         const access=await api('/api/profiles/me/theme-status');
         if(access.unlocked){
@@ -3317,8 +3320,7 @@ installGameImageFallbacks(document);
     });
     document.querySelectorAll('#themeColours input').forEach(input=>input.addEventListener('change',()=>{
       const selected=Array.from(document.querySelectorAll('#themeColours input:checked'));
-      if(selected.length>3){input.checked=false;document.getElementById('themePaymentStatus').textContent='Choose exactly three colours. Your existing three selections were kept.';return;}
-      document.getElementById('themePaymentStatus').textContent='Choose exactly three colours, then apply your theme. Your current theme remains active until you apply it.';
+      document.getElementById('themePaymentStatus').textContent=selected.length+' of 50 colours selected. Apply your theme when you are ready; your current theme remains active until then.';
     }));
     let pendingCustomTheme = null;
     const themePaymentConfirm=document.getElementById('themePaymentConfirm');
@@ -3342,9 +3344,8 @@ installGameImageFallbacks(document);
       const mode=document.getElementById('themeMode').value;
       const accents=Array.from(document.querySelectorAll('#themeColours input:checked')).map(input=>input.value);
       const status=document.getElementById('themePaymentStatus');
-      if(accents.length!==3){status.textContent='Please select exactly three colours before applying your theme.';return;}
+      if(accents.length<1||accents.length>50){status.textContent='Select at least one colour from the 50 available options.';return;}
       if(!state.token){status.textContent='Sign in to use custom themes.';return;}
-      if(accents.length!==3){status.textContent='Select exactly three colours for your custom theme.';return;}
       if(mode===activeTheme.mode&&accents.length===activeTheme.accents.length&&accents.every(colour=>activeTheme.accents.includes(colour))){
         status.textContent='This theme is already active. No ZP was charged.';return;
       }
