@@ -1625,7 +1625,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div class="zelos-call-heading"><div><h3 id="zelosCallTitle">ZELOS call</h3><p id="zelosCallStatus">Connecting…</p></div><button type="button" class="quiet-button" id="expandSharedScreenButton" aria-label="Expand shared screen" title="Expand shared screen">⛶ Expand screen</button><button type="button" class="quiet-button" id="expandZelosCallButton" aria-label="Expand call to full screen">Full call</button></div>
         <div class="zelos-call-videos"><video id="remoteCallVideo" autoplay playsinline></video><video id="localCallVideo" autoplay muted playsinline></video></div>
         <div class="zelos-call-controls" id="zelosCallControls" hidden>
-          <button type="button" class="quiet-button" id="toggleCallMuteButton">🎙 Mute</button>
+          <button type="button" class="quiet-button" id="toggleCallMuteButton" aria-pressed="false">🎙 Mute microphone</button>
+          <button type="button" class="quiet-button" id="toggleCallSpeakerButton" aria-pressed="false">🔊 Mute speaker</button>
+          <button type="button" class="quiet-button" id="toggleCallCameraButton" aria-pressed="false">📷 Turn camera off</button>
           <button type="button" class="quiet-button" id="shareCallScreenButton">▣ Share screen</button>
           <button type="button" class="quiet-button" id="stopCallScreenButton" hidden>Stop sharing</button>
           <button type="button" class="quiet-button" id="endZelosCallButton">End call</button>
@@ -3317,7 +3319,7 @@ installGameImageFallbacks(document);
       document.getElementById('chatSharedProfile').hidden=false;
     }
 
-    let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, screenShareStream=null, callPollHandle=null, incomingCallId=null, callAudioMuted=false, callVideoSender=null, directCallPollBusy=false, callConnectTimer=null;
+    let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, screenShareStream=null, callPollHandle=null, incomingCallId=null, callAudioMuted=false, callSpeakerMuted=false, callCameraEnabled=true, callVideoSender=null, directCallPollBusy=false, callConnectTimer=null;
     let callRingtoneContext=null,callRingtoneNodes=[],callRingtoneTimer=null;
     function stopCallRingtone(){if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null;}for(const node of callRingtoneNodes){try{node.stop();}catch{}try{node.disconnect();}catch{}}callRingtoneNodes=[];}
     function startCallRingtone(){
@@ -3393,6 +3395,7 @@ installGameImageFallbacks(document);
         startCallRingtone();
         directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callType==='video'});
         document.getElementById('localCallVideo').srcObject=directCallStream;
+        callCameraEnabled=callType==='video';document.getElementById('toggleCallCameraButton').disabled=callType!=='video';
         const pc=await setupDirectPeerConnection(activeDirectCall.id);
         directCallStream.getTracks().forEach(track=>pc.addTrack(track,directCallStream));
         if(callType!=='video'){const transceiver=pc.addTransceiver('video',{direction:'sendrecv'});callVideoSender=transceiver.sender;}
@@ -3412,6 +3415,7 @@ installGameImageFallbacks(document);
         stopCallRingtone();incomingCallId=null;
         directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.call_type==='video'});
         document.getElementById('localCallVideo').srcObject=directCallStream;
+        callCameraEnabled=call.call_type==='video';document.getElementById('toggleCallCameraButton').disabled=call.call_type!=='video';
         activeDirectCall={id:call.id,role:'callee',callType:call.call_type};
         directCallPeer=call.username;
         await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'accept'})});
@@ -3427,7 +3431,27 @@ installGameImageFallbacks(document);
     async function toggleCallMute(){
       const tracks=directCallStream?.getAudioTracks()||[];if(!tracks.length)return;
       callAudioMuted=!callAudioMuted;tracks.forEach(track=>track.enabled=!callAudioMuted);
-      const button=document.getElementById('toggleCallMuteButton');button.textContent=callAudioMuted?'🔇 Unmute':'🎙 Mute';button.setAttribute('aria-pressed',String(callAudioMuted));
+      const button=document.getElementById('toggleCallMuteButton');button.textContent=callAudioMuted?'🔇 Unmute microphone':'🎙 Mute microphone';button.setAttribute('aria-pressed',String(callAudioMuted));
+    }
+    function toggleCallSpeaker(){
+      callSpeakerMuted=!callSpeakerMuted;
+      document.getElementById('remoteCallVideo').muted=callSpeakerMuted;
+      const button=document.getElementById('toggleCallSpeakerButton');
+      button.textContent=callSpeakerMuted?'🔈 Unmute speaker':'🔊 Mute speaker';
+      button.setAttribute('aria-pressed',String(callSpeakerMuted));
+    }
+    async function toggleCallCamera(){
+      const tracks=directCallStream?.getVideoTracks()||[];
+      if(!tracks.length)return;
+      callCameraEnabled=!callCameraEnabled;
+      tracks.forEach(track=>track.enabled=callCameraEnabled);
+      if(!screenShareStream&&callVideoSender){
+        await callVideoSender.replaceTrack(callCameraEnabled?tracks[0]:null).catch(err=>notify(err.message||'Could not change camera state.',true));
+      }
+      const button=document.getElementById('toggleCallCameraButton');
+      button.textContent=callCameraEnabled?'📷 Turn camera off':'📷 Turn camera on';
+      button.setAttribute('aria-pressed',String(!callCameraEnabled));
+      if(!screenShareStream)document.getElementById('localCallVideo').style.visibility=callCameraEnabled?'visible':'hidden';
     }
     async function toggleCallScreenShare(){
       if(!activeDirectCall||!directCallPc)return;
@@ -3452,9 +3476,10 @@ installGameImageFallbacks(document);
       old.getTracks().forEach(track=>{track.onended=null;track.stop();});
       if(callVideoSender){
         const cameraTrack=directCallStream?.getVideoTracks()[0]||null;
-        await callVideoSender.replaceTrack(cameraTrack).catch(()=>{});
+        await callVideoSender.replaceTrack(cameraTrack&&callCameraEnabled?cameraTrack:null).catch(()=>{});
       }
       document.getElementById('localCallVideo').srcObject=directCallStream;
+      document.getElementById('localCallVideo').style.visibility=callCameraEnabled?'visible':'hidden';
       document.getElementById('shareCallScreenButton').hidden=false;
       document.getElementById('stopCallScreenButton').hidden=true;
       document.getElementById('zelosCallStatus').textContent='Screen sharing stopped';
@@ -3477,8 +3502,12 @@ installGameImageFallbacks(document);
       stopCallRingtone();
       if(directCallStream){directCallStream.getTracks().forEach(t=>t.stop());directCallStream=null;}
       document.getElementById('localCallVideo').srcObject=null;document.getElementById('remoteCallVideo').srcObject=null;
-      activeDirectCall=null;directCallPeer='';incomingCallId=null;seenRemoteIce.clear();callAudioMuted=false;callVideoSender=null;
-      document.getElementById('toggleCallMuteButton').textContent='🎙 Mute';document.getElementById('shareCallScreenButton').hidden=false;document.getElementById('stopCallScreenButton').hidden=true;document.getElementById('zelosCallControls').hidden=true;
+      activeDirectCall=null;directCallPeer='';incomingCallId=null;seenRemoteIce.clear();callAudioMuted=false;callSpeakerMuted=false;callCameraEnabled=true;callVideoSender=null;
+      document.getElementById('remoteCallVideo').muted=false;document.getElementById('localCallVideo').style.visibility='visible';
+      document.getElementById('toggleCallMuteButton').textContent='🎙 Mute microphone';document.getElementById('toggleCallMuteButton').setAttribute('aria-pressed','false');
+      document.getElementById('toggleCallSpeakerButton').textContent='🔊 Mute speaker';document.getElementById('toggleCallSpeakerButton').setAttribute('aria-pressed','false');
+      document.getElementById('toggleCallCameraButton').textContent='📷 Turn camera off';document.getElementById('toggleCallCameraButton').setAttribute('aria-pressed','false');document.getElementById('toggleCallCameraButton').disabled=true;
+      document.getElementById('toggleCallSpeakerButton').disabled=false;document.getElementById('shareCallScreenButton').hidden=false;document.getElementById('stopCallScreenButton').hidden=true;document.getElementById('zelosCallControls').hidden=true;
       callOverlay.hidden=true;
     }
     async function endDirectCall(){
@@ -3521,6 +3550,8 @@ installGameImageFallbacks(document);
     document.getElementById('videoCallButton').addEventListener('click',()=>startDirectCall('video'));
     document.getElementById('endZelosCallButton').addEventListener('click',endDirectCall);
     document.getElementById('toggleCallMuteButton').addEventListener('click',toggleCallMute);
+    document.getElementById('toggleCallSpeakerButton').addEventListener('click',toggleCallSpeaker);
+    document.getElementById('toggleCallCameraButton').addEventListener('click',toggleCallCamera);
     document.getElementById('shareCallScreenButton').addEventListener('click',toggleCallScreenShare);
     document.getElementById('stopCallScreenButton').addEventListener('click',stopCallScreenShare);
     document.getElementById('expandZelosCallButton').addEventListener('click',toggleCallFullscreen);
