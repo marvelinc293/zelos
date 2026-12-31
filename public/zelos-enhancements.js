@@ -83,14 +83,17 @@
     try {
       const [store, points] = await Promise.all([api('/api/store/items'), api('/api/points/history')]);
       const balance = Number(points.balance || 0);
-      document.getElementById('storeZpBalance').textContent = balance.toLocaleString() + ' ZP';
-      target.innerHTML = store.items.map(item => `
+      document.getElementById('storeZpBalance').innerHTML = '<span class="store-zp"><img src="/zp-coin.svg" alt=""> ' + balance.toLocaleString() + ' ZP</span>';
+      target.innerHTML = '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PERSONALISE YOUR IDENTITY</span><h3>Name colours</h3><p>Choose a colour that appears on your ZELOS profile and name.</p></div><span class="store-category-limit">5–30 ZP</span></div><div class="store-grid">' + store.items.map(item => `
         <article class="store-item">
           <div class="store-preview" style="color:${item.color};text-shadow:0 0 24px ${item.color}55">Aa</div>
-          <div><h4>${item.name}</h4><p>${item.tier} username colour</p></div>
-          <strong>${item.price.toLocaleString()} ZP</strong>
+          <div><h4>${item.name}</h4><p>${item.tier} name colour</p></div>
+          <strong class="store-zp"><img src="/zp-coin.svg" alt=""> ${item.price.toLocaleString()} ZP</strong>
           <button class="btn-gold" type="button" data-store-key="${item.key}" data-owned="${item.owned}" ${item.equipped ? 'disabled' : ''}>${item.equipped ? 'Equipped' : item.owned ? 'Equip' : 'Buy colour'}</button>
-        </article>`).join('');
+        </article>`).join('') + '</div></section>' +
+        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE STYLE</span><h3>Premium profile frames</h3><p>Futuristic coloured frames that wrap around your profile picture.</p></div><span class="store-category-limit">Up to 60 ZP</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-frame-demo"><span>PROFILE</span></div><h4>Neon energy frames</h4><p>Glowing colour accents and premium futuristic borders.</p><strong>Coming soon · up to 60 ZP</strong></article><article class="store-coming-card"><div class="store-frame-demo store-frame-demo-gold"><span>PROFILE</span></div><h4>Elite metallic frames</h4><p>Gold, silver and other premium metallic finishes.</p><strong>Coming soon · up to 60 ZP</strong></article></div></section>' +
+        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">ANIMATED IDENTITY</span><h3>Animated profile appearances</h3><p>Animated profile-picture options, instead of a static picture, when the artwork is ready.</p></div><span class="store-category-limit">Coming soon</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-animation-demo">✦</div><h4>Animated profile art</h4><p>Premium moving profile visuals and effects.</p><strong>Artwork and pricing to be added later</strong></article></div></section>' +
+        '<section class="store-category"><div class="store-category-heading"><div><span class="eyebrow">PROFILE COMPANIONS</span><h3>Animated pets</h3><p>Living companions that animate beside the user's profile picture.</p></div><span class="store-category-limit">Coming soon</span></div><div class="store-coming-grid"><article class="store-coming-card"><div class="store-pet-demo">🦉 🦁 🦅 🐉</div><h4>Owl, lion, eagle and dragon</h4><p>Examples: an owl flapping and flying, a lion roaring, an eagle spreading its wings and a dragon moving beside the profile.</p><strong>Animations and pricing to be added later</strong></article></div></section>';
       target.querySelectorAll('[data-store-key]').forEach(button => button.addEventListener('click', async () => {
         button.disabled = true;
         const wasOwned = button.dataset.owned === 'true';
