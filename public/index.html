@@ -479,6 +479,7 @@
     .zelos-call-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.zelos-call-heading h3{font-size:18px}.zelos-call-heading p{font-size:12px;color:#aeb9c4;margin-top:3px}
     .zelos-call-videos{position:relative;display:grid;grid-template-columns:1fr 180px;gap:8px;min-height:220px}.zelos-call-videos video{width:100%;height:clamp(180px,48vh,460px);object-fit:cover;border-radius:12px;background:#05080d}.zelos-call-videos video:only-child{grid-column:1/-1}
     #localCallVideo{position:absolute;right:10px;bottom:10px;width:26%;height:28%;border:1px solid #ffffff66}
+    .zelos-call-controls{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:14px}.zelos-call-controls button{min-height:42px}.zelos-call-card.call-fullscreen{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;display:flex;flex-direction:column;justify-content:center}.zelos-call-overlay.call-fullscreen{padding:0}.zelos-call-card.call-fullscreen .zelos-call-videos{flex:1;min-height:0}.zelos-call-card.call-fullscreen .zelos-call-videos video{height:100%;max-height:none}.zelos-call-card.call-fullscreen #localCallVideo{height:24%;max-height:210px}
     .zelos-call-incoming{display:flex;justify-content:center;gap:10px;margin-top:14px}
     @media(max-width:650px){.chat-peer{flex-wrap:wrap}.chat-call-actions{width:100%;margin-left:0;justify-content:flex-end}.chat-shared-avatar{width:54px;height:54px}.zelos-call-videos{grid-template-columns:1fr}.zelos-call-videos video{height:52vh}#localCallVideo{width:30%;height:20%}}
     .chat-shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:470px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#0b1019}
@@ -1308,9 +1309,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       </section></div>
     </section>
     <div class="zelos-call-overlay" id="zelosCallOverlay" hidden>
-      <section class="zelos-call-card" role="dialog" aria-modal="true" aria-labelledby="zelosCallTitle">
-        <div class="zelos-call-heading"><div><h3 id="zelosCallTitle">ZELOS call</h3><p id="zelosCallStatus">Connecting…</p></div><button type="button" class="quiet-button" id="endZelosCallButton">End call</button></div>
+      <section class="zelos-call-card" id="zelosCallCard" role="dialog" aria-modal="true" aria-labelledby="zelosCallTitle">
+        <div class="zelos-call-heading"><div><h3 id="zelosCallTitle">ZELOS call</h3><p id="zelosCallStatus">Connecting…</p></div><button type="button" class="quiet-button" id="expandZelosCallButton" aria-label="Expand call to full screen">⛶ Full screen</button></div>
         <div class="zelos-call-videos"><video id="remoteCallVideo" autoplay playsinline></video><video id="localCallVideo" autoplay muted playsinline></video></div>
+        <div class="zelos-call-controls" id="zelosCallControls" hidden>
+          <button type="button" class="quiet-button" id="toggleCallMuteButton">🎙 Mute</button>
+          <button type="button" class="quiet-button" id="shareCallScreenButton">▣ Share screen</button>
+          <button type="button" class="quiet-button" id="stopCallScreenButton" hidden>Stop sharing</button>
+          <button type="button" class="quiet-button" id="endZelosCallButton">End call</button>
+        </div>
         <div class="zelos-call-incoming" id="zelosIncomingActions" hidden><button type="button" class="btn-gold" id="acceptZelosCallButton">Answer</button><button type="button" class="quiet-button" id="declineZelosCallButton">Decline</button></div>
       </section>
     </div>
@@ -2735,13 +2742,14 @@ installGameImageFallbacks(document);
       document.getElementById('chatSharedProfile').hidden=false;
     }
 
-    let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, callPollHandle=null, incomingCallId=null;
+    let activeDirectCall=null, directCallPeer='', directCallPc=null, directCallStream=null, screenShareStream=null, callPollHandle=null, incomingCallId=null, callAudioMuted=false, callVideoSender=null;
     const seenRemoteIce=new Set();
     const callOverlay=document.getElementById('zelosCallOverlay');
     function showCallOverlay(title,status,incoming=false){
       document.getElementById('zelosCallTitle').textContent=title;
       document.getElementById('zelosCallStatus').textContent=status;
       document.getElementById('zelosIncomingActions').hidden=!incoming;
+      document.getElementById('zelosCallControls').hidden=incoming;
       callOverlay.hidden=false;
     }
     async function setupDirectPeerConnection(callId){
@@ -2764,6 +2772,8 @@ installGameImageFallbacks(document);
         directCallPeer=activeMessageUsername;
         const pc=await setupDirectPeerConnection(activeDirectCall.id);
         directCallStream.getTracks().forEach(track=>pc.addTrack(track,directCallStream));
+        if(callType!=='video'){const transceiver=pc.addTransceiver('video',{direction:'sendrecv'});callVideoSender=transceiver.sender;}
+        else callVideoSender=pc.getSenders().find(sender=>sender.track?.kind==='video')||null;
         const offer=await pc.createOffer();await pc.setLocalDescription(offer);
         await api('/api/social/calls/'+encodeURIComponent(activeDirectCall.id),{method:'PATCH',body:JSON.stringify({action:'offer',description:pc.localDescription})});
         beginDirectCallPolling();
@@ -2780,16 +2790,64 @@ installGameImageFallbacks(document);
         await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'accept'})});
         const pc=await setupDirectPeerConnection(call.id);
         directCallStream.getTracks().forEach(track=>pc.addTrack(track,directCallStream));
+        callVideoSender=pc.getSenders().find(sender=>sender.track?.kind==='video')||null;
         showCallOverlay(call.call_type==='video'?'Video call':'Voice call','Connecting to @'+call.username+'…');
         beginDirectCallPolling();
       }catch(err){if(call?.id)api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not answer call. Check microphone/camera permissions.',true);}
     }
+    async function toggleCallMute(){
+      const tracks=directCallStream?.getAudioTracks()||[];if(!tracks.length)return;
+      callAudioMuted=!callAudioMuted;tracks.forEach(track=>track.enabled=!callAudioMuted);
+      const button=document.getElementById('toggleCallMuteButton');button.textContent=callAudioMuted?'🔇 Unmute':'🎙 Mute';button.setAttribute('aria-pressed',String(callAudioMuted));
+    }
+    async function toggleCallScreenShare(){
+      if(!activeDirectCall||!directCallPc)return;
+      try{
+        if(screenShareStream){await stopCallScreenShare();return;}
+        if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is not supported by this browser. Try Chrome on a supported device.');
+        screenShareStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:false});
+        const screenTrack=screenShareStream.getVideoTracks()[0];
+        if(!callVideoSender)callVideoSender=directCallPc.getSenders().find(sender=>sender.track?.kind==='video')||null;
+        if(callVideoSender)await callVideoSender.replaceTrack(screenTrack);
+        else callVideoSender=directCallPc.addTrack(screenTrack,screenShareStream);
+        screenTrack.onended=()=>stopCallScreenShare();
+        document.getElementById('localCallVideo').srcObject=screenShareStream;
+        document.getElementById('shareCallScreenButton').hidden=true;
+        document.getElementById('stopCallScreenButton').hidden=false;
+        document.getElementById('zelosCallStatus').textContent='You are sharing your screen';
+      }catch(err){screenShareStream?.getTracks().forEach(t=>t.stop());screenShareStream=null;notify(err.message||'Could not share your screen.',true);}
+    }
+    async function stopCallScreenShare(){
+      if(!screenShareStream)return;
+      const old=screenShareStream;screenShareStream=null;
+      old.getTracks().forEach(track=>{track.onended=null;track.stop();});
+      if(callVideoSender){
+        const cameraTrack=directCallStream?.getVideoTracks()[0]||null;
+        await callVideoSender.replaceTrack(cameraTrack).catch(()=>{});
+      }
+      document.getElementById('localCallVideo').srcObject=directCallStream;
+      document.getElementById('shareCallScreenButton').hidden=false;
+      document.getElementById('stopCallScreenButton').hidden=true;
+      document.getElementById('zelosCallStatus').textContent='Screen sharing stopped';
+    }
+    async function toggleCallFullscreen(){
+      const card=document.getElementById('zelosCallCard');
+      try{
+        if(document.fullscreenElement){await document.exitFullscreen();card.classList.remove('call-fullscreen');callOverlay.classList.remove('call-fullscreen');}
+        else if(callOverlay.requestFullscreen){await callOverlay.requestFullscreen();card.classList.add('call-fullscreen');callOverlay.classList.add('call-fullscreen');}
+        else{card.classList.toggle('call-fullscreen');callOverlay.classList.toggle('call-fullscreen');}
+      }catch{card.classList.toggle('call-fullscreen');callOverlay.classList.toggle('call-fullscreen');}
+      document.getElementById('expandZelosCallButton').textContent=card.classList.contains('call-fullscreen')?'⤢ Minimise':'⛶ Full screen';
+    }
     async function cleanupDirectCall(){
       if(callPollHandle){clearInterval(callPollHandle);callPollHandle=null;}
+      if(screenShareStream){screenShareStream.getTracks().forEach(t=>t.stop());screenShareStream=null;}
       if(directCallPc){directCallPc.ontrack=null;directCallPc.onicecandidate=null;directCallPc.close();directCallPc=null;}
       if(directCallStream){directCallStream.getTracks().forEach(t=>t.stop());directCallStream=null;}
       document.getElementById('localCallVideo').srcObject=null;document.getElementById('remoteCallVideo').srcObject=null;
-      activeDirectCall=null;directCallPeer='';incomingCallId=null;seenRemoteIce.clear();callOverlay.hidden=true;
+      activeDirectCall=null;directCallPeer='';incomingCallId=null;seenRemoteIce.clear();callAudioMuted=false;callVideoSender=null;
+      document.getElementById('toggleCallMuteButton').textContent='🎙 Mute';document.getElementById('shareCallScreenButton').hidden=false;document.getElementById('stopCallScreenButton').hidden=true;document.getElementById('zelosCallControls').hidden=true;
+      callOverlay.hidden=true;
     }
     async function endDirectCall(){
       const id=activeDirectCall?.id||incomingCallId;
@@ -2824,6 +2882,11 @@ installGameImageFallbacks(document);
     document.getElementById('voiceCallButton').addEventListener('click',()=>startDirectCall('voice'));
     document.getElementById('videoCallButton').addEventListener('click',()=>startDirectCall('video'));
     document.getElementById('endZelosCallButton').addEventListener('click',endDirectCall);
+    document.getElementById('toggleCallMuteButton').addEventListener('click',toggleCallMute);
+    document.getElementById('shareCallScreenButton').addEventListener('click',toggleCallScreenShare);
+    document.getElementById('stopCallScreenButton').addEventListener('click',stopCallScreenShare);
+    document.getElementById('expandZelosCallButton').addEventListener('click',toggleCallFullscreen);
+    document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){document.getElementById('zelosCallCard').classList.remove('call-fullscreen');callOverlay.classList.remove('call-fullscreen');document.getElementById('expandZelosCallButton').textContent='⛶ Full screen';}});
     setInterval(checkIncomingDirectCalls,3000);
 
     async function loadConversationList() {
