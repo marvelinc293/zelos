@@ -3,7 +3,7 @@ import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 import { computeFileHash, runDeterministicChecks, verifyMatchScreenshotWithHelium } from '../lib/aiReferee.js';
-import { computeNextPenalty, resolveMatchByDeadline } from '../lib/matchService.js';
+import { computeNextPenalty, normalizePlayerScore, resolveMatchByDeadline } from '../lib/matchService.js';
 import { createNotification, deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
@@ -116,9 +116,9 @@ router.post(
           return {error:'DEADLINE'};
         // Store every submission in canonical Player A / Player B order.
         // Player B's own score is Player A's opponent score and vice versa.
-        const isA=match.player_a_id===req.user.id;
-        const scoreA=isA?ownScore:opponentScore;
-        const scoreB=isA?opponentScore:ownScore;
+        const {scoreA,scoreB}=normalizePlayerScore({
+          userId:req.user.id,playerAId:match.player_a_id,ownScore,opponentScore
+        });
         const screenshotDataUrl='data:'+req.file.mimetype+';base64,'+req.file.buffer.toString('base64');
         const inserted=await client.query(
           `INSERT INTO match_submissions(match_id,submitted_by,claimed_score_a,claimed_score_b,
