@@ -1819,10 +1819,37 @@ installGameImageFallbacks(document);
       showRegisterStep(registerStepIndex + 1);
       registerSteps[registerStepIndex].querySelector('input,select,button')?.focus();
     });
-    document.getElementById('registerGamesToggle').addEventListener('click', () => {
+    async function ensureRegisterGamesReady() {
+      const menu = document.getElementById('registerGamesMenu');
+      const select = document.getElementById('registerFavoriteGames');
+      if (!menu || !select) return;
+      if (!Array.isArray(state.games) || state.games.length === 0) {
+        menu.innerHTML = '<p class="auth-note">Loading available games…</p>';
+        try {
+          const result = await api('/api/games');
+          state.games = Array.isArray(result.games) ? result.games : [];
+        } catch (error) {
+          menu.innerHTML = '<p class="auth-note">Games could not be loaded. Check your connection and tap here to retry.</p><button type="button" class="quiet-button" id="retryRegisterGames">Retry loading games</button>';
+          document.getElementById('retryRegisterGames')?.addEventListener('click', ensureRegisterGamesReady, { once: true });
+          console.error('Registration game catalogue failed:', error);
+          return;
+        }
+      }
+      if (!state.games.length) {
+        menu.innerHTML = '<p class="auth-note">No games are currently available. Please try again shortly.</p>';
+        return;
+      }
+      const selected = new Set(Array.from(select.selectedOptions).map(option => String(option.value)));
+      select.innerHTML = state.games.map(game => '<option value="' + safeText(String(game.id)) + '">' + safeText(game.name) + '</option>').join('');
+      Array.from(select.options).forEach(option => { option.selected = selected.has(option.value); });
+      menu.innerHTML = '<div class="register-game-tools"><input type="search" id="registerGameSearch" class="field-input" placeholder="Search games…" aria-label="Search favourite games"><select id="registerGameCategory" class="field-input" aria-label="Filter games by category"><option value="">All categories</option>' + [...new Set(state.games.map(game => String(game.category || 'Other').trim()))].sort().map(category => '<option value="' + safeText(category) + '">' + safeText(category) + '</option>').join('') + '</select></div><div class="register-game-options">' + state.games.map(game => '<label class="register-game-option" data-game-name="' + safeText(String(game.name || '').toLowerCase()) + '" data-game-category="' + safeText(String(game.category || 'Other').trim()) + '"><input type="checkbox" value="' + safeText(String(game.id)) + '"' + (selected.has(String(game.id)) ? ' checked' : '') + '><img src="' + safeText(game.icon_asset || '/default-game.svg') + '" alt="' + safeText(game.name) + ' logo"><span>' + safeText(game.name) + '</span><small>' + safeText(game.category || 'Other') + '</small></label>').join('') + '</div>';
+      syncRegisterGamePicker();
+    }
+    document.getElementById('registerGamesToggle').addEventListener('click', async () => {
       const menu = document.getElementById('registerGamesMenu');
       menu.hidden = !menu.hidden;
       document.getElementById('registerGamesToggle').setAttribute('aria-expanded', String(!menu.hidden));
+      if (!menu.hidden) await ensureRegisterGamesReady();
     });
     function syncRegisterGamePicker() {
       const select = document.getElementById('registerFavoriteGames');
@@ -2249,10 +2276,11 @@ installGameImageFallbacks(document);
       ).join('');
       syncProfileFavoritePicker();
       const registerGames = document.getElementById('registerFavoriteGames');
-      if (registerGames) {
+      if (registerGames && state.games.length) {
         registerGames.innerHTML = options;
-        document.getElementById('registerGamesMenu').innerHTML = '<div class="register-game-tools"><input type="search" id="registerGameSearch" class="field-input" placeholder="Search games…" aria-label="Search favourite games"><select id="registerGameCategory" class="field-input" aria-label="Filter games by category"><option value="">All categories</option>'+[...new Set(state.games.map(g=>String(g.category||'Other').trim()))].sort().map(c=>'<option value="'+safeText(c)+'">'+safeText(c)+'</option>').join('')+'</select></div><div class="register-game-options">'+state.games.map(g => '<label class="register-game-option" data-game-name="'+safeText(g.name.toLowerCase())+'" data-game-category="'+safeText(String(g.category||'Other').trim())+'"><input type="checkbox" value="' + g.id + '"><img src="'+safeText(g.icon_asset||'/default-game.svg')+'" alt="'+safeText(g.name)+' logo"><span>' + safeText(g.name) + '</span><small>'+safeText(g.category||'Other')+'</small></label>').join('')+'</div>';
-        syncRegisterGamePicker();
+        const menu = document.getElementById('registerGamesMenu');
+        if (menu && !menu.querySelector('.register-game-option')) ensureRegisterGamesReady();
+        else syncRegisterGamePicker();
       }
       document.getElementById('leaderboardGame').innerHTML = '<option value="">Overall leaderboard</option>' + options;
     }
