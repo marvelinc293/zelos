@@ -215,7 +215,6 @@ router.get('/leaderboards', async (req, res) => {
       `SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
               (SELECT COALESCE(jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key),'{}'::jsonb)
                  FROM user_equipped_cosmetics uc WHERE uc.user_id=u.id) AS equipped_cosmetics,
-              MAX(g.id) AS game_id, MAX(g.name) AS game_name,
               COALESCE(SUM(ps.wins),0)::int AS wins, COALESCE(SUM(ps.losses),0)::int AS losses,
               COALESCE(SUM(ps.draws),0)::int AS draws,
               (COALESCE(SUM(ps.wins),0) * 3 + COALESCE(SUM(ps.draws),0))::int AS points,
