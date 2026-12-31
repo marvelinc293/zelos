@@ -75,7 +75,7 @@ router.get('/leaderboards', async (req, res) => {
 router.get('/messages', requireAuth, async (req,res) => {
   try {
     const rows = await query(
-      `SELECT peer.id, peer.username, peer.display_name, latest.body AS last_message, latest.created_at,
+      `SELECT peer.id, peer.username, peer.display_name, peer.avatar_url, latest.body AS last_message, latest.created_at,
               (SELECT COUNT(*)::int FROM direct_messages dm WHERE dm.sender_id=peer.id AND dm.recipient_id=$1 AND dm.read_at IS NULL) AS unread_count
        FROM (
          SELECT DISTINCT ON (peer_id) peer_id, body, created_at FROM (
