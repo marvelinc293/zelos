@@ -1107,8 +1107,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </form>
 
     <form class="toolbar" id="codeForm">
-      <input id="codeInput" class="field-input" type="text" placeholder="Private event access code" required />
-      <button type="submit" class="btn-gold">Unlock Private Event</button>
+      <input id="codeInput" class="field-input" type="text" placeholder="Enter an event, match or stream code" required />
+      <button type="submit" class="btn-gold">Open with Code</button>
+    </form>
+    <form class="toolbar" id="createActivityCodeForm">
+      <select id="activityCodeType" class="field-select" aria-label="Activity type"><option value="event">Tournament / event</option><option value="match">Match</option><option value="stream">Live stream</option></select>
+      <input id="activityCodeId" class="field-input" type="text" placeholder="Activity ID" required />
+      <select id="activityCodeVisibility" class="field-select" aria-label="Code visibility"><option value="private">Private code</option><option value="public">Public code</option></select>
+      <select id="activityCodeHours" class="field-select" aria-label="Code validity"><option value="1">Valid 1 hour</option><option value="6">Valid 6 hours</option><option value="24" selected>Valid 24 hours</option><option value="72">Valid 3 days</option><option value="168">Valid 7 days</option><option value="720">Valid 30 days</option></select>
+      <button type="submit" class="btn-gold">Create Activity Code</button>
     </form>
 
     </section>
@@ -1933,13 +1940,35 @@ installGameImageFallbacks(document);
 
     document.getElementById('codeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const code=document.getElementById('codeInput').value.trim();
       try {
-        const code = document.getElementById('codeInput').value.trim();
-        const res = await api('/api/events/lookup-code', {method:'POST',body:JSON.stringify({access_code:code})});
-        notify(`Unlocked: ${res.event.title}`);
-        await openEventDetails(res.event.id,code);
+        let res;
+        try { res=await api('/api/activity-codes/lookup',{method:'POST',body:JSON.stringify({code})}); }
+        catch (lookupError) {
+          const legacy=await api('/api/events/lookup-code',{method:'POST',body:JSON.stringify({access_code:code})});
+          res={activity_type:'event',event_id:legacy.event.id,legacy_event:legacy.event};
+        }
+        if(res.activity_type==='event')await openEventDetails(res.event_id,code);
+        else if(res.activity_type==='match')await openEventDetails(res.event_id,code);
+        else notify('Live stream found. Open Live Streaming to watch it.');
         document.getElementById('codeInput').value='';
-      } catch (err) { notify(err.message, true); }
+      } catch(err){notify(err.message||'No active event or activity was found under this code.',true);}
+    });
+    document.getElementById('createActivityCodeForm').addEventListener('submit',async e=>{
+      e.preventDefault();
+      if(!state.user){notify('Sign in to create an activity code.',true);return;}
+      try{
+        const result=await api('/api/activity-codes',{method:'POST',body:JSON.stringify({
+          activity_type:document.getElementById('activityCodeType').value,
+          activity_id:document.getElementById('activityCodeId').value.trim(),
+          visibility:document.getElementById('activityCodeVisibility').value,
+          valid_for_hours:Number(document.getElementById('activityCodeHours').value)
+        })});
+        const c=result.code;
+        notify('Code created: '+c.code+' · '+c.visibility+' · expires '+new Date(c.expires_at).toLocaleString());
+        document.getElementById('activityCodeId').value='';
+        if(navigator.clipboard?.writeText)navigator.clipboard.writeText(c.code).catch(()=>{});
+      }catch(err){notify(err.message||'Could not create activity code.',true);}
     });
 
     const HOSTING_PRICE_UI={monetary:{4:5,8:5,16:5,32:20,64:20,128:20,256:20},non_monetary:{4:1,8:1,16:1,32:3,64:5,128:10,256:20}};
