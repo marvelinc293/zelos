@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { deliverPush } from '../lib/notifications.js';
+import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
 
@@ -406,15 +407,96 @@ router.post('/challenges', requireAuth, async (req,res) => {
 router.get('/challenges', requireAuth, async (req,res)=>{
   try{
     const rows=await query(`SELECT c.id,c.status,c.proposed_at,c.stream_requested,c.created_at,
+      c.result_status,c.result_score_challenger,c.result_score_challenged,c.result_winner_id,c.result_completed_at,
       g.id AS game_id,g.name AS game_name,
       a.username AS challenger_username,a.display_name AS challenger_name,
-      b.username AS challenged_username,b.display_name AS challenged_name
+      b.username AS challenged_username,b.display_name AS challenged_name,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'submitted_by',s.submitted_by,'own_score',s.own_score,'opponent_score',s.opponent_score,
+        'score_challenger',s.score_challenger,'score_challenged',s.score_challenged,'created_at',s.updated_at
+      ) ORDER BY s.updated_at ASC) FROM challenge_result_submissions s WHERE s.challenge_id=c.id),'[]'::jsonb) AS result_submissions
       FROM user_challenges c JOIN games g ON g.id=c.game_id
       JOIN users a ON a.id=c.challenger_id JOIN users b ON b.id=c.challenged_id
       WHERE c.challenger_id=$1 OR c.challenged_id=$1
       ORDER BY c.proposed_at DESC LIMIT 100`,[req.user.id]);
     return res.json({challenges:rows.rows});
-  }catch{return res.status(500).json({error:'Could not load challenges.'});}
+  }catch(err){console.error('ZELOS challenge list failed:',err?.message||err);return res.status(500).json({error:'Could not load challenges.'});}
+});
+
+router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
+  singleImageUpload(req,res,err=>err?res.status(400).json({error:err.message}):next());
+}, attachUploadHash, async (req,res)=>{
+  try{
+    const ownScore=Number.parseInt(req.body?.own_score,10);
+    const opponentScore=Number.parseInt(req.body?.opponent_score,10);
+    if(!req.file?.buffer)return res.status(400).json({error:'Upload one screenshot of the match result.'});
+    if(!Number.isInteger(ownScore)||!Number.isInteger(opponentScore)||ownScore<0||opponentScore<0||ownScore>999||opponentScore>999)
+      return res.status(400).json({error:'Enter valid whole-number scores from 0 to 999.'});
+    const result=await withTransaction(async client=>{
+      const found=await client.query('SELECT * FROM user_challenges WHERE id=$1 FOR UPDATE',[req.params.id]);
+      const challenge=found.rows[0];
+      if(!challenge)return {error:'NOT_FOUND'};
+      if(![challenge.challenger_id,challenge.challenged_id].includes(req.user.id))return {error:'FORBIDDEN'};
+      if(challenge.status!=='accepted')return {error:'NOT_ACCEPTED'};
+      if(challenge.result_status==='completed')return {error:'COMPLETED'};
+      const isChallenger=challenge.challenger_id===req.user.id;
+      const scoreChallenger=isChallenger?ownScore:opponentScore;
+      const scoreChallenged=isChallenger?opponentScore:ownScore;
+      const imageDataUrl='data:'+req.file.mimetype+';base64,'+req.file.buffer.toString('base64');
+      const previous=await client.query('SELECT * FROM challenge_result_submissions WHERE challenge_id=$1 AND submitted_by=$2 FOR UPDATE',[challenge.id,req.user.id]);
+      await client.query(`INSERT INTO challenge_result_submissions
+        (challenge_id,submitted_by,own_score,opponent_score,score_challenger,score_challenged,screenshot_data_url,screenshot_hash)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+        ON CONFLICT(challenge_id,submitted_by) DO UPDATE SET
+          own_score=EXCLUDED.own_score,opponent_score=EXCLUDED.opponent_score,
+          score_challenger=EXCLUDED.score_challenger,score_challenged=EXCLUDED.score_challenged,
+          screenshot_data_url=EXCLUDED.screenshot_data_url,screenshot_hash=EXCLUDED.screenshot_hash,updated_at=NOW()
+      `,[challenge.id,req.user.id,ownScore,opponentScore,scoreChallenger,scoreChallenged,imageDataUrl,req.fileHash]);
+      const submissions=await client.query('SELECT * FROM challenge_result_submissions WHERE challenge_id=$1 ORDER BY updated_at DESC',[challenge.id]);
+      const byPlayer=new Map(submissions.rows.map(row=>[row.submitted_by,row]));
+      const a=byPlayer.get(challenge.challenger_id),b=byPlayer.get(challenge.challenged_id);
+      const both=Boolean(a&&b);
+      const aligned=both&&Number(a.score_challenger)===Number(b.score_challenger)&&Number(a.score_challenged)===Number(b.score_challenged);
+      const nextStatus=aligned?'completed':both?'disputed':'awaiting_opponent';
+      const winnerId=aligned?(Number(a.score_challenger)>Number(a.score_challenged)?challenge.challenger_id:Number(a.score_challenged)>Number(a.score_challenger)?challenge.challenged_id:null):null;
+      const scoreA=aligned?Number(a.score_challenger):null;
+      const scoreB=aligned?Number(a.score_challenged):null;
+      await client.query(`UPDATE user_challenges SET result_status=$1,result_score_challenger=$2,
+        result_score_challenged=$3,result_winner_id=$4,result_completed_at=CASE WHEN $1='completed' THEN NOW() ELSE NULL END,
+        updated_at=NOW() WHERE id=$5`,[nextStatus,scoreA,scoreB,winnerId,challenge.id]);
+      await client.query(`INSERT INTO challenge_result_audit(challenge_id,actor_id,action,previous_state,new_state,reason)
+        VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6)`,[
+        challenge.id,req.user.id,previous.rows[0]?'result_corrected':'result_submitted',
+        JSON.stringify({result_status:challenge.result_status}),
+        JSON.stringify({result_status:nextStatus,score_challenger:scoreA,score_challenged:scoreB,
+          submissions:submissions.rows.map(row=>({submitted_by:row.submitted_by,own_score:row.own_score,opponent_score:row.opponent_score}))}),
+        aligned?'Both users submitted mirrored scores.':both?'Submitted scores do not align; result suspended.':'Waiting for the other user to submit.'
+      ]);
+      const recipients=[challenge.challenger_id,challenge.challenged_id];
+      const jobs=[];
+      for(const userId of recipients){
+        const title=aligned?'Challenge result confirmed':both?'Challenge result suspended — scores differ':'Challenge result submitted';
+        const body=aligned?'Both submissions agree. The match result has been recorded.':both
+          ?'The submitted scorelines do not match. Check the two score submissions and correct yours before the result can be recorded.'
+          :'Your opponent must also submit their score and screenshot before the result can be confirmed.';
+        await client.query(`INSERT INTO notifications(user_id,type,title,message,body,data)
+          VALUES($1,'challenge_result',$2,$3,$3,$4::jsonb)`,
+          [userId,title,body,JSON.stringify({challenge_id:challenge.id,result_status:nextStatus,
+            submissions:submissions.rows.map(row=>({submitted_by:row.submitted_by,own_score:row.own_score,opponent_score:row.opponent_score}))})]);
+        jobs.push({userId,payload:{title,body,url:'/?scheduled-games',tag:'challenge-result-'+challenge.id}});
+      }
+      return {challenge_id:challenge.id,result_status:nextStatus,score_challenger:scoreA,
+        score_challenged:scoreB,winner_id:winnerId,submissions:submissions.rows.map(row=>({
+          submitted_by:row.submitted_by,own_score:row.own_score,opponent_score:row.opponent_score,
+          screenshot_hash:row.screenshot_hash,updated_at:row.updated_at
+        })),jobs};
+    });
+    const map={NOT_FOUND:[404,'Challenge not found.'],FORBIDDEN:[403,'Only the two users in this challenge may submit its result.'],
+      NOT_ACCEPTED:[409,'Only an accepted challenge can receive a result.'],COMPLETED:[409,'This challenge result has already been confirmed.']};
+    if(result.error){const [status,message]=map[result.error];return res.status(status).json({error:message});}
+    await Promise.all(result.jobs.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
+    return res.status(201).json({...result,jobs:undefined});
+  }catch(err){console.error('ZELOS challenge result submission failed:',err?.message||err);return res.status(500).json({error:'Could not save the challenge result.'});}
 });
 
 router.patch('/challenges/:id/respond', requireAuth, async (req,res)=>{
