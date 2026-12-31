@@ -1456,23 +1456,29 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
 
     <section class="panel menu-section requires-auth" id="streamsPanel">
-      <h3>Live Match Streaming</h3>
-      <p>Hosts can publish a live broadcast link from YouTube, Twitch, Kick, or another HTTPS streaming provider.</p>
-      <form id="publishStreamForm" class="form-grid">
-        <input name="event_id" class="field-input" placeholder="Event ID" required />
-        <input name="match_id" class="field-input" placeholder="Match ID (optional)" />
-        <select name="provider" class="field-select"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="custom">Other HTTPS provider</option></select>
-        <input name="stream_url" class="field-input" type="url" placeholder="Live stream URL (https://...)" required />
-        <input name="title" class="field-input" placeholder="Stream title" maxlength="160" />
-        <button type="submit" class="btn-gold">Publish Live Link</button>
-      </form>
-      <form id="loadStreamsForm" class="toolbar">
-        <input id="streamEventId" class="field-input" placeholder="Event ID to view streams" required />
-        <button class="btn-gold" type="submit">View live streams</button>
-      </form>
-      <div id="streamResults" class="card-meta"></div>
-      <div class="toolbar"><h4>Live ZELOS match broadcasts</h4><button type="button" class="quiet-button" id="refreshLiveMatchStreams">Refresh live matches</button></div>
-      <div id="liveMatchStreamsResults" class="card-meta"></div>
+      <h3>Live streams</h3>
+      <p>Watch public ZELOS screen broadcasts, or enter a private stream code shared by a friend.</p>
+      <section class="challenge-result-panel">
+        <h4>Find a private live stream</h4>
+        <form id="broadcastCodeForm" class="toolbar">
+          <input id="broadcastCodeInput" class="field-input" placeholder="Enter live-stream access code" maxlength="8" autocomplete="off" required />
+          <button class="btn-gold" type="submit">Find stream</button>
+        </form>
+        <div id="privateBroadcastResult" class="card-meta"></div>
+      </section>
+      <section class="challenge-result-panel">
+        <h4>Create your own live stream</h4>
+        <p>Share your screen live. Creating a broadcast costs exactly 1 ZP.</p>
+        <form id="broadcastCreateForm" class="form-grid">
+          <input id="broadcastTitleInput" class="field-input" placeholder="Stream title (optional)" maxlength="100" />
+          <label>Who can watch<select id="broadcastVisibility" class="field-select"><option value="public">Public — anyone can watch</option><option value="private">Private — access code required</option></select></label>
+          <button type="submit" class="btn-gold">Create my live stream — 1 ZP</button>
+        </form>
+        <div id="broadcastCreateStatus" class="card-meta" role="status"></div>
+      </section>
+      <div class="toolbar"><h4>Public live streams</h4><button type="button" class="quiet-button" id="refreshPublicBroadcasts">Refresh</button></div>
+      <div id="publicBroadcastsResults" class="card-meta"></div>
+      <div id="broadcastPlayerArea" class="card-meta"></div>
     </section>
   </main>
 
@@ -2657,7 +2663,7 @@ installGameImageFallbacks(document);
       document.getElementById('menuToggle').setAttribute('aria-expanded','false');
       if(target==='messagesPanel'&&state.user){loadConversationList();refreshNotifications();}
       if(target==='notificationsPanel'&&state.user){refreshNotifications();}
-      if(target==='streamsPanel'&&state.user){loadLiveMatchStreams();}
+      if(target==='streamsPanel'&&state.user){refreshPublicBroadcasts();}
       if(target==='scheduledGamesPanel'&&state.user){loadScheduledGames();}
       window.scrollTo({top:0,behavior:'smooth'});
     }
@@ -3380,26 +3386,66 @@ installGameImageFallbacks(document);
         if(submit)setButtonLoading(submit,false);
       }
     });
-    document.getElementById('publishStreamForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const payload = Object.fromEntries(new FormData(e.target));
-        if (!payload.match_id) delete payload.match_id;
-        const result = await api('/api/social/streams', {method:'POST', body:JSON.stringify(payload)});
-        notify('Live stream link published.');
-        e.target.reset();
-      } catch(err) { notify(err.message, true); }
+    let activeBroadcastRoom=null,activeBroadcastCapture=null,activeBroadcastId=null;
+    async function watchUserBroadcast(stream,code=''){
+      const area=document.getElementById('broadcastPlayerArea');
+      try{
+        if(activeBroadcastRoom){await activeBroadcastRoom.disconnect();activeBroadcastRoom=null;}
+        area.innerHTML='<p class="auth-note">Connecting to live stream…</p>';
+        const lk=await import('https://esm.sh/livekit-client@2.26.3');
+        const suffix=code?'?code='+encodeURIComponent(code):'';
+        const data=await api('/api/live-streams/broadcasts/'+encodeURIComponent(stream.id)+'/token'+suffix);
+        const room=new lk.Room({adaptiveStream:true,dynacast:true});activeBroadcastRoom=room;
+        area.innerHTML='<article class="scheduled-game-card"><h4>'+safeText(stream.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(stream.host_username||stream.host_name||'ZELOS user')+'</p><div id="broadcastVideoStage"></div><button type="button" class="quiet-button" id="leaveBroadcastView">Leave stream</button></article>';
+        const stage=document.getElementById('broadcastVideoStage');
+        room.on(lk.RoomEvent.TrackSubscribed,track=>{const media=track.attach();media.autoplay=true;media.playsInline=true;media.style.width='100%';media.style.maxHeight='480px';media.style.background='#000';media.style.borderRadius='12px';stage.appendChild(media);});
+        await room.connect(data.livekit_url,data.token);
+        document.getElementById('leaveBroadcastView').addEventListener('click',async()=>{await room.disconnect();if(activeBroadcastRoom===room)activeBroadcastRoom=null;area.innerHTML='';});
+      }catch(err){area.innerHTML='<p class="auth-note">'+safeText(err.message||'Could not watch this stream.')+'</p>';}
+    }
+    async function refreshPublicBroadcasts(){
+      const target=document.getElementById('publicBroadcastsResults');if(!target)return;
+      target.innerHTML='<p class="auth-note">Loading public live streams…</p>';
+      try{
+        const data=await api('/api/live-streams/broadcasts'),streams=data.streams||[];
+        target.innerHTML=streams.length?streams.map(s=>'<article class="scheduled-game-card"><h4>'+safeText(s.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(s.host_username||s.host_name||'ZELOS user')+'</p><button type="button" class="btn-gold watch-public-broadcast" data-stream-id="'+safeText(s.id)+'">Watch live</button></article>').join(''):'<p class="auth-note">No public screen broadcasts are live right now. You can create your own stream below.</p>';
+        target.querySelectorAll('.watch-public-broadcast').forEach(btn=>btn.addEventListener('click',()=>watchUserBroadcast(streams.find(s=>String(s.id)===btn.dataset.streamId))));
+      }catch(err){target.innerHTML='<p class="auth-note">'+safeText(err.message||'Could not load public streams.')+'</p>';}
+    }
+    document.getElementById('broadcastCodeForm').addEventListener('submit',async e=>{
+      e.preventDefault();const code=document.getElementById('broadcastCodeInput').value.trim().toUpperCase();
+      const target=document.getElementById('privateBroadcastResult');target.textContent='Searching…';
+      try{const found=await api('/api/live-streams/broadcasts/lookup',{method:'POST',body:JSON.stringify({code})});
+        target.innerHTML='<p>Found private stream: <strong>'+safeText(found.stream.title)+'</strong> · @'+safeText(found.stream.host_username)+'</p><button type="button" class="btn-gold" id="watchPrivateBroadcast">Watch private stream</button>';
+        document.getElementById('watchPrivateBroadcast').addEventListener('click',()=>watchUserBroadcast(found.stream,code));
+      }catch(err){target.textContent=err.message||'No active stream found for that code.';}
     });
-    document.getElementById('loadStreamsForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        const id = document.getElementById('streamEventId').value.trim();
-        const result = await api('/api/social/streams?event_id=' + encodeURIComponent(id));
-        document.getElementById('streamResults').innerHTML = result.streams.length
-          ? result.streams.map(s => `<p><strong>${s.title}</strong> — ${s.provider} — <a href="${s.stream_url}" target="_blank" rel="noopener noreferrer">Watch live</a></p>`).join('')
-          : 'No live streams are published for this event.';
-      } catch(err) { notify(err.message, true); }
+    document.getElementById('broadcastCreateForm').addEventListener('submit',async e=>{
+      e.preventDefault();const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
+      const status=document.getElementById('broadcastCreateStatus');let capture=null,room=null,streamId=null;
+      try{
+        if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser does not support screen capture. Use a supported desktop browser; native Android screen capture requires the ZELOS Android app integration.');
+        capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+        const lk=await import('https://esm.sh/livekit-client@2.26.3');
+        const created=await api('/api/live-streams/broadcasts',{method:'POST',body:JSON.stringify({visibility:document.getElementById('broadcastVisibility').value,title:document.getElementById('broadcastTitleInput').value.trim()})});
+        streamId=created.stream.id;room=new lk.Room({adaptiveStream:true,dynacast:true});
+        await room.connect(created.livekit_url,created.token);
+        const track=capture.getVideoTracks()[0];await room.localParticipant.publishTrack(track,{source:lk.Track.Source.ScreenShare});
+        await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/published',{method:'POST'});
+        status.innerHTML='<p><strong>Your screen is live.</strong> 1 ZP charged.</p>'+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video><button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
+        const preview=document.getElementById('ownBroadcastPreview');preview.srcObject=capture;
+        document.getElementById('copyBroadcastCode')?.addEventListener('click',()=>GenUI.copy(created.stream.access_code));
+        const stop=async()=>{capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';await refreshPublicBroadcasts();};
+        document.getElementById('stopOwnBroadcast').addEventListener('click',stop);track.onended=stop;
+        button.hidden=true;notify('Your live stream is active. 1 ZP charged.');
+        await refreshPublicBroadcasts();
+      }catch(err){
+        capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
+        if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);
+        status.textContent=err.message||'Could not create your live stream.';button.disabled=false;notify(status.textContent,true);
+      }
     });
+    document.getElementById('refreshPublicBroadcasts').addEventListener('click',refreshPublicBroadcasts);
 
     window.addEventListener('zelos:google-authenticated', async (event) => {
       const result = event.detail || {};
