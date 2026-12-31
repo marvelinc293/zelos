@@ -219,7 +219,9 @@ router.post('/calls/:username', requireAuth, async (req,res) => {
     const peer=await query('SELECT id,username,display_name FROM users WHERE lower(username)=lower($1)',[username]);
     if(!peer.rows[0])return res.status(404).json({error:'User not found.'});
     if(peer.rows[0].id===req.user.id)return res.status(400).json({error:'You cannot call yourself.'});
-    const active=await query("SELECT id FROM direct_calls WHERE ((caller_id=$1 AND callee_id=$2) OR (caller_id=$2 AND callee_id=$1)) AND status IN ('ringing','accepted') AND created_at>NOW()-INTERVAL '2 minutes' ORDER BY created_at DESC LIMIT 1",[req.user.id,peer.rows[0].id]);
+    // Clear abandoned calls after both clients have stopped heartbeating. Active clients refresh updated_at while polling.
+    await query("UPDATE direct_calls SET status=CASE WHEN status='ringing' THEN 'missed' ELSE 'ended' END,ended_at=NOW(),updated_at=NOW() WHERE ((caller_id=$1 AND callee_id=$2) OR (caller_id=$2 AND callee_id=$1)) AND status IN ('ringing','accepted') AND updated_at<NOW()-INTERVAL '60 seconds'",[req.user.id,peer.rows[0].id]);
+    const active=await query("SELECT id FROM direct_calls WHERE ((caller_id=$1 AND callee_id=$2) OR (caller_id=$2 AND callee_id=$1)) AND status IN ('ringing','accepted') ORDER BY created_at DESC LIMIT 1",[req.user.id,peer.rows[0].id]);
     if(active.rows[0])return res.status(409).json({error:'There is already an active call between these users.',call_id:active.rows[0].id});
     const id=crypto.randomUUID();
     const saved=await query("INSERT INTO direct_calls(id,caller_id,callee_id,call_type) VALUES($1,$2,$3,$4) RETURNING id,caller_id,callee_id,call_type,status,created_at",[id,req.user.id,peer.rows[0].id,callType]);
@@ -256,6 +258,7 @@ router.get('/calls/incoming', requireAuth, async (req,res) => {
 router.get('/calls/:id', requireAuth, async (req,res) => {
   try {
     await ensureCallSchema();
+    await query("UPDATE direct_calls SET updated_at=NOW() WHERE id=$1 AND (caller_id=$2 OR callee_id=$2) AND status IN ('ringing','accepted')",[req.params.id,req.user.id]);
     const found=await query('SELECT * FROM direct_calls WHERE id=$1 AND (caller_id=$2 OR callee_id=$2)',[req.params.id,req.user.id]);
     if(!found.rows[0])return res.status(404).json({error:'Call not found.'});
     const call=found.rows[0];
