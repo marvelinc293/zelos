@@ -19,7 +19,7 @@ router.get('/:username', async (req, res) => {
     const cleanUsername = String(req.params.username || '').trim().toLowerCase();
     const userRes = await query(
       `SELECT id, username, display_name, avatar_url, username_color
-       FROM users WHERE lower(username) = $1`,
+       FROM users WHERE lower(username) = $1 AND username NOT LIKE 'closed\\_%'`,
       [cleanUsername]
     );
     const user = userRes.rows[0];
