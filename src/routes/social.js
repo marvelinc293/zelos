@@ -225,6 +225,7 @@ router.get('/leaderboards', async (req, res) => {
        FROM users u
        LEFT JOIN player_stats ps ON ps.user_id = u.id ${gameJoin}
        LEFT JOIN games g ON g.id = ps.game_id
+       WHERE u.username NOT LIKE 'closed\\_%'
        GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
        ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC
        LIMIT ${limitParam}`,
@@ -243,6 +244,7 @@ router.get('/leaderboards', async (req, res) => {
               GREATEST(100, 100 + COALESCE(SUM(ps.wins),0) * 10 + COALESCE(SUM(ps.draws),0) * 5)::int AS elo_rating
        FROM users u
        LEFT JOIN player_stats ps ON ps.user_id = u.id
+       WHERE u.username NOT LIKE 'closed\\_%'
        GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
        ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC LIMIT $1`,
       [limit]
