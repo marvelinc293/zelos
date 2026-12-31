@@ -3532,7 +3532,7 @@ installGameImageFallbacks(document);
         await refreshPublicBroadcasts();
       }catch(err){
         capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
-        if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);
+        if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
         status.textContent=err.message||'Could not create your live stream.';button.disabled=false;notify(status.textContent,true);
       }
     });
