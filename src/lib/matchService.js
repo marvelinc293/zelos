@@ -2,6 +2,11 @@
  * Match deadline resolution, escalating penalties, and result adjudication helpers.
  */
 
+export function normalizePlayerScore({ userId, playerAId, ownScore, opponentScore }) {
+  if (userId !== playerAId) return { scoreA: Number(opponentScore), scoreB: Number(ownScore) };
+  return { scoreA: Number(ownScore), scoreB: Number(opponentScore) };
+}
+
 export function resolveMatchByDeadline({
   submissionA,
   submissionB,
