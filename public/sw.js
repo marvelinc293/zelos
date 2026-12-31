@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zelos-pwa-v10';
+const CACHE_NAME = 'zelos-pwa-v11';
 const STATIC_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', event => {
@@ -42,15 +42,19 @@ self.addEventListener('push', event => {
   const title = payload.title || 'ZELOS notification';
   const options = {
     body: payload.body || 'You have a new update.',
-    tag: payload.tag || 'zelos-notification',
+    // A unique tag prevents unrelated messages from replacing one another.
+    tag: payload.tag || `zelos-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     data: { url: payload.url || '/' },
     badge: '/coin.webp',
     icon: '/coin.webp',
-    // Let the operating system/browser play its normal notification sound.
-    // Web Push cannot select an arbitrary custom sound file across browsers.
+    // Request the normal Android/browser notification sound and vibration.
+    // The site cannot override the sound or heads-up policy chosen by Android.
     silent: false,
-    vibrate: [180, 90, 180],
-    renotify: true
+    vibrate: [250, 120, 250],
+    renotify: true,
+    // Ask supported browsers to keep the notification visible until dismissed.
+    requireInteraction: true,
+    timestamp: Date.now()
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
