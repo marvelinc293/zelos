@@ -1226,6 +1226,41 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     }
     .profile-line-graph .graph-axis{stroke:rgba(225,215,247,.7)!important;stroke-width:1.15!important}
 
+  
+    /* Medal emblems float freely: no rectangular tile, border, or card behind them. */
+    .profile-medal-cabinet .medal{
+      display:flex!important;
+      flex-direction:column!important;
+      align-items:center!important;
+      justify-content:center!important;
+      gap:6px!important;
+      min-height:76px!important;
+      padding:4px 2px!important;
+      color:#f8f4ff!important;
+      background:transparent!important;
+      border:0!important;
+      border-radius:0!important;
+      box-shadow:none!important;
+    }
+    .profile-medal-cabinet .medal b{
+      width:48px!important;
+      height:48px!important;
+      min-width:48px!important;
+      border-radius:50%!important;
+      display:grid!important;
+      place-items:center!important;
+      box-shadow:inset 0 2px 5px rgba(255,255,255,.35),0 4px 12px rgba(0,0,0,.42)!important;
+    }
+    .profile-medal-cabinet .medal strong{
+      color:#fff!important;
+      font-size:16px!important;
+      text-shadow:0 1px 3px rgba(0,0,0,.7)!important;
+    }
+    @media(max-width:420px){
+      .profile-medal-cabinet .medal{min-height:66px!important;padding:2px!important}
+      .profile-medal-cabinet .medal b{width:42px!important;height:42px!important;min-width:42px!important;font-size:21px!important}
+    }
+
   </style>
 </head>
 <body>
