@@ -1261,6 +1261,40 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       .profile-medal-cabinet .medal b{width:42px!important;height:42px!important;min-width:42px!important;font-size:21px!important}
     }
 
+  
+    /* Bold, colourful profile dashboard metrics with a visible ZELOS coin mark. */
+    #myProfilePanel .profile-highlight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+    #myProfilePanel .profile-highlight-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;min-width:0;min-height:132px;padding:16px;border:1px solid rgba(255,255,255,.13);border-radius:16px;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.2)}
+    #myProfilePanel .profile-zp-highlight{background:radial-gradient(circle at 90% 5%,rgba(250,204,21,.25),transparent 42%),linear-gradient(135deg,#33240b,#171522 75%);border-color:rgba(250,204,21,.48)}
+    #myProfilePanel .profile-wallet-highlight{background:radial-gradient(circle at 90% 5%,rgba(96,165,250,.25),transparent 42%),linear-gradient(135deg,#102b49,#151a2c 75%);border-color:rgba(96,165,250,.4)}
+    #myProfilePanel .profile-income-highlight{background:radial-gradient(circle at 90% 5%,rgba(52,211,153,.22),transparent 42%),linear-gradient(135deg,#103b32,#151a2c 75%);border-color:rgba(52,211,153,.38)}
+    #myProfilePanel .profile-highlight-label{display:flex;align-items:center;gap:8px;color:#e7eaf2;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+    #myProfilePanel .profile-highlight-label img{width:27px;height:27px;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45))}
+    #myProfilePanel .profile-highlight-label span[aria-hidden=true]{font-size:22px}
+    #myProfilePanel .profile-highlight-card>strong{font-size:clamp(25px,3vw,34px);font-weight:900;line-height:1.05;color:#fff;overflow-wrap:anywhere;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+    #myProfilePanel .profile-zp-highlight>strong{color:#ffdc72}
+    #myProfilePanel .profile-wallet-highlight>strong{color:#93c5fd}
+    #myProfilePanel .profile-income-highlight>strong{color:#6ee7b7}
+    #myProfilePanel .profile-highlight-card>small{font-size:11px;font-weight:650;color:rgba(255,255,255,.68)}
+    #myProfilePanel .profile-performance-highlight{padding:18px;border:1px solid rgba(167,139,250,.38);border-radius:18px;background:radial-gradient(ellipse at 90% 0%,rgba(139,92,246,.2),transparent 45%),linear-gradient(135deg,#21183a,#111827 70%)}
+    #myProfilePanel .profile-performance-highlight .profile-overall-heading>span{font-size:15px;font-weight:850;color:#e9ddff}
+    #myProfilePanel .profile-performance-highlight .profile-overall-heading>strong{font-size:clamp(27px,4vw,38px);font-weight:950;color:#f5d477;text-shadow:0 2px 14px rgba(245,212,119,.2)}
+    #myProfilePanel .profile-performance-highlight .profile-overall-heading small{font-size:10px;letter-spacing:.1em}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;padding:13px 6px;border-radius:13px;background:rgba(255,255,255,.065);border:1px solid rgba(255,255,255,.09);text-align:center}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats b{font-size:clamp(19px,2.5vw,27px);font-weight:950;color:#fff;line-height:1.15}
+    #myProfilePanel .profile-performance-highlight .profile-overall-stats strong{font-size:10px;letter-spacing:.09em;color:#cbd5e1}
+    #myProfilePanel .profile-result-win b{color:#86efac!important}
+    #myProfilePanel .profile-result-draw b{color:#93c5fd!important}
+    #myProfilePanel .profile-result-loss b{color:#fca5a5!important}
+    #myProfilePanel .profile-result-rate b{color:#d8b4fe!important}
+    @media(max-width:650px){
+      #myProfilePanel .profile-highlight-grid{grid-template-columns:1fr 1fr;gap:9px}
+      #myProfilePanel .profile-highlight-card{min-height:112px;padding:12px}
+      #myProfilePanel .profile-highlight-grid .profile-zp-highlight{grid-column:1/-1}
+      #myProfilePanel .profile-performance-highlight .profile-overall-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    }
+
   </style>
 </head>
 <body>
@@ -3059,8 +3093,8 @@ installGameImageFallbacks(document);
         const equipped=r.equipped_cosmetics||{},frameColors={'frame-obsidian':'#64748b','frame-amethyst':'#a78bfa','frame-gold':'#fbbf24','frame-platinum':'#e2e8f0'},petImages={'pet-dragon':'/assets/pets/zelos-dragon.webp','pet-eagle':'/assets/pets/zelos-eagle.webp','pet-snake':'/assets/pets/zelos-snake.webp','pet-lion':'/assets/pets/zelos-lion.webp'},frameColor=frameColors[equipped.frame]||'#a78bfa',petImage=petImages[equipped.pet]||'',shapeStyles={'shape-rounded-square':'--profile-shape-radius:17px;--profile-shape-clip:none;','shape-hexagon':'--profile-shape-radius:0;--profile-shape-clip:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);'},shapeStyle=shapeStyles[equipped.shape]||'--profile-shape-radius:50%;--profile-shape-clip:none;';
         document.getElementById('myProfileSummary').innerHTML=
           '<div class="profile-scene">'+(petImage?'<img class="profile-scene-watermark" src="'+petImage+'" alt="" aria-hidden="true"><img class="profile-scene-animal" src="'+petImage+'" alt="" aria-hidden="true">':'')+'<div class="profile-own-hero"><span class="profile-avatar-stage" style="--profile-frame:'+frameColor+';--profile-frame-glow:'+frameColor+'88;'+shapeStyle+'"><img src="'+safeText(p.avatar_url||'/default-avatar.svg')+'" alt="Profile image"></span><div><strong data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">'+safeText(p.display_name||p.username)+'</strong><div data-username="'+safeText(p.username)+'" style="color:'+safeText(p.username_color||'#F3F5F9')+'">@'+safeText(p.username)+'</div></div></div></div>'+
-          '<div class="stats-grid"><article class="stat-card"><strong>'+safeText(r.zelos_points||0)+'</strong><span>ZELOS Points</span></article><article class="stat-card"><strong>₦'+Number(r.wallet_balance||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><span>Wallet balance</span></article><article class="stat-card"><strong>₦'+Number(r.game_income||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><span>Confirmed game income</span></article></div>'+
-          '<section class="profile-overall-card"><div class="profile-overall-heading"><span>Overall competitive rating</span><strong>'+safeText(o.rating||100)+' <small>rating</small></strong></div><div class="profile-overall-stats"><span><b>'+safeText(o.wins||0)+'</b> Wins</span><span><b>'+safeText(o.draws||0)+'</b> Draws</span><span><b>'+safeText(o.losses||0)+'</b> Losses</span><span><b>'+safeText(o.win_rate||0)+'%</b> Win rate</span></div>'+medalStrip(m)+'<p class="profile-rating-note">Rating starts at 100: +10 per win, +3 per draw, -5 per loss, +100 per gold, +60 per silver and +30 per bronze medal.</p></section>'+
+          '<div class="stats-grid profile-highlight-grid"><article class="stat-card profile-highlight-card profile-zp-highlight"><div class="profile-highlight-label"><img src="/zp-coin.svg" alt="ZELOS Points coin"><span>ZELOS Points</span></div><strong>'+safeText(r.zelos_points||0)+'</strong><small>Available coin balance</small></article><article class="stat-card profile-highlight-card profile-wallet-highlight"><div class="profile-highlight-label"><span aria-hidden="true">💳</span><span>Wallet balance</span></div><strong>₦'+Number(r.wallet_balance||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><small>Cash wallet</small></article><article class="stat-card profile-highlight-card profile-income-highlight"><div class="profile-highlight-label"><span aria-hidden="true">💰</span><span>Confirmed game income</span></div><strong>₦'+Number(r.game_income||0).toLocaleString('en-NG',{minimumFractionDigits:2})+'</strong><small>Verified earnings</small></article></div>'+
+          '<section class="profile-overall-card profile-performance-highlight"><div class="profile-overall-heading"><span>🏆 Overall competitive rating</span><strong>'+safeText(o.rating||100)+' <small>RATING</small></strong></div><div class="profile-overall-stats"><span class="profile-result-win"><b>🏆 '+safeText(o.wins||0)+'</b><strong>WINS</strong></span><span class="profile-result-draw"><b>🤝 '+safeText(o.draws||0)+'</b><strong>DRAWS</strong></span><span class="profile-result-loss"><b>⚔️ '+safeText(o.losses||0)+'</b><strong>LOSSES</strong></span><span class="profile-result-rate"><b>📈 '+safeText(o.win_rate||0)+'%</b><strong>WIN RATE</strong></span></div>'+medalStrip(m)+'<p class="profile-rating-note">Rating starts at 100: +10 per win, +3 per draw, -5 per loss, +100 per gold, +60 per silver and +30 per bronze medal.</p></section>'+
           '<div class="profile-chart"><div class="profile-chart-title"><span>Match performance</span><small>Wins · Draws · Losses</small></div><div class="profile-bars">'+chart+'</div></div>'+
           '<h3>Individual game performance</h3>'+(gameRows||'<p>No completed match records yet. Your rating starts at 100.</p>');
         document.getElementById('profileZpBalance').innerHTML=zpMarkup(Number(r.zelos_points||0));
