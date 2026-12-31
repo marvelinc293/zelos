@@ -128,7 +128,7 @@ export async function processChallengeResultDeadlines() {
     const result=await withTransaction(async client=>{
       const found=await client.query('SELECT * FROM user_challenges WHERE id=$1 FOR UPDATE',[item.id]);
       const challenge=found.rows[0];
-      if(!challenge||challenge.result_status!=='completed'||!challenge.result_score_challenger||challenge.result_score_challenger===null)return null;
+      if(!challenge||challenge.result_status!=='completed'||challenge.result_score_challenger===null||challenge.result_score_challenged===null)return null;
       const marker=await client.query(
         "SELECT 1 FROM challenge_result_audit WHERE challenge_id=$1 AND action='challenge_outcome_recorded' LIMIT 1",
         [challenge.id]);
