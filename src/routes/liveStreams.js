@@ -111,6 +111,7 @@ router.post('/challenges/:id/start', requireAuth, async (req, res) => {
       const challenge = found.rows[0];
       if (!challenge) return { error: 'NOT_FOUND' };
       if (challenge.status !== 'accepted') return { error: 'NOT_ACCEPTED' };
+      if (!challenge.challenger_team_name || !challenge.challenger_team_logo_url || !challenge.challenged_team_name || !challenge.challenged_team_logo_url || !challenge.match_started_at) return { error: 'TEAMS_REQUIRED' };
       if (![challenge.challenger_id, challenge.challenged_id].includes(req.user.id)) return { error: 'FORBIDDEN' };
       if (challenge.result_status === 'completed') return { error: 'COMPLETED' };
       await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [req.user.id]);
@@ -126,7 +127,7 @@ router.post('/challenges/:id/start', requireAuth, async (req, res) => {
       await client.query('INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,$2,$3)', [req.user.id, -cost, 'ZELOS match stream: ' + minutes + ' minutes']);
       return { stream: { ...stream, room_name: roomName }, balance: balance - cost };
     });
-    const errors = { NOT_FOUND: [404, 'Challenge not found.'], NOT_ACCEPTED: [409, 'Only accepted challenges can be streamed.'], FORBIDDEN: [403, 'Only a participant in this challenge can start its stream.'], COMPLETED: [409, 'This challenge result is already confirmed.'], STREAM_ACTIVE: [409, 'A stream is already active for this match.'] };
+    const errors = { NOT_FOUND: [404, 'Challenge not found.'], NOT_ACCEPTED: [409, 'Only accepted challenges can be streamed.'], TEAMS_REQUIRED: [409, 'Both players must submit their team name and logo and start the match before streaming.'], FORBIDDEN: [403, 'Only a participant in this challenge can start its stream.'], COMPLETED: [409, 'This challenge result is already confirmed.'], STREAM_ACTIVE: [409, 'A stream is already active for this match.'] };
     if (started.error) {
       if (started.error === 'INSUFFICIENT_ZP') return res.status(402).json({ error: 'You do not have enough ZP for this stream.', balance: started.balance, required: started.cost });
       const [status, message] = errors[started.error]; return res.status(status).json({ error: message });
@@ -201,7 +202,8 @@ router.post('/:streamId/end', requireAuth, async (req, res) => {
 export async function expireLiveMatchStreams() {
   if (!configured()) return;
   const expired = await query("UPDATE private.live_match_streams SET status='expired',ended_at=NOW() WHERE status='active' AND expires_at<=NOW() RETURNING room_name");
-  await Promise.all(expired.rows.map(row => livekitApi().room.deleteRoom(row.room_name).catch(() => null)));
+  const expiredBroadcasts = await query("UPDATE private.live_broadcasts SET status='expired',ended_at=NOW() WHERE status='active' AND expires_at<=NOW() RETURNING room_name");
+  await Promise.all([...expired.rows,...expiredBroadcasts.rows].map(row => livekitApi().room.deleteRoom(row.room_name).catch(() => null)));
 }
 
 export default router;
