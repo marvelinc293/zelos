@@ -16,6 +16,7 @@ import socialRoutes, { processChallengeResultDeadlines } from './routes/social.j
 import notificationRoutes from './routes/notifications.js';
 import assistantRoutes from './routes/assistant.js';
 import liveStreamRoutes, { expireLiveMatchStreams } from './routes/liveStreams.js';
+import { runDailyOverallLeaderboardRewards } from './lib/leaderboardRewards.js';
 import activityCodeRoutes from './routes/activityCodes.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -96,6 +97,11 @@ if (env.nodeEnv !== 'test') {
     };
     void resolveResultDeadlines();
     setInterval(resolveResultDeadlines, 30 * 1000);
+    const runLeaderboardRewards = () => runDailyOverallLeaderboardRewards().catch(err =>
+      console.error('ZELOS daily leaderboard reward error:', err?.message || err)
+    );
+    void runLeaderboardRewards();
+    setInterval(runLeaderboardRewards, 30 * 1000);
     const expireStreams = () => expireLiveMatchStreams().catch(err => console.error('ZELOS stream expiry error:', err?.message || err));
     expireStreams();
     setInterval(expireStreams, 15 * 1000);
