@@ -2279,6 +2279,10 @@ installGameImageFallbacks(document);
       if(target==='notificationsPanel'&&state.user){refreshNotifications();}
       window.scrollTo({top:0,behavior:'smooth'});
     }
+    // Expose the existing application navigation to the isolated menu controller.
+    // This lets the controller keep menu navigation working even if another
+    // part of the page later fails during asynchronous initialisation.
+    window.zelosNavigateMenuPage = navigateMenuPage;
     document.querySelectorAll('[data-target]').forEach(btn=>btn.addEventListener('click',()=>{
       if(!state.user && ['createEventPanel','messagesPanel','notificationsPanel','streamsPanel','storePanel'].includes(btn.dataset.target)){
         openAuth('login');notify('Sign in to access this page.');return;
@@ -2743,6 +2747,6 @@ installGameImageFallbacks(document);
   </script>
 <script src="/zelos-enhancements.js?v=15" defer></script>
 <script src="/zelos-seasonal.js?v=1" defer></script>
-<script src="/zelos-menu.js?v=2" defer></script>
+<script src="/zelos-menu.js?v=3" defer></script>
 </body>
 </html>
