@@ -7,6 +7,73 @@ import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
 
+async function acceptUnopposedChallengeResult(client, challenge, submission) {
+  const scoreA=Number(submission.score_challenger),scoreB=Number(submission.score_challenged);
+  const winnerId=scoreA>scoreB?challenge.challenger_id:scoreB>scoreA?challenge.challenged_id:null;
+  const updated=await client.query(`
+    UPDATE user_challenges
+    SET result_status='completed',result_score_challenger=$1,result_score_challenged=$2,
+        result_winner_id=$3,result_completed_at=NOW(),updated_at=NOW()
+    WHERE id=$4 AND result_status='awaiting_opponent'
+    RETURNING id,result_score_challenger,result_score_challenged,result_winner_id
+  `,[scoreA,scoreB,winnerId,challenge.id]);
+  if(!updated.rows[0])return null;
+  const nextState=updated.rows[0];
+  const body='Your opponent did not submit a matching result within three hours. The first submitted score ('+scoreA+'–'+scoreB+') has been accepted and recorded.';
+  await client.query(`
+    INSERT INTO challenge_result_audit(challenge_id,actor_id,action,previous_state,new_state,reason)
+    VALUES($1,$2,'unopposed_result_auto_accepted',$3::jsonb,$4::jsonb,$5)
+  `,[challenge.id,submission.submitted_by,
+    JSON.stringify({result_status:challenge.result_status}),
+    JSON.stringify({result_status:'completed',score_challenger:scoreA,score_challenged:scoreB,winner_id:winnerId}),
+    'Opponent did not submit a result within three hours; first submitted score accepted.']);
+  const jobs=[];
+  for(const userId of [challenge.challenger_id,challenge.challenged_id]){
+    const title='Challenge result accepted';
+    await client.query(`
+      INSERT INTO notifications(user_id,type,title,message,body,data)
+      VALUES($1,'challenge_result',$2,$3,$3,$4::jsonb)
+    `,[userId,title,body,JSON.stringify({challenge_id:challenge.id,result_status:'completed',
+      score_challenger:scoreA,score_challenged:scoreB,winner_id:winnerId,auto_accepted:true})]);
+    jobs.push({userId,payload:{title,body,url:'/?scheduled-games',tag:'challenge-result-'+challenge.id}});
+  }
+  return {challenge_id:challenge.id,result_status:'completed',score_challenger:scoreA,
+    score_challenged:scoreB,winner_id:winnerId,jobs};
+}
+
+export async function processChallengeResultDeadlines() {
+  const due=await query(`
+    SELECT c.id
+    FROM user_challenges c
+    WHERE c.status='accepted' AND c.result_status='awaiting_opponent'
+      AND (SELECT MIN(s.created_at) FROM challenge_result_submissions s WHERE s.challenge_id=c.id)
+          <= NOW()-INTERVAL '3 hours'
+    ORDER BY c.updated_at ASC
+    LIMIT 100
+  `);
+  let resolved=0;
+  for(const item of due.rows){
+    const result=await withTransaction(async client=>{
+      const found=await client.query('SELECT * FROM user_challenges WHERE id=$1 FOR UPDATE',[item.id]);
+      const challenge=found.rows[0];
+      if(!challenge||challenge.status!=='accepted'||challenge.result_status!=='awaiting_opponent')return null;
+      const submissions=await client.query(`
+        SELECT DISTINCT ON(submitted_by) * FROM challenge_result_submissions
+        WHERE challenge_id=$1 ORDER BY submitted_by,created_at DESC
+      `,[challenge.id]);
+      if(submissions.rows.length!==1)return null;
+      const first=submissions.rows[0];
+      if(Date.now()<new Date(first.created_at).getTime()+3*60*60*1000)return null;
+      return acceptUnopposedChallengeResult(client,challenge,first);
+    });
+    if(result){
+      await Promise.all(result.jobs.map(job=>deliverPush(job.userId,job.payload).catch(()=>null)));
+      resolved++;
+    }
+  }
+  return {resolved};
+}
+
 let callSchemaReady;
 async function ensureCallSchema() {
   if (!callSchemaReady) callSchemaReady = query(`
