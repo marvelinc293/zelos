@@ -179,14 +179,17 @@ const STORE_ITEMS = [
 
 router.get('/store/items', requireAuth, async (req, res) => {
   try {
-    const [owned, profile] = await Promise.all([
+    const [owned, profile, equipped] = await Promise.all([
       query('SELECT cosmetic_key FROM user_cosmetics WHERE user_id = $1', [req.user.id]),
       query('SELECT username_color FROM users WHERE id = $1', [req.user.id]),
+      query('SELECT cosmetic_kind, cosmetic_key FROM user_equipped_cosmetics WHERE user_id = $1', [req.user.id]),
     ]);
     const ownedKeys = new Set(owned.rows.map(row => row.cosmetic_key));
+    const equippedByKind = new Map(equipped.rows.map(row => [row.cosmetic_kind, row.cosmetic_key]));
     return res.json({
-      items: STORE_ITEMS.map(item => ({ ...item, owned: ownedKeys.has(item.key), equipped: item.kind === 'colour' && profile.rows[0]?.username_color === item.color })),
+      items: STORE_ITEMS.map(item => ({ ...item, owned: ownedKeys.has(item.key), equipped: item.kind === 'colour' ? profile.rows[0]?.username_color === item.color : equippedByKind.get(item.kind) === item.key })),
       active_color: profile.rows[0]?.username_color || '#F3F5F9',
+      equipped_cosmetics: Object.fromEntries(equippedByKind),
     });
   } catch {
     return res.status(500).json({ error: 'Could not load the ZELOS store.' });
@@ -225,14 +228,32 @@ router.post('/store/purchase', requireAuth, async (req, res) => {
 
 router.post('/store/equip', requireAuth, async (req, res) => {
   try {
-    const item = USERNAME_COSMETICS.find(entry => entry.key === String(req.body?.item_key || ''));
+    const itemKey = String(req.body?.item_key || '');
+    const kind = String(req.body?.kind || '');
+    if (kind === 'colour' && itemKey === '__default__') {
+      await query("UPDATE users SET username_color = '#F3F5F9', updated_at = NOW() WHERE id = $1", [req.user.id]);
+      return res.json({ ok: true, active_color: '#F3F5F9' });
+    }
+    if (['frame','pet'].includes(kind) && !itemKey) {
+      await query('DELETE FROM user_equipped_cosmetics WHERE user_id = $1 AND cosmetic_kind = $2', [req.user.id, kind]);
+      return res.json({ ok: true, cosmetic_kind: kind, equipped_key: null });
+    }
+    const item = STORE_ITEMS.find(entry => entry.key === itemKey && entry.kind === kind);
     if (!item) return res.status(404).json({ error: 'That store item is unavailable.' });
     const owned = await query('SELECT id FROM user_cosmetics WHERE user_id = $1 AND cosmetic_key = $2', [req.user.id, item.key]);
-    if (!owned.rows.length) return res.status(403).json({ error: 'Purchase this colour before equipping it.' });
-    await query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
-    return res.json({ ok: true, active_color: item.color });
-  } catch {
-    return res.status(500).json({ error: 'Could not equip this username colour.' });
+    if (!owned.rows.length) return res.status(403).json({ error: 'You can only equip items you already own.' });
+    if (item.kind === 'colour') {
+      await query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
+      return res.json({ ok: true, active_color: item.color, equipped_key: item.key });
+    }
+    await query(
+      'INSERT INTO user_equipped_cosmetics (user_id, cosmetic_kind, cosmetic_key) VALUES ($1,$2,$3) ON CONFLICT (user_id,cosmetic_kind) DO UPDATE SET cosmetic_key=EXCLUDED.cosmetic_key,equipped_at=NOW()',
+      [req.user.id, item.kind, item.key]
+    );
+    return res.json({ ok: true, cosmetic_kind: item.kind, equipped_key: item.key });
+  } catch (err) {
+    console.error('ZELOS cosmetic equip failed:', err?.message || 'Unknown error');
+    return res.status(500).json({ error: 'Could not update your equipped profile items.' });
   }
 });
 
