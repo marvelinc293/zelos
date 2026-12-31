@@ -3231,7 +3231,21 @@ installGameImageFallbacks(document);
       }
     }catch{}
     setThemeControls(activeTheme.mode,activeTheme.accents);applyTheme(activeTheme.mode,activeTheme.accents);
-    document.getElementById('themeMode').addEventListener('change',()=>{document.getElementById('themePaymentStatus').textContent='Your selection is pending. Apply it for 10 ZP; your current theme remains active until payment succeeds.';});
+    document.getElementById('themeMode').addEventListener('change',async()=>{
+      const mode=document.getElementById('themeMode').value;
+      const accents=Array.from(document.querySelectorAll('#themeColours input:checked')).map(input=>input.value);
+      const status=document.getElementById('themePaymentStatus');
+      if(accents.length!==3){status.textContent='Choose exactly three colours before applying your theme.';return;}
+      try{
+        const access=await api('/api/profiles/me/theme-status');
+        if(access.unlocked){
+          activeTheme={mode,accents};localStorage.setItem(themePreferenceKey,JSON.stringify(activeTheme));
+          applyTheme(mode,accents);status.textContent=(mode==='light'?'Light':'Dark')+' theme applied. No ZP was charged.';
+        }else{
+          status.textContent='Your selection is pending. Apply it to review the one-time 10 ZP unlock confirmation. No ZP has been charged.';
+        }
+      }catch(error){status.textContent=error.message||'Could not verify theme access. Your current theme was not changed.';}
+    });
     document.querySelectorAll('#themeColours input').forEach(input=>input.addEventListener('change',()=>{
       const selected=Array.from(document.querySelectorAll('#themeColours input:checked'));
       if(selected.length>3){input.checked=false;document.getElementById('themePaymentStatus').textContent='Choose exactly three colours. Your existing three selections were kept.';return;}
