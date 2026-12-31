@@ -67,6 +67,36 @@ router.get('/:streamId/token', requireAuth, async (req, res) => {
   } catch (err) { console.error('ZELOS LiveKit viewer token failed:', err?.message || err); return res.status(500).json({ error: 'Could not join this match stream.' }); }
 });
 
+router.post('/:streamId/published', requireAuth, async (req, res) => {
+  try {
+    const result = await query("UPDATE private.live_match_streams SET published_at=COALESCE(published_at,NOW()) WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW() RETURNING id", [req.params.streamId, req.user.id]);
+    if (!result.rows[0]) return res.status(404).json({ error: 'Active stream not found.' });
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not confirm the broadcast.' });
+  }
+});
+
+router.post('/:streamId/cancel', requireAuth, async (req, res) => {
+  try {
+    const refunded = await withTransaction(async client => {
+      const found = await client.query("SELECT * FROM private.live_match_streams WHERE id=$1 AND host_id=$2 FOR UPDATE", [req.params.streamId, req.user.id]);
+      const stream = found.rows[0];
+      if (!stream || stream.status !== 'active' || stream.published_at || new Date(stream.started_at).getTime() < Date.now() - 3 * 60 * 1000) return null;
+      await client.query("UPDATE private.live_match_streams SET status='ended',ended_at=NOW(),refunded_at=NOW() WHERE id=$1", [stream.id]);
+      await client.query('INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,$2,$3)', [req.user.id, Number(stream.zp_cost), 'ZELOS match stream setup refund']);
+      const balance = await client.query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1', [req.user.id]);
+      return { room_name: stream.room_name, balance: Number(balance.rows[0].balance) };
+    });
+    if (!refunded) return res.status(409).json({ error: 'This stream can no longer be automatically refunded.' });
+    if (configured()) await livekitApi().room.deleteRoom(refunded.room_name).catch(() => null);
+    return res.json({ ok: true, refunded: true, balance: refunded.balance });
+  } catch (err) {
+    console.error('ZELOS LiveKit stream cancellation failed:', err?.message || err);
+    return res.status(500).json({ error: 'Could not cancel the stream setup.' });
+  }
+});
+
 router.post('/:streamId/end', requireAuth, async (req, res) => {
   try {
     const ended = await query("UPDATE private.live_match_streams SET status='ended',ended_at=NOW() WHERE id=$1 AND host_id=$2 AND status='active' RETURNING room_name", [req.params.streamId, req.user.id]);
