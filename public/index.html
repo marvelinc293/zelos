@@ -3078,8 +3078,9 @@ installGameImageFallbacks(document);
     let activeTheme={mode:'dark',accents:[...defaultAccents]};
     try{
       const saved=JSON.parse(localStorage.getItem(themePreferenceKey)||'null');
-      if(saved&&['dark','light'].includes(saved.mode)&&Array.isArray(saved.accents)&&saved.accents.length&&saved.accents.every(colour=>Object.prototype.hasOwnProperty.call(palette,colour))){
-        activeTheme={mode:saved.mode,accents:saved.accents};
+      if(saved&&['dark','light'].includes(saved.mode)&&Array.isArray(saved.accents)&&saved.accents.length>=3&&saved.accents.every(colour=>Object.prototype.hasOwnProperty.call(palette,colour))){
+        activeTheme={mode:saved.mode,accents:saved.accents.slice(0,3)};
+        localStorage.setItem(themePreferenceKey,JSON.stringify(activeTheme));
       }
     }catch{}
     setThemeControls(activeTheme.mode,activeTheme.accents);applyTheme(activeTheme.mode,activeTheme.accents);
