@@ -14,14 +14,16 @@ async function recordConfirmedChallengeOutcome(client, challenge, scoreA, scoreB
     const isDraw = !winnerId;
     await client.query(`
       INSERT INTO player_stats (user_id, game_id, wins, losses, draws, points, elo_rating)
-      VALUES ($1,$2,$3,$4,$5,0,100)
-      ON CONFLICT (user_id, game_id) DO UPDATE SET
-        wins = player_stats.wins + EXCLUDED.wins,
-        losses = player_stats.losses + EXCLUDED.losses,
-        draws = player_stats.draws + EXCLUDED.draws,
-        elo_rating = GREATEST(100, COALESCE(player_stats.elo_rating,100) +
-          CASE WHEN EXCLUDED.wins=1 THEN 10 WHEN EXCLUDED.draws=1 THEN 3 ELSE -5 END)
-    `, [userId, challenge.game_id, isWinner?1:0, winnerId&&!isWinner?1:0, isDraw?1:0]);
+      VALUES ($1,$2,0,0,0,0,1200) ON CONFLICT DO NOTHING
+    `, [userId, challenge.game_id]);
+    await client.query(`
+      UPDATE player_stats SET
+        wins = wins + $1, losses = losses + $2, draws = draws + $3,
+        elo_rating = GREATEST(100, COALESCE(elo_rating,1200) +
+          CASE WHEN $1=1 THEN 10 WHEN $3=1 THEN 3 ELSE -5 END),
+        updated_at = NOW()
+      WHERE user_id=$4 AND game_id=$5
+    `, [isWinner?1:0, winnerId&&!isWinner?1:0, isDraw?1:0, userId, challenge.game_id]);
   }
   if (winnerId) {
     await client.query(
