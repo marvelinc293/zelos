@@ -1302,7 +1302,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
 
     <section class="panel menu-section requires-auth" id="messagesPanel">
-      <div class="chat-heading"><div><h3>Messages</h3><p class="auth-note">Private conversations</p></div><div class="notification-actions"><button type="button" class="quiet-button" id="enableChatPushButton">Turn on message alerts</button><button type="button" class="quiet-button" id="newChatButton">New chat</button></div></div><p class="auth-note" id="chatPushStatus">Get a phone notification when someone messages you, even when ZELOS is in the background.</p>
+      <div class="chat-heading"><div><h3>Messages</h3><p class="auth-note">Private conversations</p></div><div class="notification-actions"><button type="button" class="quiet-button" id="newChatButton">New chat</button></div></div>
       <div class="chat-shell"><aside class="chat-sidebar">
         <form id="loadMessagesForm" class="chat-search"><input id="messageUsername" class="field-input" placeholder="Search username" required><button class="btn-gold" type="submit">Open</button></form>
         <div id="conversationList" class="conversation-list">No conversations yet.</div>
@@ -1329,7 +1329,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <section class="panel menu-section requires-auth" id="notificationsPanel">
       <div class="chat-heading"><div><h3>Notifications</h3><p class="auth-note">Tournament updates, match activity and new messages.</p></div></div>
       <div class="notification-actions">
-        <button type="button" class="btn-gold" id="enablePushButton">Enable push notifications</button>
         <button type="button" class="quiet-button" id="markAllNotificationsRead">Mark all as read</button>
       </div>
       <p class="auth-note" id="pushPermissionStatus">Push notifications require browser permission and a supported device/browser.</p>
@@ -1488,9 +1487,35 @@ installGameImageFallbacks(document);
     function setBadge(id,count){const el=document.getElementById(id);if(!el)return;const n=Math.max(0,Number(count)||0);el.textContent=n>99?'99+':String(n);el.hidden=n===0;}
     function updateUnreadBadges(){setBadge('menuUnreadBadge',state.unreadNotifications+state.unreadMessages);setBadge('notificationsUnreadBadge',state.unreadNotifications);setBadge('messagesUnreadBadge',state.unreadMessages);}
     async function refreshNotifications(){if(!state.user)return;try{const r=await api('/api/notifications');state.unreadNotifications=r.unread_notifications||0;state.unreadMessages=r.unread_messages||0;updateUnreadBadges();const list=document.getElementById('notificationList');if(list){list.innerHTML=(r.notifications||[]).map(n=>'<article class="notification-item '+(!n.read_at?'unread':'')+'" data-notification-id="'+safeText(n.id)+'"><strong>'+safeText(n.title)+'</strong><p>'+safeText(n.body||'')+'</p>'+(n.type==='user_challenge'&&!n.read_at&&n.data?.challenge_id?'<div class="notification-actions"><button type="button" class="btn-gold challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="accepted">Accept</button><button type="button" class="quiet-button challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="declined">Decline</button></div>':'')+'<small>'+new Date(n.created_at).toLocaleString()+'</small></article>').join('')||'<p class="auth-note">You have no notifications yet.</p>';list.querySelectorAll('.notification-item.unread').forEach(item=>item.addEventListener('click',async ev=>{if(ev.target.closest('.challenge-response'))return;try{await api('/api/notifications/'+encodeURIComponent(item.dataset.notificationId)+'/read',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}}));list.querySelectorAll('.challenge-response').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{const r=await api('/api/social/challenges/'+encodeURIComponent(btn.dataset.id)+'/respond',{method:'PATCH',body:JSON.stringify({decision:btn.dataset.decision})});const notification=btn.closest('.notification-item');if(notification?.dataset.notificationId)await api('/api/notifications/'+encodeURIComponent(notification.dataset.notificationId)+'/read',{method:'PATCH'});notify(r.challenge.status==='accepted'?'Challenge accepted and scheduled.':'Challenge declined.');await refreshNotifications();}catch(err){btn.disabled=false;notify(err.message,true);}}));}}catch(err){if(err.status!==401)console.warn('Notification refresh failed:',err.message);}}
-    async function enablePushNotifications(){try{if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){notify('Push notifications are not supported by this browser.',true);return;}const config=await api('/api/notifications/push-config');if(!config.configured||!config.public_key){notify('Push notifications are not configured on the server yet.',true);return;}const permission=await Notification.requestPermission();if(permission!=='granted'){document.getElementById('pushPermissionStatus').textContent='Browser notification permission was not granted.';return;}const registration=await navigator.serviceWorker.register('/sw.js');const encoded=config.public_key.replace(/-/g,'+').replace(/_/g,'/');const key=Uint8Array.from(atob(encoded.padEnd(Math.ceil(encoded.length/4)*4,'=')),ch=>ch.charCodeAt(0));let subscription=await registration.pushManager.getSubscription();if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await api('/api/notifications/push-subscriptions',{method:'POST',body:JSON.stringify({subscription:subscription.toJSON()})});document.getElementById('pushPermissionStatus').textContent='Push notifications are enabled on this device.';notify('Push notifications enabled.');}catch(err){notify(err.message||'Could not enable push notifications.',true);}}
-    document.getElementById('enablePushButton').addEventListener('click',enablePushNotifications);
-    document.getElementById('enableChatPushButton').addEventListener('click',async()=>{const status=document.getElementById('chatPushStatus');await enablePushNotifications();if(status)status.textContent=Notification.permission==='granted'?'Message alerts are enabled on this device.':'Allow notifications when your browser asks to receive message alerts.';});
+    let pushSetupPromise=null;
+    async function setupPushNotifications(askPermission=false){
+      if(pushSetupPromise)return pushSetupPromise;
+      pushSetupPromise=(async()=>{
+        try{
+          if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||!state.token)return false;
+          if(Notification.permission==='default'&&askPermission)await Notification.requestPermission();
+          if(Notification.permission!=='granted')return false;
+          const config=await api('/api/notifications/push-config');
+          if(!config.configured||!config.public_key){console.warn('ZELOS push notifications are not configured.');return false;}
+          const registration=await navigator.serviceWorker.register('/sw.js');
+          await navigator.serviceWorker.ready;
+          const encoded=config.public_key.replace(/-/g,'+').replace(/_/g,'/');
+          const key=Uint8Array.from(atob(encoded.padEnd(Math.ceil(encoded.length/4)*4,'=')),ch=>ch.charCodeAt(0));
+          let subscription=await registration.pushManager.getSubscription();
+          if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+          await api('/api/notifications/push-subscriptions',{method:'POST',body:JSON.stringify({subscription:subscription.toJSON()})});
+          return true;
+        }catch(err){console.warn('Automatic ZELOS notification setup failed:',err?.message||err);return false;}
+        finally{pushSetupPromise=null;}
+      })();
+      return pushSetupPromise;
+    }
+    document.addEventListener('click',function autoEnablePushAfterFirstTap(){
+      if(!state.token)return;
+      document.removeEventListener('click',autoEnablePushAfterFirstTap,true);
+      void setupPushNotifications(true);
+    },true);
+    if('Notification' in window&&Notification.permission==='granted')void setupPushNotifications(false);
     document.getElementById('markAllNotificationsRead').addEventListener('click',async()=>{try{await api('/api/notifications/read-all',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}});
     function renderHomeCarousels(){
       const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(new Date(b.promoted_until||0).getTime()>Date.now())-Number(new Date(a.promoted_until||0).getTime()>Date.now())||Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
@@ -2892,9 +2917,11 @@ installGameImageFallbacks(document);
         if(pc.remoteDescription)for(const item of remoteIce||[]){if(seenRemoteIce.has(item.id))continue;try{await pc.addIceCandidate(new RTCIceCandidate(item.candidate));seenRemoteIce.add(item.id);}catch(err){console.warn('Could not add call ICE candidate:',err.message);}}
       }catch(err){console.warn('Call signal polling failed:',err.message);}
     }
-    function beginDirectCallPolling(){if(callPollHandle)clearInterval(callPollHandle);pollDirectCall();callPollHandle=setInterval(pollDirectCall,1100);}
+    function beginDirectCallPolling(){if(callPollHandle)clearInterval(callPollHandle);pollDirectCall();callPollHandle=setInterval(pollDirectCall,650);}
+    let incomingCallCheckBusy=false;
     async function checkIncomingDirectCalls(){
-      if(activeDirectCall||incomingCallId||!state.token)return;
+      if(activeDirectCall||incomingCallId||!state.token||incomingCallCheckBusy)return;
+      incomingCallCheckBusy=true;
       try{
         const result=await api('/api/social/calls/incoming');
         const call=result.calls?.[0];if(!call||callSeenIds.has(call.id))return;
@@ -2903,6 +2930,7 @@ installGameImageFallbacks(document);
         document.getElementById('acceptZelosCallButton').onclick=()=>acceptDirectCall(call);
         document.getElementById('declineZelosCallButton').onclick=async()=>{await api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();};
       }catch(err){if(err.status!==401)console.warn('Incoming call check failed:',err.message);}
+      finally{incomingCallCheckBusy=false;}
     }
     const callSeenIds=new Set();
     document.getElementById('voiceCallButton').addEventListener('click',()=>startDirectCall('voice'));
@@ -2913,7 +2941,7 @@ installGameImageFallbacks(document);
     document.getElementById('stopCallScreenButton').addEventListener('click',stopCallScreenShare);
     document.getElementById('expandZelosCallButton').addEventListener('click',toggleCallFullscreen);
     document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){document.getElementById('zelosCallCard').classList.remove('call-fullscreen');callOverlay.classList.remove('call-fullscreen');document.getElementById('expandZelosCallButton').textContent='⛶ Full screen';}});
-    setInterval(checkIncomingDirectCalls,3000);
+    setInterval(checkIncomingDirectCalls,650);
 
     async function loadConversationList() {
       try {
