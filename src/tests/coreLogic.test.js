@@ -7,6 +7,7 @@ import {
   validatePlayerCapacity,
 } from '../lib/rules.js';
 import { parseGeminiRefereeResponse, runDeterministicChecks } from '../lib/aiReferee.js';
+import { normalizePlayerScore, resolveMatchByDeadline } from '../lib/matchService.js';
 
 test('Player limits enforce league range (2-256), tournament sizes, and hard cap 256', () => {
   assert.equal(validatePlayerCapacity('league', 2).valid, true);
@@ -143,4 +144,43 @@ test('Deterministic checks and Gemini Helium strict JSON parser enforce schema a
   assert.equal(guarded.status, 'disputed');
 
   assert.throws(() => parseGeminiRefereeResponse('not json'));
+});
+
+
+test('Mirrored player score submissions normalize to the same canonical match score', () => {
+  const playerA = normalizePlayerScore({ userId: 'A', playerAId: 'A', ownScore: 3, opponentScore: 1 });
+  const playerB = normalizePlayerScore({ userId: 'B', playerAId: 'A', ownScore: 1, opponentScore: 3 });
+  assert.deepEqual(playerA, { scoreA: 3, scoreB: 1 });
+  assert.deepEqual(playerB, { scoreA: 3, scoreB: 1 });
+});
+
+test('Tournament result deadlines never award an unverified or disputed result', () => {
+  const deadline = '2026-12-31T12:00:00Z';
+  const now = new Date('2026-12-31T12:01:00Z');
+  const a = { claimed_score_a: 3, claimed_score_b: 1 };
+  const b = { claimed_score_a: 3, claimed_score_b: 1 };
+  const confirmed = resolveMatchByDeadline({ submissionA: a, submissionB: b, playerAId: 'A', playerBId: 'B', deadline, now });
+  assert.equal(confirmed.status, 'completed');
+  assert.equal(confirmed.winner_id, 'A');
+
+  const disputed = resolveMatchByDeadline({
+    submissionA: a,
+    submissionB: { claimed_score_a: 4, claimed_score_b: 0 },
+    playerAId: 'A',
+    playerBId: 'B',
+    deadline,
+    now,
+  });
+  assert.equal(disputed.status, 'disputed');
+  assert.equal(disputed.winner_id, null);
+  assert.equal(disputed.score_a, null);
+  assert.equal(disputed.score_b, null);
+
+  const oneSubmission = resolveMatchByDeadline({ submissionA: a, submissionB: null, playerAId: 'A', playerBId: 'B', deadline, now });
+  assert.equal(oneSubmission.status, 'disputed');
+  assert.equal(oneSubmission.winner_id, null);
+
+  const noSubmissions = resolveMatchByDeadline({ submissionA: null, submissionB: null, playerAId: 'A', playerBId: 'B', deadline, now });
+  assert.equal(noSubmissions.status, 'disputed');
+  assert.equal(noSubmissions.winner_id, null);
 });
