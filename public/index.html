@@ -2757,7 +2757,9 @@ installGameImageFallbacks(document);
     const callOverlay=document.getElementById('zelosCallOverlay');
     function showCallOverlay(title,status,incoming=false){
       document.getElementById('zelosCallTitle').textContent=title;
-      document.getElementById('zelosCallStatus').textContent=status;
+      const statusNode=document.getElementById('zelosCallStatus');
+      statusNode.textContent=status;
+      if(!incoming&&/calling|connecting/i.test(status))statusNode.insertAdjacentHTML('beforeend','<span class="loading-dots" role="status" aria-label="Connecting"><i></i><i></i><i></i></span>');
       document.getElementById('zelosIncomingActions').hidden=!incoming;
       document.getElementById('zelosCallControls').hidden=incoming;
       callOverlay.hidden=false;
@@ -2797,6 +2799,9 @@ installGameImageFallbacks(document);
     }
     async function startDirectCall(callType){
       if(!activeMessageUsername||activeDirectCall)return;
+      const callButton=document.getElementById(callType==='video'?'videoCallButton':'voiceCallButton');
+      if(callButton?.getAttribute('aria-busy')==='true')return;
+      setButtonLoading(callButton,true);
       let startedCallId=null;
       try{
         showCallOverlay(callType==='video'?'Video call':'Voice call','Calling @'+activeMessageUsername+'…');
@@ -2816,9 +2821,12 @@ installGameImageFallbacks(document);
         beginDirectCallPolling();
         callConnectTimer=setTimeout(()=>{if(directCallPc&&directCallPc.connectionState!=='connected')document.getElementById('zelosCallStatus').textContent='Still connecting. If this does not connect, your network may require a TURN relay.';},25000);
       }catch(err){if(startedCallId)await api('/api/social/calls/'+encodeURIComponent(startedCallId),{method:'PATCH',body:JSON.stringify({action:'end'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not start call. Check camera and microphone permissions.',true);}
+      finally{setButtonLoading(callButton,false);}
     }
     async function acceptDirectCall(call){
       if(activeDirectCall)return;
+      const answerButton=document.getElementById('acceptZelosCallButton');
+      setButtonLoading(answerButton,true);
       try{
         stopCallRingtone();incomingCallId=null;
         directCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.call_type==='video'});
@@ -2833,6 +2841,7 @@ installGameImageFallbacks(document);
         beginDirectCallPolling();
         callConnectTimer=setTimeout(()=>{if(directCallPc&&directCallPc.connectionState!=='connected')document.getElementById('zelosCallStatus').textContent='Still connecting. If this does not connect, your network may require a TURN relay.';},25000);
       }catch(err){if(call?.id)api('/api/social/calls/'+encodeURIComponent(call.id),{method:'PATCH',body:JSON.stringify({action:'reject'})}).catch(()=>{});await cleanupDirectCall();notify(err.message||'Could not answer call. Check microphone/camera permissions.',true);}
+      finally{setButtonLoading(answerButton,false);}
     }
     async function toggleCallMute(){
       const tracks=directCallStream?.getAudioTracks()||[];if(!tracks.length)return;
@@ -2935,7 +2944,7 @@ installGameImageFallbacks(document);
     document.getElementById('stopCallScreenButton').addEventListener('click',stopCallScreenShare);
     document.getElementById('expandZelosCallButton').addEventListener('click',toggleCallFullscreen);
     document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){document.getElementById('zelosCallCard').classList.remove('call-fullscreen');callOverlay.classList.remove('call-fullscreen');document.getElementById('expandZelosCallButton').textContent='⛶ Full screen';}});
-    setInterval(checkIncomingDirectCalls,650);
+    setInterval(checkIncomingDirectCalls,1200);
 
     async function loadConversationList() {
       const list=document.getElementById('conversationList');
