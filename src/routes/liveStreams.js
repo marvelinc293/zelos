@@ -5,8 +5,9 @@ import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
-const configured = () => Boolean(process.env.LIVEKIT_URL && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
-const livekitApi = () => new LiveKitAPI({ host: String(process.env.LIVEKIT_URL || '').replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), apiKey: process.env.LIVEKIT_API_KEY, secret: process.env.LIVEKIT_API_SECRET });
+const livekitUrl = () => String(process.env.LIVEKIT_URL || '').replace(/^\\uFEFF/, '').trim();
+const configured = () => Boolean(livekitUrl() && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
+const livekitApi = () => new LiveKitAPI({ host: livekitUrl().replace(/^wss:/, 'https:').replace(/^ws:/, 'http:'), apiKey: process.env.LIVEKIT_API_KEY, secret: process.env.LIVEKIT_API_SECRET });
 const roomNameFor = (challengeId, streamId) => 'zelos-match-' + String(challengeId).replace(/[^a-zA-Z0-9-]/g, '') + '-' + streamId;
 
 // User-created ZELOS screen broadcasts. Public streams are listed; private streams require a share code.
@@ -40,7 +41,7 @@ router.post('/broadcasts', requireAuth, async (req,res)=>{
     if(created.error)return res.status(402).json({error:'You need at least 1 ZP to create a live broadcast.',balance:created.balance,required:1});
     const token=new AccessToken(process.env.LIVEKIT_API_KEY,process.env.LIVEKIT_API_SECRET,{identity:req.user.id,name:req.user.display_name||req.user.username,ttl:12*60*60});
     token.addGrant({roomJoin:true,room:created.stream.room_name,canPublish:true,canSubscribe:true});
-    return res.status(201).json({stream:created.stream,balance:created.balance,livekit_url:process.env.LIVEKIT_URL,token:await token.toJwt()});
+    return res.status(201).json({stream:created.stream,balance:created.balance,livekit_url:livekitUrl(),token:await token.toJwt()});
   }catch(err){console.error('ZELOS broadcast creation failed:',err?.message||err);return res.status(500).json({error:'Could not create the live broadcast.'});}
 });
 
@@ -79,7 +80,7 @@ router.get('/broadcasts/:id/token', requireAuth, async (req,res)=>{
       return res.status(403).json({error:'Enter the private stream access code to watch.'});
     const token=new AccessToken(process.env.LIVEKIT_API_KEY,process.env.LIVEKIT_API_SECRET,{identity:req.user.id,name:req.user.display_name||req.user.username,ttl:Math.max(60,Math.floor((new Date(stream.expires_at).getTime()-Date.now())/1000))});
     token.addGrant({roomJoin:true,room:stream.room_name,canPublish:stream.host_id===req.user.id,canSubscribe:true});
-    return res.json({livekit_url:process.env.LIVEKIT_URL,token:await token.toJwt(),stream});
+    return res.json({livekit_url:livekitUrl(),token:await token.toJwt(),stream});
   }catch(err){console.error('ZELOS broadcast token failed:',err?.message||err);return res.status(500).json({error:'Could not join this live stream.'});}
 });
 
@@ -151,7 +152,7 @@ router.post('/challenges/:id/start', requireAuth, async (req, res) => {
     }
     const token = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, { identity: req.user.id, name: req.user.display_name || req.user.username, ttl: started.stream.duration_minutes * 60 });
     token.addGrant({ roomJoin: true, room: started.stream.room_name, canPublish: true, canSubscribe: true });
-    return res.status(201).json({ stream: started.stream, balance: started.balance, livekit_url: process.env.LIVEKIT_URL, token: await token.toJwt(), publish: true });
+    return res.status(201).json({ stream: started.stream, balance: started.balance, livekit_url: livekitUrl(), token: await token.toJwt(), publish: true });
   } catch (err) { console.error('ZELOS LiveKit stream start failed:', err?.message || err); return res.status(500).json({ error: 'Could not start the match stream.' }); }
 });
 
@@ -173,7 +174,7 @@ router.get('/:streamId/token', requireAuth, async (req, res) => {
     const stream = found.rows[0]; if (!stream) return res.status(404).json({ error: 'This match stream has ended.' });
     const token = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, { identity: req.user.id, name: req.user.display_name || req.user.username, ttl: Math.max(60, Math.floor((new Date(stream.expires_at).getTime() - Date.now()) / 1000)) });
     token.addGrant({ roomJoin: true, room: stream.room_name, canPublish: stream.host_id === req.user.id, canSubscribe: true });
-    return res.json({ livekit_url: process.env.LIVEKIT_URL, token: await token.toJwt(), stream });
+    return res.json({ livekit_url: livekitUrl(), token: await token.toJwt(), stream });
   } catch (err) { console.error('ZELOS LiveKit viewer token failed:', err?.message || err); return res.status(500).json({ error: 'Could not join this match stream.' }); }
 });
 
