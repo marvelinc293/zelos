@@ -2561,7 +2561,7 @@ installGameImageFallbacks(document);
       if(!game)return [];
       const name=String(game.name||'').toLowerCase(),category=String(game.category||'').toLowerCase();
       if(category.includes('football')||name.includes('dls')||['nba 2k','madden nfl','mlb the show','tennis clash','rocket league'].some(x=>name.includes(x)))return [
-        ['single_match','Single match (1v1 or game-supported teams)'],['home_away_aggregate','Knockout tournament — First leg + Second leg (aggregate score)'],['league_table','League — Round-robin table'],['groups_knockout','League stage followed by knockout stage'],['single_elimination','Knockout tournament — Single-elimination bracket']];
+        ['single_match','Single match (1v1 or game-supported teams)'],['home_away_aggregate','Two-leg knockout tournament — First leg + Second leg'],['league_table','League — Round-robin table'],['groups_knockout','League stage followed by knockout stage'],['single_elimination','Knockout tournament — Single-elimination bracket']];
       if(['pubg','free fire','fortnite','apex','blood strike'].some(x=>name.includes(x)))return [
         ['br_solo','Battle Royale — Solo'],['br_duo','Battle Royale — Duo'],['br_squad','Battle Royale — Squad'],['br_multi_round','Multi-round placement and elimination points']];
       if(category.includes('battle royale')||['valorant','counter-strike','overwatch','call of duty'].some(x=>name.includes(x)))return [
