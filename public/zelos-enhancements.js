@@ -186,10 +186,15 @@
           if (zp) zp.textContent = Number(history.balance || 0).toLocaleString() + ' ZP';
         } catch (error) {
           const notice = document.getElementById('storeNotice');
-          if (error.status === 409 && error.message.includes('enough ZP')) {
-            notice.textContent = 'Insufficient ZP balance. Please top up your ZELOS Points to continue.';
+          if (error.status === 409 && (/enough ZP/i.test(error.message) || error.code === 'INSUFFICIENT_ZP')) {
+            const message = 'Insufficient ZP balance. You need more ZELOS Points to buy this item. Please top up your wallet and try again.';
+            notice.textContent = message;
+            notice.setAttribute('role', 'alert');
+            notice.style.cssText = 'display:block!important;margin:16px 0;padding:14px 16px;border:1px solid #e0a43a;border-radius:12px;background:#3a2a12;color:#ffe6b0;font-weight:800;font-size:14px;line-height:1.5';
+            notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
             const walletNotice = document.getElementById('walletPaymentNotice');
             if (walletNotice) walletNotice.textContent = 'Insufficient ZP balance for this purchase. Buy ZELOS Points below, then return to the Store.';
+            window.alert(message);
             const walletLink = document.querySelector('[data-target="walletPanel"]');
             if (walletLink) walletLink.click();
             else {
@@ -197,7 +202,7 @@
               document.getElementById('walletPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
           } else {
-            notice.textContent = error.message;
+            notice.textContent = error.message || 'The purchase could not be completed.';
           }
           button.disabled = false;
         }
