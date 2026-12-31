@@ -62,6 +62,21 @@
     .store-item h4{font-size:15px}.store-item p{font-size:12px;color:var(--text-secondary)}
     .store-item .btn-gold{width:100%;min-height:42px;height:auto;background:#7c3aed;color:#fff}
     .store-item .btn-gold:disabled{opacity:.55;cursor:not-allowed}
+    .store-category{margin-top:24px;padding-top:18px;border-top:1px solid rgba(167,139,250,.18)}
+    .store-category-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .store-category-heading h3{margin:5px 0;font-size:19px}.store-category-heading p{margin:0;color:#aeb8ca;font-size:12px;line-height:1.5}
+    .store-category-limit{flex:0 0 auto;padding:7px 10px;border:1px solid #5b4b82;border-radius:999px;background:#17152a;color:#dfd2ff;font-size:11px;font-weight:800}
+    .store-zp{display:inline-flex;align-items:center;gap:5px;color:#ffd34e}.store-zp img{width:19px;height:19px;object-fit:contain}
+    .store-coming-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+    .store-coming-card{min-width:0;padding:14px;border:1px dashed #4a4564;border-radius:14px;background:linear-gradient(145deg,#131b2a,#101522)}
+    .store-coming-card h4{margin:11px 0 5px}.store-coming-card p{min-height:36px;color:#aeb8ca;font-size:12px;line-height:1.5}
+    .store-coming-card>strong{display:block;margin-top:10px;color:#c9b9f5;font-size:11px}
+    .store-frame-demo,.store-animation-demo,.store-pet-demo{height:116px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle,#26314a,#090d16);color:#e6dcff;font-weight:900}
+    .store-frame-demo span{display:grid;place-items:center;width:76px;height:76px;border:4px solid #8b5cf6;border-radius:25px;box-shadow:0 0 0 5px #8b5cf633,0 0 24px #8b5cf699;font-size:9px;letter-spacing:.08em}
+    .store-frame-demo-gold span{border-color:#e8bd58;box-shadow:0 0 0 5px #e8bd5833,0 0 24px #e8bd5899}
+    .store-animation-demo{font-size:58px;color:#d8c8ff;text-shadow:0 0 24px #9b7cff}
+    .store-pet-demo{font-size:32px;letter-spacing:5px}
+    @media(max-width:480px){.store-category-heading{align-items:flex-start;flex-direction:column}.store-category-limit{align-self:flex-start}}
     .google-signin-slot{display:flex;justify-content:flex-start;align-items:center;direction:ltr;width:100%;min-height:44px;margin:8px 0 16px}
     .google-signin-slot iframe{max-width:100%}
     .google-signin-slot .google-unavailable{width:100%;padding:12px;border:1px solid #303747;border-radius:9px;text-align:center;color:#a8afbd;font-size:13px;background:#090d14}
@@ -102,7 +117,7 @@
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ item_key: button.dataset.storeKey })
           });
-          if (result.balance !== undefined) document.getElementById('storeZpBalance').textContent = Number(result.balance).toLocaleString() + ' ZP';
+          if (result.balance !== undefined) document.getElementById('storeZpBalance').innerHTML = '<span class="store-zp"><img src="/zp-coin.svg" alt=""> ' + Number(result.balance).toLocaleString() + ' ZP</span>';
           const notice = document.getElementById('storeNotice');
           notice.textContent = wasOwned ? 'Username colour equipped.' : 'Purchase successful. Your username colour is now active.';
           await loadStore();
