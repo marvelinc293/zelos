@@ -510,8 +510,8 @@ router.post('/challenges/:id/result', requireAuth, (req,res,next)=>{
       const scoreA=aligned?Number(a.score_challenger):null;
       const scoreB=aligned?Number(a.score_challenged):null;
       await client.query(`UPDATE user_challenges SET result_status=$1,result_score_challenger=$2,
-        result_score_challenged=$3,result_winner_id=$4,result_completed_at=CASE WHEN $1='completed' THEN NOW() ELSE NULL END,
-        updated_at=NOW() WHERE id=$5`,[nextStatus,scoreA,scoreB,winnerId,challenge.id]);
+        result_score_challenged=$3,result_winner_id=$4,result_completed_at=CASE WHEN $6::boolean THEN NOW() ELSE NULL END,
+        updated_at=NOW() WHERE id=$5`,[nextStatus,scoreA,scoreB,winnerId,challenge.id,aligned]);
       await client.query(`INSERT INTO challenge_result_audit(challenge_id,actor_id,action,previous_state,new_state,reason)
         VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6)`,[
         challenge.id,req.user.id,previous.rows[0]?'result_corrected':'result_submitted',
