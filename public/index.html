@@ -1351,7 +1351,7 @@ gameImageObserver.observe(document.body,{childList:true,subtree:true});
 installGameImageFallbacks(document);
     function setBadge(id,count){const el=document.getElementById(id);if(!el)return;const n=Math.max(0,Number(count)||0);el.textContent=n>99?'99+':String(n);el.hidden=n===0;}
     function updateUnreadBadges(){setBadge('menuUnreadBadge',state.unreadNotifications+state.unreadMessages);setBadge('notificationsUnreadBadge',state.unreadNotifications);setBadge('messagesUnreadBadge',state.unreadMessages);}
-    async function refreshNotifications(){if(!state.user)return;try{const r=await api('/api/notifications');state.unreadNotifications=r.unread_notifications||0;state.unreadMessages=r.unread_messages||0;updateUnreadBadges();const list=document.getElementById('notificationList');if(list){list.innerHTML=(r.notifications||[]).map(n=>'<article class="notification-item '+(!n.read_at?'unread':'')+'" data-notification-id="'+safeText(n.id)+'"><strong>'+safeText(n.title)+'</strong><p>'+safeText(n.body||'')+'</p>'+(n.type==='user_challenge'&&!n.read_at&&n.data?.challenge_id?'<div class="notification-actions"><button type="button" class="btn-gold challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="accepted">Accept</button><button type="button" class="quiet-button challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="declined">Decline</button></div>':'')+'<small>'+new Date(n.created_at).toLocaleString()+'</small></article>').join('')||'<p class="auth-note">You have no notifications yet.</p>';list.querySelectorAll('.notification-item.unread').forEach(item=>item.addEventListener('click',async ev=>{if(ev.target.closest('.challenge-response'))return;try{await api('/api/notifications/'+encodeURIComponent(item.dataset.notificationId)+'/read',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}}));list.querySelectorAll('.challenge-response').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{const r=await api('/api/social/challenges/'+encodeURIComponent(btn.dataset.id)+'/respond',{method:'PATCH',body:JSON.stringify({decision:btn.dataset.decision})});const notification=btn.closest('.notification-item');if(notification?.dataset.notificationId)await api('/api/notifications/'+encodeURIComponent(notification.dataset.notificationId)+'/read',{method:'PATCH'});notify(r.challenge.status==='accepted'?'Challenge accepted and scheduled.':'Challenge declined.');await refreshNotifications();}catch(err){btn.disabled=false;notify(err.message,true);}}));}}catch(err){if(err.status!==401)console.warn('Notification refresh failed:',err.message);}}
+    async function refreshNotifications(){if(!state.user)return;try{const r=await api('/api/notifications');state.unreadNotifications=r.unread_notifications||0;state.unreadMessages=r.unread_messages||0;updateUnreadBadges();const list=document.getElementById('notificationList');if(list){list.innerHTML=(r.notifications||[]).map(n=>'<article class="notification-item '+(!n.read_at?'unread':'')+'" data-notification-id="'+safeText(n.id)+'"><strong>'+safeText(n.title)+'</strong><p>'+safeText(n.body||'')+'</p>'+(n.type==='user_challenge'&&!n.read_at&&n.data?.challenge_id?'<div class="notification-actions"><button type="button" class="btn-gold challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="accepted">Accept</button><button type="button" class="quiet-button challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="declined">Decline</button></div>':'')+'<small>'+new Date(n.created_at).toLocaleString()+'</small></article>').join('')||'<p class="auth-note">You have no notifications yet.</p>';list.querySelectorAll('.notification-item').forEach(item=>item.addEventListener('click',async ev=>{if(ev.target.closest('.challenge-response'))return;const notice=(r.notifications||[]).find(n=>String(n.id)===String(item.dataset.notificationId));try{if(notice&&!notice.read_at)await api('/api/notifications/'+encodeURIComponent(item.dataset.notificationId)+'/read',{method:'PATCH'});if(notice?.type==='new_message'&&notice.data?.username){openChatWith(notice.data.username);return;}await refreshNotifications();}catch(err){notify(err.message,true);}}));list.querySelectorAll('.challenge-response').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{const r=await api('/api/social/challenges/'+encodeURIComponent(btn.dataset.id)+'/respond',{method:'PATCH',body:JSON.stringify({decision:btn.dataset.decision})});const notification=btn.closest('.notification-item');if(notification?.dataset.notificationId)await api('/api/notifications/'+encodeURIComponent(notification.dataset.notificationId)+'/read',{method:'PATCH'});notify(r.challenge.status==='accepted'?'Challenge accepted and scheduled.':'Challenge declined.');await refreshNotifications();}catch(err){btn.disabled=false;notify(err.message,true);}}));}}catch(err){if(err.status!==401)console.warn('Notification refresh failed:',err.message);}}
     let pushSetupPromise=null;
     async function setupPushNotifications(askPermission=false){
       if(pushSetupPromise)return pushSetupPromise;
@@ -1382,6 +1382,13 @@ installGameImageFallbacks(document);
     },true);
     if('Notification' in window&&Notification.permission==='granted')void setupPushNotifications(false);
     document.getElementById('markAllNotificationsRead').addEventListener('click',async()=>{try{await api('/api/notifications/read-all',{method:'PATCH'});await refreshNotifications();}catch(err){notify(err.message,true);}});
+    // Keep unread badges and conversation previews fresh while the app is open.
+    let chatListRefreshBusy=false,notificationRefreshBusy=false;
+    setInterval(()=>{
+      if(!state.user)return;
+      if(!chatListRefreshBusy){chatListRefreshBusy=true;void loadConversationList().finally(()=>{chatListRefreshBusy=false;});}
+      if(!notificationRefreshBusy){notificationRefreshBusy=true;void refreshNotifications().finally(()=>{notificationRefreshBusy=false;});}
+    },5000);
     function renderHomeCarousels(){
       const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(new Date(b.promoted_until||0).getTime()>Date.now())-Number(new Date(a.promoted_until||0).getTime()>Date.now())||Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
       const pageSize=3,totalPages=Math.max(1,Math.ceil(publicEvents.length/pageSize));featuredPage=Math.min(featuredPage,totalPages-1);
@@ -2382,14 +2389,16 @@ installGameImageFallbacks(document);
     });
 
     function openChatWith(username){
-      activeMessageUsername=String(username||'').trim();
+      activeMessageUsername=String(username||'').trim().replace(/^@/,'');
       if(!activeMessageUsername)return;
       document.getElementById('messageUsername').value=activeMessageUsername;
       navigateMenuPage('messagesPanel');
       document.getElementById('sendMessageForm').style.display='flex';
-      refreshMessages();
+      document.querySelector('.chat-shell').classList.add('chat-active');
+      void refreshMessages();
       if(window.zelosChatRefresh)clearInterval(window.zelosChatRefresh);
-      window.zelosChatRefresh=setInterval(refreshMessages,8000);
+      window.zelosChatRefresh=setInterval(()=>{if(activeMessageUsername&&document.querySelector('.chat-shell').classList.contains('chat-active'))void refreshMessages();},1800);
+      history.replaceState(null,'',location.pathname+'?chat='+encodeURIComponent(activeMessageUsername));
     }
     async function shareProfile(username){
       const url=location.origin+'/profile/'+encodeURIComponent(username);
@@ -2844,7 +2853,7 @@ installGameImageFallbacks(document);
         document.getElementById('conversationList').innerHTML = (result.conversations || []).map(c =>
           '<button type="button" class="conversation-item '+(Number(c.unread_count)>0?'has-unread':'')+'" data-username="' + c.username.replace(/[^a-z0-9_.-]/gi,'') + '"><img class="conversation-avatar" loading="lazy" decoding="async" src="'+safeText(c.avatar_url||'/default-avatar.svg')+'" alt="'+safeText(c.display_name||c.username)+' profile picture" onerror="this.onerror=null;this.src='/default-avatar.svg'"><span class="conversation-copy"><strong><span class="username-link" data-profile-username="'+safeText(c.username)+'">' + safeText(c.display_name||c.username) + '</span>'+(Number(c.unread_count)>0?'<span class="conversation-unread">'+Math.min(99,Number(c.unread_count))+'</span>':'')+'</strong><small>' + String(c.last_message || '').replace(/[&<>"]/g,'') + '</small></span></button>'
         ).join('') || '<p class="auth-note">No conversations yet. Search a username to start.</p>';
-        document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click', async () => { activeMessageUsername=btn.dataset.username; await refreshMessages(); document.getElementById('sendMessageForm').style.display='flex'; document.querySelector('.chat-shell').classList.add('chat-active'); }));
+        document.querySelectorAll('.conversation-item').forEach(btn => btn.addEventListener('click',()=>openChatWith(btn.dataset.username)));
       } catch(err) { notify(err.message,true); }
     }
     async function refreshMessages() {
@@ -2972,6 +2981,8 @@ installGameImageFallbacks(document);
       if(arenas?.textContent.includes('Loading')) arenas.innerHTML='<div class="carousel-empty">Game arenas are taking longer than expected. <button type="button" class="quiet-button" onclick="location.reload()">Retry</button></div>';
     }, 8000);
     init().then(()=>{
+      const requestedChat=new URLSearchParams(window.location.search).get('chat');
+      if(requestedChat&&state.user)openChatWith(requestedChat);
       const profileMatch=window.location.pathname.match(/^\/profile\/([A-Za-z0-9_]{3,32})\/?$/);
       if(profileMatch){
         document.getElementById('viewProfileUsername').value=profileMatch[1];
