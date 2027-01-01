@@ -144,6 +144,10 @@
     .toast.toast-success { background:rgba(20,105,61,.97)!important;border-color:#34d399!important;color:#ecfdf5!important; }
     .toast.toast-error { background:rgba(153,27,48,.97)!important;border-color:#fb7185!important;color:#fff1f2!important; }
     .toast.toast-pending { background:rgba(194,105,20,.97)!important;border-color:#fdba74!important;color:#fff7ed!important; }
+    #incomingNotificationBanner{position:fixed;top:0;left:0;right:0;z-index:2001;display:flex;align-items:center;justify-content:center;gap:12px;min-height:54px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;background:#c91524;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:14px;font-weight:800;letter-spacing:.1px;transform:translateY(-110%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .2s ease}
+    #incomingNotificationBanner.visible{transform:translateY(0);opacity:1;pointer-events:auto}
+    #incomingNotificationCount{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:#fff;color:#b51220;font-size:13px;font-weight:950;font-variant-numeric:tabular-nums}
+    #incomingNotificationBanner button{border:0;background:rgba(0,0,0,.16);color:#fff;border-radius:7px;padding:6px 9px;font-weight:800;cursor:pointer}
     .register-step[hidden],.register-step-actions [hidden]{display:none!important}
     .register-step-actions{display:flex;gap:10px}
     .register-step-actions button{flex:1}
@@ -1733,6 +1737,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
   <main class="container">
     <div id="toast" class="toast" role="status"></div>
+    <div id="incomingNotificationBanner" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"><span id="incomingNotificationCount">0</span><span id="incomingNotificationText">New ZELOS notifications</span><button type="button" id="dismissIncomingNotification" aria-label="Dismiss notification banner">×</button></div>
 
     <section class="home-feature-section home-page-part">
       <div class="home-section-heading"><div><span class="eyebrow">ZELOS SPOTLIGHT</span><h1>Top public tournaments & leagues</h1><p>Discover featured competitions and join the action.</p></div><button type="button" class="quiet-button" id="browseTournamentsBtn">Explore all</button></div>
@@ -2233,7 +2238,33 @@ gameImageObserver.observe(document.body,{childList:true,subtree:true});
 installGameImageFallbacks(document);
     function setBadge(id,count){const el=document.getElementById(id);if(!el)return;const n=Math.max(0,Number(count)||0);el.textContent=n>99?'99+':String(n);el.hidden=n===0;}
     function updateUnreadBadges(){setBadge('menuUnreadBadge',state.unreadNotifications+state.unreadMessages);setBadge('notificationsUnreadBadge',state.unreadNotifications);setBadge('messagesUnreadBadge',state.unreadMessages);}
-    async function refreshNotifications(){if(!state.user)return;try{const r=await api('/api/notifications');state.unreadNotifications=r.unread_notifications||0;state.unreadMessages=r.unread_messages||0;updateUnreadBadges();const list=document.getElementById('notificationList');if(list){list.innerHTML=(r.notifications||[]).map(n=>'<article class="notification-item '+(!n.read_at?'unread ':'')+(n.data?.outcome==='win'?'challenge-win':n.data?.outcome==='loss'?'challenge-loss':n.data?.outcome==='draw'?'challenge-draw':'')+'" data-notification-id="'+safeText(n.id)+'"><strong>'+safeText(n.title)+'</strong><p>'+safeText(n.body||'')+'</p>'+(n.type==='user_challenge'&&!n.read_at&&n.data?.challenge_id?'<div class="notification-actions"><button type="button" class="btn-gold challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="accepted">Accept</button><button type="button" class="quiet-button challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="declined">Decline</button></div>':'')+'<small>'+new Date(n.created_at).toLocaleString()+'</small></article>').join('')||'<p class="auth-note">You have no notifications yet.</p>';list.querySelectorAll('.notification-item').forEach(item=>item.addEventListener('click',async ev=>{if(ev.target.closest('.challenge-response'))return;const notice=(r.notifications||[]).find(n=>String(n.id)===String(item.dataset.notificationId));try{if(notice&&!notice.read_at)await api('/api/notifications/'+encodeURIComponent(item.dataset.notificationId)+'/read',{method:'PATCH'});if(notice?.type==='new_message'&&notice.data?.username){openChatWith(notice.data.username);return;}await refreshNotifications();}catch(err){notify(err.message,true);}}));list.querySelectorAll('.challenge-response').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{const r=await api('/api/social/challenges/'+encodeURIComponent(btn.dataset.id)+'/respond',{method:'PATCH',body:JSON.stringify({decision:btn.dataset.decision})});const notification=btn.closest('.notification-item');if(notification?.dataset.notificationId)await api('/api/notifications/'+encodeURIComponent(notification.dataset.notificationId)+'/read',{method:'PATCH'});notify(r.challenge.status==='accepted'?'Challenge accepted and scheduled.':'Challenge declined.');await refreshNotifications();}catch(err){btn.disabled=false;notify(err.message,true);}}));}}catch(err){if(err.status!==401)console.warn('Notification refresh failed:',err.message);}}
+    let lastKnownUnreadTotal=null,incomingNotificationCount=0,incomingNotificationTimer=null;
+    function showIncomingNotificationBanner(count){
+      const banner=document.getElementById('incomingNotificationBanner');
+      const countNode=document.getElementById('incomingNotificationCount');
+      const textNode=document.getElementById('incomingNotificationText');
+      if(!banner||!countNode||!textNode||count<=0)return;
+      incomingNotificationCount+=count;
+      countNode.textContent=incomingNotificationCount>99?'99+':String(incomingNotificationCount);
+      textNode.textContent=incomingNotificationCount===1?'new ZELOS notification':'new ZELOS notifications';
+      banner.classList.add('visible');
+      banner.setAttribute('aria-hidden','false');
+      clearTimeout(incomingNotificationTimer);
+      incomingNotificationTimer=setTimeout(()=>{
+        banner.classList.remove('visible');
+        banner.setAttribute('aria-hidden','true');
+        incomingNotificationCount=0;
+      },5000);
+    }
+    document.getElementById('dismissIncomingNotification')?.addEventListener('click',()=>{
+      const banner=document.getElementById('incomingNotificationBanner');
+      if(!banner)return;
+      clearTimeout(incomingNotificationTimer);
+      banner.classList.remove('visible');
+      banner.setAttribute('aria-hidden','true');
+      incomingNotificationCount=0;
+    });
+    async function refreshNotifications(){if(!state.user)return;try{const r=await api('/api/notifications');const nextUnreadTotal=(Number(r.unread_notifications)||0)+(Number(r.unread_messages)||0);if(lastKnownUnreadTotal!==null&&nextUnreadTotal>lastKnownUnreadTotal)showIncomingNotificationBanner(nextUnreadTotal-lastKnownUnreadTotal);lastKnownUnreadTotal=nextUnreadTotal;state.unreadNotifications=r.unread_notifications||0;state.unreadMessages=r.unread_messages||0;updateUnreadBadges();const list=document.getElementById('notificationList');if(list){list.innerHTML=(r.notifications||[]).map(n=>'<article class="notification-item '+(!n.read_at?'unread ':'')+(n.data?.outcome==='win'?'challenge-win':n.data?.outcome==='loss'?'challenge-loss':n.data?.outcome==='draw'?'challenge-draw':'')+'" data-notification-id="'+safeText(n.id)+'"><strong>'+safeText(n.title)+'</strong><p>'+safeText(n.body||'')+'</p>'+(n.type==='user_challenge'&&!n.read_at&&n.data?.challenge_id?'<div class="notification-actions"><button type="button" class="btn-gold challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="accepted">Accept</button><button type="button" class="quiet-button challenge-response" data-id="'+safeText(n.data.challenge_id)+'" data-decision="declined">Decline</button></div>':'')+'<small>'+new Date(n.created_at).toLocaleString()+'</small></article>').join('')||'<p class="auth-note">You have no notifications yet.</p>';list.querySelectorAll('.notification-item').forEach(item=>item.addEventListener('click',async ev=>{if(ev.target.closest('.challenge-response'))return;const notice=(r.notifications||[]).find(n=>String(n.id)===String(item.dataset.notificationId));try{if(notice&&!notice.read_at)await api('/api/notifications/'+encodeURIComponent(item.dataset.notificationId)+'/read',{method:'PATCH'});if(notice?.type==='new_message'&&notice.data?.username){openChatWith(notice.data.username);return;}await refreshNotifications();}catch(err){notify(err.message,true);}}));list.querySelectorAll('.challenge-response').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;try{const r=await api('/api/social/challenges/'+encodeURIComponent(btn.dataset.id)+'/respond',{method:'PATCH',body:JSON.stringify({decision:btn.dataset.decision})});const notification=btn.closest('.notification-item');if(notification?.dataset.notificationId)await api('/api/notifications/'+encodeURIComponent(notification.dataset.notificationId)+'/read',{method:'PATCH'});notify(r.challenge.status==='accepted'?'Challenge accepted and scheduled.':'Challenge declined.');await refreshNotifications();}catch(err){btn.disabled=false;notify(err.message,true);}}));}}catch(err){if(err.status!==401)console.warn('Notification refresh failed:',err.message);}}
     let pushSetupPromise=null;
     async function setupPushNotifications(askPermission=false){
       if(pushSetupPromise)return pushSetupPromise;
