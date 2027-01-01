@@ -350,7 +350,16 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         mainHandler.removeCallbacks(dismissSplashRunnable)
         logoPulse?.cancel()
-        lifecycleScope.launch { try { liveRoom?.disconnect() } catch (_: Exception) {}; stopService(Intent(this@MainActivity, ScreenShareForegroundService::class.java)) }
+        lifecycleScope.launch {
+            try {
+                val audioTrack = liveRoom?.localParticipant?.getTrackPublication(Track.Source.MICROPHONE)?.track as? LocalAudioTrack
+                audioTrack?.setAudioBufferCallback(null)
+                screenAudioCapturer?.releaseAudioResources()
+                screenAudioCapturer = null
+                liveRoom?.disconnect()
+            } catch (_: Exception) {}
+            stopService(Intent(this@MainActivity, ScreenShareForegroundService::class.java))
+        }
         pendingWebPermissionRequest?.deny()
         pendingWebPermissionRequest = null
         if (::webView.isInitialized) {
