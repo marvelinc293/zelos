@@ -1697,6 +1697,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       #messagesPanel .chat-call-actions button{width:34px!important;height:34px!important;min-width:34px!important}
     }
     #messagesPanel.chat-open>.chat-heading{display:none!important}
+
+    .event-list-card-promoted{border:1px solid rgba(245,190,65,.72)!important;box-shadow:0 12px 36px rgba(245,158,11,.12)}
+    .event-promoted-ribbon{position:absolute;z-index:3;top:12px;right:12px;padding:7px 11px;border-radius:7px;background:linear-gradient(135deg,#f8d66d,#b7791f);color:#211607;font-size:10px;font-weight:950;letter-spacing:.8px;box-shadow:0 5px 16px #0008}
+    .prize-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+    .podium-place{min-height:126px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 8px;border-radius:12px;border:1px solid #ffffff25;text-align:center;color:#171717;box-shadow:0 8px 20px #0003}
+    .podium-place.first{background:linear-gradient(150deg,#ffe58a,#d6a52e 70%,#a86f12);border-color:#ffe9a4}
+    .podium-place.second{background:linear-gradient(150deg,#f5f7fa,#b8c0cc 70%,#7d8795);border-color:#eef2f6}
+    .podium-place.third{background:linear-gradient(150deg,#f1b47d,#bd7540 70%,#82451f);border-color:#ffd0a5}
+    .podium-medal{font-size:29px;line-height:1}.podium-place strong{font-size:13px;font-weight:950}.podium-place small{font-size:13px;font-weight:900}
+    .spectator-follow #spectateTournamentButton{display:inline-flex;align-items:center;gap:8px}
+    @media(max-width:480px){.prize-podium{gap:6px}.podium-place{min-height:112px;padding:10px 4px}.podium-place strong,.podium-place small{font-size:11px}}
 </style>
 </head>
 <body>
@@ -1794,6 +1805,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <h3 style="grid-column:1/-1;">Register your team</h3>
         <label class="auth-field"><span>Team name</span><input name="team_name" class="field-input" maxlength="64" required></label>
         <label class="auth-field"><span>Team logo (one image)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+        <label class="auth-field"><span>WhatsApp number (optional)</span><input name="whatsapp_number" class="field-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="+234…"></label>
         <button class="btn-gold" type="submit">Join tournament</button>
       </form>
     </section>
@@ -2361,7 +2373,9 @@ installGameImageFallbacks(document);
     function renderEvents() {
       const grid=document.getElementById('eventsGrid');
       let list=[...state.events];
-      if(activeTournamentCategory==='latest') list.sort((a,b)=>new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
+      const isPromoted=ev=>Boolean(ev.promoted_until&&new Date(ev.promoted_until).getTime()>Date.now());
+      list.sort((a,b)=>Number(isPromoted(b))-Number(isPromoted(a)));
+      if(activeTournamentCategory==='latest') list.sort((a,b)=>Number(isPromoted(b))-Number(isPromoted(a))||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
       if(activeTournamentCategory==='searched') list.sort((a,b)=>(b.search_count||0)-(a.search_count||0));
       if(activeTournamentCategory==='income') list.sort((a,b)=>(b.estimated_income||0)-(a.estimated_income||0));
       if(activeTournamentCategory==='top') list.sort((a,b)=>(b.tier_rank||0)-(a.tier_rank||0)||(Number(b.is_featured)-Number(a.is_featured)));
@@ -2375,14 +2389,14 @@ installGameImageFallbacks(document);
         const unit=ev.prize_mode==='custom'?eventCurrency:' ZP';
         const rewardMarkup=['1st','2nd','3rd'].map((place,i)=>'<div class="event-reward-place"><span>'+place+'</span><strong>'+(ev.prize_mode==='custom'?localMoneyFromNgn(values[i]):values[i]+unit)+'</strong></div>').join('');
         const tournamentImage=ev.image_url||game?.cover_asset||asset;
-        return '<article class="card event-list-card"><div class="event-card-media"><img src="'+safeText(tournamentImage)+'" alt="'+safeText(ev.title)+' tournament image" loading="lazy"><span class="event-card-game-icon"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' game icon"></span></div>'+
+        return '<article class="card event-list-card '+(isPromoted(ev)?'event-list-card-promoted':'')+'"><div class="event-card-media"><img src="'+safeText(tournamentImage)+'" alt="'+safeText(ev.title)+' tournament image" loading="lazy"><span class="event-card-game-icon"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' game icon"></span>'+(isPromoted(ev)?'<span class="event-promoted-ribbon">✦ PROMOTED</span>':'')+'</div>'+
           '<div class="event-card-rewards"><div class="event-card-rewards-title">REWARD BREAKDOWN</div>'+rewardMarkup+'</div>'+
           '<div class="card-top"><span class="event-state">'+safeText(status)+'</span><h3 class="card-title">'+safeText(ev.title)+'</h3>'+
           '<div class="event-card-game-label"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' icon"><span>'+safeText(ev.game_name)+'</span></div>'+
           '<div class="card-meta">Hosted by @'+safeText(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div>'+
           '<div class="card-meta">'+safeText(ev.competition_format?.label||'Competition format pending')+'</div>'+(ev.game_type?'<div class="card-meta">Game mode: '+safeText(ev.game_type)+'</div>':'')+'</div>'+
           '<div class="card-body"><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_zp_fee||0)>0?Number(ev.entry_zp_fee)+' ZP entry fee':(Number(ev.entry_fee||0)===0?'Free':'Entry fee '+localMoneyFromNgn(ev.entry_fee)))+'</div>'+
-          '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">View tournament</button></div></article>';
+          '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">Explore event</button></div></article>';
       }).join('');
       grid.querySelectorAll('.details-btn').forEach(btn=>btn.addEventListener('click',()=>openEventDetails(btn.dataset.id)));
     }
@@ -2392,12 +2406,12 @@ installGameImageFallbacks(document);
         const ev=result.event;window.activeEventRewardType=ev.reward_type||'non_monetary';const safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
          const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[5,3,2];
          const unit=ev.prize_mode==='custom'?eventCurrency:'ZELOS Points';
-         const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?localMoneyFromNgn(values[i]):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: '+localMoneyFromNgn(ev.prize_total||0)+'</strong>':'');
+         const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+['🥇','🥈','🥉'][i]+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?localMoneyFromNgn(values[i]):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: '+localMoneyFromNgn(ev.prize_total||0)+'</strong>':'');
          const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&ev.reward_type!=='monetary'&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
          const canFinalizeEarly=state.user&&state.user.id===ev.host_id&&ev.event_type==='league'&&ev.status==='live'&&ev.prize_mode!=='custom'&&result.matches?.length>0&&result.matches.every(m=>['completed','draw'].includes(m.status));
          const timerMarkup='<div class="event-timer" id="eventTimer" data-start="'+safe(ev.actual_started_at||ev.starts_at||'')+'" data-end="'+safe(ev.ends_at||'')+'" data-status="'+safe(ev.status)+'" data-capacity="'+Number(ev.max_players||0)+'" data-joined="'+result.participants.length+'"></div>';
         const eventEntryLabel=ev.reward_type==='monetary'?'Monetary entry fee: '+localMoneyFromNgn(ev.entry_fee||0)+' per participant':'Entry fee: '+Number(ev.entry_zp_fee||0)+' ZP per participant';
-        document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover&v=8')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p><span class="game-name-with-icon"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||ev.game_icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' icon">'+safe(ev.game_name)+'</span> · Hosted by <button type="button" class="username-link" data-profile-username="'+safe(ev.host_username)+'">@'+safe(ev.host_username)+'</button></p></div></div></div>'+(ev.game_type?'<p class="auth-note">Game mode: <strong>'+safe(ev.game_type)+'</strong></p>':'')+'<p class="auth-note">'+eventEntryLabel+'</p><div class="spectator-follow" id="spectatorFollowControl"><button type="button" class="quiet-button" id="spectateTournamentButton">Follow as spectator</button><small id="spectatorFollowStatus">Follow this public tournament without registering or paying an entry fee.</small></div><h3>Winner prizes</h3>'+prize+timerMarkup+
+        document.getElementById('eventDetailsContent').innerHTML='<div class="event-game-hero"><img class="event-game-cover" src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.cover_asset||'/api/games/art/'+(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.slug||'zelos')+'?type=cover&v=8')+'" alt="'+safe(ev.game_name)+' cover"><div class="event-game-heading"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' logo"><div><h2>'+safe(ev.title)+'</h2><p><span class="game-name-with-icon"><img src="'+safe(state.games.find(g=>Number(g.id)===Number(ev.game_id))?.icon_asset||ev.game_icon_asset||'/default-game.svg')+'" alt="'+safe(ev.game_name)+' icon">'+safe(ev.game_name)+'</span> · Hosted by <button type="button" class="username-link" data-profile-username="'+safe(ev.host_username)+'">@'+safe(ev.host_username)+'</button></p></div></div></div>'+(ev.game_type?'<p class="auth-note">Game mode: <strong>'+safe(ev.game_type)+'</strong></p>':'')+'<p class="auth-note">'+eventEntryLabel+'</p><div class="spectator-follow" id="spectatorFollowControl"><button type="button" class="quiet-button" id="spectateTournamentButton"><span aria-hidden="true">♙🎧</span> Spectate tournament</button><small id="spectatorFollowStatus">Follow this public tournament without registering or paying an entry fee.</small></div><h3>Winner prizes</h3>'+prize+timerMarkup+
           '<h3 style="margin-top:18px;">Joined teams ('+result.participants.length+'/'+ev.max_players+')</h3>'+
            '<div class="participant-list">'+result.participants.map(p=>'<div class="participant-row"><img src="'+safe(p.team_logo_url||p.avatar_url||'/default-avatar.svg')+'" alt=""><span><strong>'+safe(p.team_name||p.display_name)+'</strong><small><button type="button" class="username-link" data-profile-username="'+safe(p.username)+'">@'+safe(p.username)+'</button></small></span></div>').join('')+'</div>'+
            (canFinalizeEarly?'<button type="button" class="btn-gold" id="finalizeEarlyLeagueButton" style="margin:14px 0;">Finalize completed league and award ZELOS Points</button>':'')+
@@ -2527,8 +2541,8 @@ installGameImageFallbacks(document);
          });
         const form=document.getElementById('teamJoinForm');
         const registrationFull=result.participants.length>=Number(ev.max_players||0);const registrationExpired=Date.now()>new Date(ev.registration_deadline).getTime();form.hidden=!state.user || ev.status!=='open' || registrationFull || registrationExpired || ev.reward_type==='monetary';const registrationNotice=document.getElementById('registrationCapacityNotice');if(registrationNotice)registrationNotice.remove();if(registrationFull||registrationExpired||ev.status!=='open'||ev.reward_type==='monetary'){const note=document.createElement('p');note.id='registrationCapacityNotice';note.className='auth-note';note.textContent=ev.reward_type==='monetary'?'Monetary registration checkout is not available yet. No payment or registration can be made until secure checkout is enabled.':registrationFull?'Registration closed — capacity reached ('+result.participants.length+'/'+ev.max_players+').':registrationExpired?'Registration closed — the registration deadline has passed.':'Registration is closed for this tournament.';document.getElementById('eventDetailsContent').appendChild(note);}
+        navigateMenuPage('eventDetailsPanel');
         document.getElementById('eventDetailsPanel').classList.add('is-open');
-        document.getElementById('eventDetailsPanel').scrollIntoView({behavior:'smooth'});
       } catch(err){notify(err.message,true);}
     }
     document.getElementById('closeEventDetails').addEventListener('click',()=>{document.getElementById('eventDetailsPanel').classList.remove('is-open');if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);if(window.zelosMatchRefresh)clearInterval(window.zelosMatchRefresh);});
