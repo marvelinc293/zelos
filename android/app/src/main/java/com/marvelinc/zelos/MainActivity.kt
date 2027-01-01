@@ -89,6 +89,24 @@ class MainActivity : AppCompatActivity() {
         // to read the user-selected content URI for HTML file inputs to work.
         webView.settings.allowContentAccess = true
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val requested = request.resources.filter {
+                        it == PermissionRequest.RESOURCE_AUDIO_CAPTURE || it == PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                    }.toTypedArray()
+                    if (requested.isEmpty()) { request.deny(); return@runOnUiThread }
+                    val needed = mutableListOf<String>()
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in requested && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.RECORD_AUDIO)
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in requested && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.CAMERA)
+                    if (needed.isEmpty()) request.grant(requested)
+                    else {
+                        pendingWebPermissionRequest?.deny()
+                        pendingWebPermissionRequest = request
+                        pendingWebPermissionResources = requested
+                        webMediaPermissionLauncher.launch(needed.toTypedArray())
+                    }
+                }
+            }
             override fun onShowFileChooser(
                 webView: WebView,
                 filePathCallback: ValueCallback<Array<Uri>>,
@@ -285,6 +303,8 @@ class MainActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(dismissSplashRunnable)
         logoPulse?.cancel()
         lifecycleScope.launch { try { liveRoom?.disconnect() } catch (_: Exception) {}; stopService(Intent(this@MainActivity, ScreenShareForegroundService::class.java)) }
+        pendingWebPermissionRequest?.deny()
+        pendingWebPermissionRequest = null
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("ZelosAndroidScreenShare")
             webView.destroy()
