@@ -3158,7 +3158,26 @@ installGameImageFallbacks(document);
             const data=await api('/api/live-streams/'+encodeURIComponent(button.dataset.streamId)+'/token');
             const room=new lk.Room({adaptiveStream:true,dynacast:true});
             const container=document.getElementById('watch-stream-'+button.dataset.streamId);
-            room.on(lk.RoomEvent.TrackSubscribed,(track)=>{const media=track.attach();media.style.width='100%';media.style.maxHeight='420px';media.style.objectFit='contain';media.style.background='#000';container.appendChild(media);});
+            const expand=document.createElement('button');expand.type='button';expand.className='quiet-button';expand.textContent='⛶ Maximize screen';expand.setAttribute('aria-label','Maximize screen');
+            expand.addEventListener('click',async()=>{
+              const expanded=container.classList.toggle('broadcast-expanded');
+              if(expanded&&container.requestFullscreen){try{await container.requestFullscreen();}catch{}}
+              else if(!expanded&&document.fullscreenElement===container){try{await document.exitFullscreen();}catch{}}
+              expand.textContent=expanded?'↙ Minimize screen':'⛶ Maximize screen';
+            });
+            container.appendChild(expand);
+            document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&container.isConnected){container.classList.remove('broadcast-expanded');expand.textContent='⛶ Maximize screen';}});
+            room.on(lk.RoomEvent.TrackSubscribed,(track)=>{
+              const media=track.attach();media.autoplay=true;media.playsInline=true;
+              if(track.kind==='audio'){
+                media.style.position='absolute';media.style.width='1px';media.style.height='1px';media.style.opacity='0';media.style.pointerEvents='none';
+                media.setAttribute('aria-label','Live match audio');container.appendChild(media);
+                void media.play().catch(()=>{const hint=document.createElement('p');hint.className='auth-note';hint.textContent='Audio is connected. Tap the stream to start sound.';container.appendChild(hint);container.addEventListener('click',()=>void media.play().catch(()=>{}),{once:true});});
+              }else{
+                media.style.display='block';media.style.width='100%';media.style.maxHeight='calc(100dvh - 120px)';media.style.objectFit='contain';media.style.background='#000';
+                container.appendChild(media);void media.play().catch(()=>{media.controls=true;});
+              }
+            });
             await room.connect(data.livekit_url,data.token);
             button.textContent='Watching live';
             button.disabled=true;
