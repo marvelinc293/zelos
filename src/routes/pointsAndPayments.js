@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { paymentGateway } from '../adapters/paymentGateway.js';
+import { createNotification, deliverPush } from '../lib/notifications.js';
 
 const router = express.Router();
 const ZP_PRICE_NGN = 55;
@@ -51,7 +52,22 @@ async function settleFlutterwavePayment(reference, verified) {
       'INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)',
       [tx.reference_id, points, 'Flutterwave purchase: ' + points + ' ZP']
     );
-    return { alreadyProcessed: false, points };
+    const notificationTitle = 'ZP payment confirmed';
+    const notificationBody = 'Your payment of ₦' + baseAmount.toLocaleString('en-NG') +
+      ' has been confirmed. ' + points + ' ZP has been added to your wallet.';
+    await createNotification(client, tx.reference_id, {
+      type: 'payment_confirmed',
+      title: notificationTitle,
+      body: notificationBody,
+      data: { payment_reference: reference, points_credited: points, amount_ngn: baseAmount },
+      dedupeKey: 'payment-confirmed:' + reference,
+    });
+    return {
+      alreadyProcessed: false,
+      points,
+      userId: tx.reference_id,
+      push: { title: notificationTitle, body: notificationBody, url: '/?notifications', tag: 'payment-confirmed-' + reference },
+    };
   });
 }
 
@@ -149,6 +165,9 @@ router.get('/payments/verify', async (req, res) => {
     if (!/^zelos_[a-f0-9]{32}$/i.test(reference)) return res.status(400).json({ error: 'Invalid payment reference.' });
     const verified = await paymentGateway.verifyTransaction(reference);
     const settled = await settleFlutterwavePayment(reference, verified);
+    if (!settled.alreadyProcessed && settled.userId && settled.push) {
+      await deliverPush(settled.userId, settled.push).catch(() => null);
+    }
     return res.json({ ok: true, status: 'confirmed', points_credited: settled.points, already_processed: settled.alreadyProcessed });
   } catch (err) {
     const status = err.message === 'TX_NOT_FOUND' ? 404 : 400;
@@ -164,7 +183,10 @@ router.post('/payments/webhook', async (req, res) => {
     const payload = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body || '{}'));
     if (payload.event !== 'charge.completed' || !payload.data?.tx_ref) return res.json({ received: true });
     const verified = await paymentGateway.verifyTransaction(String(payload.data.tx_ref));
-    await settleFlutterwavePayment(String(payload.data.tx_ref), verified);
+    const settled = await settleFlutterwavePayment(String(payload.data.tx_ref), verified);
+    if (!settled.alreadyProcessed && settled.userId && settled.push) {
+      await deliverPush(settled.userId, settled.push).catch(() => null);
+    }
     return res.json({ received: true, processed: true });
   } catch (err) {
     if (err.message === 'TX_NOT_FOUND') return res.status(404).json({ error: 'Payment reference not found.' });
