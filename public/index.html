@@ -2381,6 +2381,7 @@ installGameImageFallbacks(document);
       if(activeTournamentCategory==='top') list.sort((a,b)=>(b.tier_rank||0)-(a.tier_rank||0)||(Number(b.is_featured)-Number(a.is_featured)));
       if(activeTournamentCategory==='free') list=list.filter(ev=>Number(ev.entry_fee||0)===0);
       if(activeTournamentCategory==='live') list=list.filter(ev=>ev.status==='live'||ev.has_live_stream);
+      list.sort((a,b)=>Number(isPromoted(b))-Number(isPromoted(a)));
       if(!list.length){grid.innerHTML='<div class="panel" style="grid-column:1/-1;">No tournaments in this category yet.</div>';return;}
       grid.innerHTML=list.map(ev=>{
         const status=String(ev.status||'open').toUpperCase();
@@ -2545,7 +2546,7 @@ installGameImageFallbacks(document);
         document.getElementById('eventDetailsPanel').classList.add('is-open');
       } catch(err){notify(err.message,true);}
     }
-    document.getElementById('closeEventDetails').addEventListener('click',()=>{document.getElementById('eventDetailsPanel').classList.remove('is-open');if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);if(window.zelosMatchRefresh)clearInterval(window.zelosMatchRefresh);});
+    document.getElementById('closeEventDetails').addEventListener('click',()=>{document.getElementById('eventDetailsPanel').classList.remove('is-open');if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);if(window.zelosMatchRefresh)clearInterval(window.zelosMatchRefresh);navigateMenuPage('eventsGrid');});
     document.getElementById('teamJoinForm').addEventListener('submit',async e=>{
       e.preventDefault();if(!state.user){openAuth('login');return;}
       try{const fd=new FormData(e.target);if(window.activeEventRewardType==='monetary'&&!confirm('NO REFUNDS: monetary event registration fees are non-refundable, except where legally required. Permanent player and event records will be retained. Continue?'))return;fd.set('no_refund_ack',window.activeEventRewardType==='monetary'?'true':'false');await api('/api/events/'+encodeURIComponent(activeEventForJoin)+'/register',{method:'POST',body:fd});notify('Your team has joined the tournament.');e.target.reset();await openEventDetails(activeEventForJoin);await init();}
