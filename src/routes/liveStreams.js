@@ -147,7 +147,7 @@ router.post('/broadcasts/:id/published', requireAuth, async (req,res)=>{
       const hasScreenVideo=tracks.some(track=>{
         const source=String(track.source??'').toUpperCase();
         const type=String(track.type??'').toUpperCase();
-        return source==='2'||source.includes('SCREEN_SHARE')||(type==='1'||type.includes('VIDEO'));
+        return source==='3'||source.includes('SCREEN_SHARE')||(type==='1'||type.includes('VIDEO'));
       });
       if(hasScreenVideo){
         const saved=await query("UPDATE private.live_broadcasts SET published_at=COALESCE(published_at,NOW()) WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW() RETURNING id",[req.params.id,req.user.id]);
