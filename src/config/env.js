@@ -23,7 +23,7 @@ export const env = {
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiHeliumModel: process.env.GEMINI_HELIUM_MODEL || 'gemini-3.8-flash',
-  paymentGatewayProvider: process.env.PAYMENT_GATEWAY_PROVIDER || 'disabled',
+  paymentGatewayProvider: process.env.PAYMENT_GATEWAY_PROVIDER || 'disabled', // set to flutterwave for Flutterwave test/live mode
   paymentGatewayPublicKey: process.env.PAYMENT_GATEWAY_PUBLIC_KEY || '',
   paymentGatewaySecretKey: process.env.PAYMENT_GATEWAY_SECRET_KEY || '',
   paymentGatewayWebhookSecret: process.env.PAYMENT_GATEWAY_WEBHOOK_SECRET || '',
