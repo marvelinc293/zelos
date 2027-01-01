@@ -4302,8 +4302,8 @@ installGameImageFallbacks(document);
         if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
         if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
         const baseMessage=err.message||'Could not create your live stream.';
-        status.textContent=!nativeShare&&/screen|capture|share|livekit|track|publish|video/i.test(baseMessage)
-          ?baseMessage+' If you are using ZELOS in a web browser and the site or screen is not being captured correctly, download and use the ZELOS app to stream. App-based streaming support can be configured further later.'
+        status.textContent=!nativeShare
+          ?baseMessage+' Web-browser screen sharing may not work on every device or website. If streaming does not start or the site/screen is not captured correctly, please download and use the ZELOS app to stream. App-based streaming support can be configured further later.'
           :baseMessage;
         button.disabled=false;notify(status.textContent,true);
       }
