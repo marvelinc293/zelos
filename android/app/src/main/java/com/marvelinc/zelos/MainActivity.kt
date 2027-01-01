@@ -3,6 +3,8 @@ package com.marvelinc.zelos
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
 import android.net.Uri
@@ -18,6 +20,7 @@ import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.FileChooserParams
 import android.webkit.WebResourceRequest
@@ -54,6 +57,29 @@ class MainActivity : AppCompatActivity() {
     private var screenAudioCapturer: ScreenAudioCapturer? = null
     private var screenAudioPermissionGranted = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingWebPermissionRequest: PermissionRequest? = null
+    private var pendingWebPermissionResources: Array<String> = emptyArray()
+
+    private val webMediaPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            val request = pendingWebPermissionRequest
+            val resources = pendingWebPermissionResources
+            pendingWebPermissionRequest = null
+            pendingWebPermissionResources = emptyArray()
+            if (request != null) {
+                val audioNeeded = PermissionRequest.RESOURCE_AUDIO_CAPTURE in resources
+                val videoNeeded = PermissionRequest.RESOURCE_VIDEO_CAPTURE in resources
+                val audioGranted = !audioNeeded || (
+                    results[Manifest.permission.RECORD_AUDIO] == true &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                )
+                val videoGranted = !videoNeeded || (
+                    results[Manifest.permission.CAMERA] == true &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                )
+                if (audioGranted && videoGranted) request.grant(resources) else request.deny()
+            }
+        }
 
     private val filePickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         filePathCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
