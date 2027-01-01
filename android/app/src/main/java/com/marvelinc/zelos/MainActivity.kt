@@ -286,11 +286,29 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 try {
                     liveRoom?.disconnect()
-                    ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, ScreenShareForegroundService::class.java))
+                    val captureAudio = screenAudioPermissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    val serviceIntent = Intent(this@MainActivity, ScreenShareForegroundService::class.java).putExtra("capture_audio", captureAudio)
+                    ContextCompat.startForegroundService(this@MainActivity, serviceIntent)
                     val room = LiveKit.create(applicationContext)
                     liveRoom = room
                     room.connect(normalizedServerUrl, token)
                     room.localParticipant.setScreenShareEnabled(true, ScreenCaptureParams(projectionData))
+                    if (captureAudio) {
+                        try {
+                            room.localParticipant.setMicrophoneEnabled(true)
+                            val screenTrack = room.localParticipant.getTrackPublication(Track.Source.SCREEN_SHARE)?.track as? LocalVideoTrack
+                            val audioTrack = room.localParticipant.getTrackPublication(Track.Source.MICROPHONE)?.track as? LocalAudioTrack
+                            if (screenTrack != null && audioTrack != null) {
+                                screenAudioCapturer = ScreenAudioCapturer.createFromScreenShareTrack(screenTrack)
+                                screenAudioCapturer?.gain = 0.7f
+                                screenAudioCapturer?.let { audioTrack.setAudioBufferCallback(it) }
+                            }
+                        } catch (_: Exception) {
+                            screenAudioCapturer?.releaseAudioResources()
+                            screenAudioCapturer = null
+                            try { room.localParticipant.setMicrophoneEnabled(false) } catch (_: Exception) {}
+                        }
+                    }
                     notifyPage("window.__zelosNativeStreamResult && window.__zelosNativeStreamResult(true,'')")
                 } catch (error: Exception) {
                     try { liveRoom?.disconnect() } catch (_: Exception) {}
@@ -306,11 +324,19 @@ class MainActivity : AppCompatActivity() {
         fun stopSharing() {
             lifecycleScope.launch {
                 try {
+                    val audioTrack = liveRoom?.localParticipant?.getTrackPublication(Track.Source.MICROPHONE)?.track as? LocalAudioTrack
+                    audioTrack?.setAudioBufferCallback(null)
+                    liveRoom?.localParticipant?.setMicrophoneEnabled(false)
+                    screenAudioCapturer?.releaseAudioResources()
+                    screenAudioCapturer = null
                     liveRoom?.localParticipant?.setScreenShareEnabled(false)
                     liveRoom?.disconnect()
                 } catch (_: Exception) {
                 } finally {
                     liveRoom = null
+                    screenAudioCapturer?.releaseAudioResources()
+                    screenAudioCapturer = null
+                    screenAudioPermissionGranted = false
                     stopService(Intent(this@MainActivity, ScreenShareForegroundService::class.java))
                     projectionResult = null
                 }
