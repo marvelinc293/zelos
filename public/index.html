@@ -1513,7 +1513,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     .stream-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
     .stream-confirm-actions button{width:100%;min-width:0;min-height:44px;white-space:normal}
     .match-stream-view{display:grid;gap:12px;width:100%;min-width:0;margin-top:14px;padding:14px;border:1px solid rgba(52,211,153,.32);border-radius:13px;background:#0a1716}
-    .match-stream-view video{display:block;width:100%;max-width:100%;height:auto;max-height:360px;object-fit:contain;background:#000;border-radius:10px}
+    .match-stream-view video{display:block;width:100%;max-width:100%;height:auto;max-height:360px;object-fit:contain;background:#000;border-radius:10px}.broadcast-video-stage.broadcast-expanded{position:fixed!important;inset:0!important;z-index:99999!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;min-height:100dvh!important;padding:18px!important;border-radius:0!important;background:#000!important;box-sizing:border-box!important}.broadcast-video-stage.broadcast-expanded video{width:100%!important;height:100%!important;max-height:calc(100dvh - 36px)!important;object-fit:contain!important}
     .match-stream-view button{width:100%;min-height:44px}
     @media(max-width:560px){
       .challenge-result-form .match-score-fields{grid-template-columns:minmax(0,1fr)}
@@ -4174,7 +4174,7 @@ installGameImageFallbacks(document);
         const suffix=code?'?code='+encodeURIComponent(code):'';
         const data=await api('/api/live-streams/broadcasts/'+encodeURIComponent(stream.id)+'/token'+suffix);
         const room=new lk.Room({adaptiveStream:true,dynacast:true});activeBroadcastRoom=room;
-        area.innerHTML='<article class="scheduled-game-card"><h4>'+safeText(stream.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(stream.host_username||stream.host_name||'ZELOS user')+'</p><p id="broadcastConnectionStatus" class="auth-note">Joining broadcast room…</p><div id="broadcastVideoStage" style="min-height:180px;background:#080d14;border-radius:12px;display:grid;place-items:center;overflow:hidden"><p class="auth-note">Waiting for the host’s screen video…</p></div><button type="button" class="quiet-button" id="leaveBroadcastView">Leave stream</button></article>';
+        area.innerHTML='<article class="scheduled-game-card"><h4>'+safeText(stream.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(stream.host_username||stream.host_name||'ZELOS user')+'</p><p id="broadcastConnectionStatus" class="auth-note">Joining broadcast room…</p><div id="broadcastVideoStage" class="broadcast-video-stage" style="min-height:180px;background:#080d14;border-radius:12px;display:grid;place-items:center;overflow:hidden"><p class="auth-note">Waiting for the host’s screen video…</p></div><div class="stream-confirm-actions"><button type="button" class="quiet-button" id="expandBroadcastView">⛶ Full screen</button><button type="button" class="quiet-button" id="leaveBroadcastView">Leave stream</button></div></article>';
         const stage=document.getElementById('broadcastVideoStage');
         const connectionStatus=document.getElementById('broadcastConnectionStatus');
         room.on(lk.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
@@ -4195,7 +4195,11 @@ installGameImageFallbacks(document);
             stage.innerHTML='<p class="auth-note" style="padding:18px;text-align:center">Connected to LiveKit, but no screen video has arrived. The host may need to stop and restart screen sharing.</p>';
           }
         },15000);
-        document.getElementById('leaveBroadcastView').addEventListener('click',async()=>{if(trackWaitTimer)clearTimeout(trackWaitTimer);await room.disconnect();if(activeBroadcastRoom===room)activeBroadcastRoom=null;area.innerHTML='';});
+        document.getElementById('expandBroadcastView').addEventListener('click',()=>{
+          const expanded=stage.classList.toggle('broadcast-expanded');
+          document.getElementById('expandBroadcastView').textContent=expanded?'↙ Minimize':'⛶ Full screen';
+        });
+        document.getElementById('leaveBroadcastView').addEventListener('click',async()=>{if(trackWaitTimer)clearTimeout(trackWaitTimer);stage.classList.remove('broadcast-expanded');await room.disconnect();if(activeBroadcastRoom===room)activeBroadcastRoom=null;area.innerHTML='';});
       }catch(err){
         if(trackWaitTimer)clearTimeout(trackWaitTimer);
         if(activeBroadcastRoom)activeBroadcastRoom=null;
