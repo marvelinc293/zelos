@@ -823,6 +823,8 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
   singleImageUpload(req, res, err => err ? res.status(400).json({error:err.message}) : next());
 }, async (req, res) => {
   try {
+    const whatsappNumber = String(req.body?.whatsapp_number || '').trim();
+    if (whatsappNumber && !/^\+?[0-9][0-9\s().-]{6,24}$/.test(whatsappNumber)) return res.status(400).json({error:'Enter a valid WhatsApp number, including country code.'});
     const teamName = String(req.body?.team_name || '').trim();
     if (!teamName || teamName.length > 64) return res.status(400).json({error:'Enter a team name (maximum 64 characters).'});
     if (!req.file?.buffer) return res.status(400).json({error:'Upload your team logo before joining.'});
@@ -850,6 +852,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
          VALUES ($1,$2,'registered',$3,$4) ON CONFLICT (event_id,user_id) DO NOTHING RETURNING *`,
         [ev.id,req.user.id,teamName,teamLogo]
       );
+      if (whatsappNumber) await client.query('UPDATE users SET whatsapp_number=$1, updated_at=NOW() WHERE id=$2',[whatsappNumber,req.user.id]);
       if (!inserted.rows.length) throw new Error('ALREADY_REGISTERED');
       if (Number(ev.entry_zp_fee || 0) > 0) {
         await client.query(
