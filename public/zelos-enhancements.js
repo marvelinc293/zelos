@@ -49,6 +49,8 @@
     .register-game-option[hidden]{display:none!important}
     @media(max-width:420px){.register-game-options{grid-template-columns:minmax(0,1fr)}.game-picker-menu{max-height:42vh;padding:8px}.register-game-option{grid-template-columns:22px 32px minmax(0,1fr)}}
     .zelos-ai-launcher{position:fixed;right:20px;bottom:20px;left:auto;z-index:99980;width:58px;height:54px;display:grid;place-items:center;border:1px solid #8b78bd;border-radius:17px;background:linear-gradient(145deg,#25213d,#17152a);color:#e8ddff;box-shadow:0 8px 28px #0008;cursor:pointer;transition:transform .18s ease,background .18s ease}.zelos-ai-launcher:hover{transform:translateY(-2px);background:linear-gradient(145deg,#352b56,#211a3c)}.zelos-ai-launcher svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .zelos-ai-dismiss{position:fixed;right:12px;bottom:76px;z-index:99981;width:25px;height:25px;border:1px solid #8b78bd;border-radius:50%;background:#17152a;color:#fff;font-size:18px;line-height:1;cursor:pointer;box-shadow:0 3px 12px #0008}.zelos-ai-dismiss[hidden]{display:none!important}
+    body.zelos-ai-context-hidden .zelos-ai-launcher,body.zelos-ai-context-hidden .zelos-ai-window,body.zelos-ai-context-hidden .zelos-ai-dismiss{display:none!important}
     .zelos-ai-window{position:fixed;right:20px;left:auto;bottom:88px;z-index:99980;width:min(360px,calc(100vw - 32px));height:min(510px,calc(100dvh - 125px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #41415c;border-radius:18px;background:#0c1220;color:#f5f5fa;box-shadow:0 18px 55px #000b}
     .zelos-ai-window[hidden]{display:none!important}@media(max-width:420px){.zelos-ai-launcher{right:14px;bottom:16px}.zelos-ai-window{right:12px;bottom:80px;width:calc(100vw - 24px);height:min(480px,calc(100dvh - 105px))}}.zelos-ai-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#171c31;border-bottom:1px solid #343750}
     .zelos-ai-head strong,.zelos-ai-head small{display:block}.zelos-ai-head small{margin-top:3px;color:#aeb4c7;font-size:11px}.zelos-ai-close{border:0;background:transparent;color:#fff;font-size:25px;cursor:pointer}
@@ -427,9 +429,23 @@
     const panel = document.createElement('section');
     panel.className = 'zelos-ai-window'; panel.hidden = true; panel.setAttribute('aria-label','ZELOS AI assistant');
     panel.innerHTML = '<header class="zelos-ai-head"><div><strong>ZELOS AI</strong><small>Help with ZELOS</small></div><button type="button" class="zelos-ai-close" aria-label="Close chat">×</button></header><div class="zelos-ai-messages" aria-live="polite"><div class="zelos-ai-bubble zelos-ai-bot">Hello! I can help you understand ZELOS, tournaments, registration, ZP and rewards.</div></div><div class="zelos-ai-prompts"><button type="button">How do I join a tournament?</button><button type="button">How do ZP work?</button></div><form class="zelos-ai-form"><input maxlength="1200" aria-label="Ask ZELOS AI" placeholder="Ask a question…" required><button type="submit">Send</button></form>';
-    document.body.append(launcher,panel);
+    const dismiss=document.createElement('button');
+    dismiss.type='button';dismiss.className='zelos-ai-dismiss';dismiss.textContent='×';dismiss.setAttribute('aria-label','Hide ZELOS AI button');dismiss.title='Hide ZELOS AI';
+    document.body.append(launcher,panel,dismiss);
     const messages=panel.querySelector('.zelos-ai-messages'), form=panel.querySelector('form'), input=form.querySelector('input');
     const close=()=>{panel.hidden=true;launcher.setAttribute('aria-expanded','false');};
+    let manuallyDismissed=false;
+    const syncContextVisibility=()=>{
+      const chatOpen=Boolean(document.querySelector('#messagesPanel.chat-open'));
+      const callOverlay=document.getElementById('zelosCallOverlay');
+      const callOpen=Boolean(callOverlay&&!callOverlay.hidden);
+      document.body.classList.toggle('zelos-ai-context-hidden',manuallyDismissed||chatOpen||callOpen);
+      if(chatOpen||callOpen)close();
+    };
+    dismiss.addEventListener('click',()=>{manuallyDismissed=true;close();syncContextVisibility();});
+    const contextObserver=new MutationObserver(syncContextVisibility);
+    contextObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden']});
+    syncContextVisibility();
     const add=(value,kind)=>{const node=document.createElement('div');node.className='zelos-ai-bubble '+(kind==='user'?'zelos-ai-user':'zelos-ai-bot');node.textContent=value;messages.appendChild(node);messages.scrollTop=messages.scrollHeight;return node;};
     launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)input.focus();});
     panel.querySelector('.zelos-ai-close').addEventListener('click',close);
