@@ -2703,7 +2703,7 @@ installGameImageFallbacks(document);
     refreshPublicActivityCodes();
 
     const HOSTING_PRICE_UI={monetary:{4:5,8:5,16:5,32:20,64:20,128:20,256:20},non_monetary:{4:1,8:1,16:1,32:3,64:5,128:10,256:20}};
-    const BASIC_PRIZE_CAP_UI={4:5000,8:5000,16:7000,32:10000,64:15000,128:25000,256:50000};
+    
     function competitionOptionsForGame(game){
       if(!game)return [];
       const name=String(game.name||'').toLowerCase(),category=String(game.category||'').toLowerCase();
@@ -2741,7 +2741,7 @@ installGameImageFallbacks(document);
       const size=Number(document.getElementById('eventCapacity')?.value||8);
       const type=document.getElementById('eventRewardType')?.value||'non_monetary';
       const game=state.games.find(g=>String(g.id)===String(document.getElementById('createGameSelect')?.value));
-      const cost=HOSTING_PRICE_UI[type]?.[size]||0,cap=BASIC_PRIZE_CAP_UI[size]||0;
+      const cost=HOSTING_PRICE_UI[type]?.[size]||0;
       const promotionSelected=Boolean(document.getElementById('promoteTournament')?.checked);
       const visibility=document.getElementById('eventVisibility')?.value||'public';
       const promotionField=document.getElementById('promoteTournamentField');
@@ -2870,7 +2870,7 @@ installGameImageFallbacks(document);
         fd.set('entry_zp_fee',String(defaultEntryZpFeeForGame(selectedGame,Number(document.getElementById('eventCapacity').value),isMonetary?'monetary':'non_monetary')));
         fd.set('entry_fee',isMonetary?String(parseMoneyInput(document.getElementById('eventCashEntryFee').value||0)):'0');
         if(isMonetary && Number(fd.get('entry_fee'))<=0){notify('Enter a monetary entry fee in naira.',true);return;}
-        if(isMonetary && !confirm('MONETARY EVENT — NO REFUNDS. Registration fees and host prize deposits are non-refundable, except where a refund or reversal is legally required. Monetary events cannot be deleted. Permanent player, event and financial records will be retained.\\n\\nPrize pool: ₦'+parseMoneyInput(fd.get('prize_total')||0).toLocaleString('en-NG')+' ('+moneyInWords(parseMoneyInput(fd.get('prize_total')||0))+').\\nYou are responsible for funding the full prize pool you announce. Continue?')) return;
+        if(isMonetary && !confirm('MONETARY EVENT — NO REFUNDS. Registration fees and host prize deposits are non-refundable, except where a refund or reversal is legally required. Monetary events cannot be deleted. Permanent player, event and financial records will be retained.\\n\\nPrize pool: ₦'+(['prizeFirst','prizeSecond','prizeThird'].reduce((sum,id)=>sum+parseMoneyInput(document.getElementById(id).value||0),0)).toLocaleString('en-NG')+' ('+moneyInWords((['prizeFirst','prizeSecond','prizeThird'].reduce((sum,id)=>sum+parseMoneyInput(document.getElementById(id).value||0),0)))+').\\nYou are responsible for funding the full prize pool you announce. Continue?')) return;
         fd.set('no_refund_ack',isMonetary?'true':'false');
         fd.set('competition_format',JSON.stringify({id:document.getElementById('competitionFormatSelect').value}));
         const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:parseMoneyInput(document.getElementById('prizeFirst').value||0),second:parseMoneyInput(document.getElementById('prizeSecond').value||0),third:parseMoneyInput(document.getElementById('prizeThird').value||0)} : {first:5,second:3,third:2,unit:'ZP'};
