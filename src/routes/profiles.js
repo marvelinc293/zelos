@@ -91,9 +91,9 @@ router.get('/:username', async (req, res) => {
 
 router.get('/me/theme-status', requireAuth, async (req,res) => {
   try {
-    const result = await query('SELECT custom_theme_unlocked_at FROM users WHERE id=$1',[req.user.id]);
+    const result = await query('SELECT custom_theme_unlocked_at, username_color, username, display_name FROM users WHERE id=$1',[req.user.id]);
     if (!result.rows[0]) return res.status(404).json({error:'Account not found.'});
-    return res.json({unlocked:Boolean(result.rows[0].custom_theme_unlocked_at),unlock_cost:10});
+    return res.json({unlocked:Boolean(result.rows[0].custom_theme_unlocked_at),unlock_cost:10,username_color:result.rows[0].username_color,username:result.rows[0].username,display_name:result.rows[0].display_name});
   } catch (err) {
     return res.status(500).json({error:'Could not check custom theme access.'});
   }

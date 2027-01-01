@@ -371,11 +371,11 @@
   async function applyUsernameColour() {
     if (!token()) return;
     try {
-      const result = await api('/api/profiles/me/dashboard');
-      const color = result.profile?.username_color;
+      const result = await api('/api/profiles/me/theme-status');
+      const color = result.username_color;
       if (!color) return;
-      const username = String(result.profile?.username || '');
-      const displayName = String(result.profile?.display_name || '');
+      const username = String(result.username || '');
+      const displayName = String(result.display_name || '');
       window.zelosUsernameColor = color;
       const names = new Set([username, '@' + username, displayName].filter(Boolean));
       const paintNames = () => {
