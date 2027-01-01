@@ -2308,7 +2308,7 @@ installGameImageFallbacks(document);
       const featured=publicEvents.slice(featuredPage*pageSize,(featuredPage+1)*pageSize);
       document.getElementById('featuredCarousel').innerHTML=featured.length?featured.map(ev=>{
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
-        const reward=ev.prize_mode==='custom'?'₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+' prize pool':'5 / 3 / 2 ZELOS Points';
+        const reward=ev.prize_mode==='custom'?localMoneyFromNgn(ev.prize_total||0)+' prize pool':'5 / 3 / 2 ZELOS Points';
         return '<article class="feature-card">'+(ev.promoted_until&&new Date(ev.promoted_until).getTime()>Date.now()?'<span class="event-state" style="position:absolute;z-index:2;top:12px;right:12px;">PROMOTED</span>':'')+'<img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background" loading="lazy"><div class="feature-game feature-game-badge"><img src="'+safeText(asset)+'" alt="'+safeText(ev.game_name)+' logo"><span>'+safeText(ev.game_name)+'</span></div><div class="feature-card-content"><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' joined · '+safeText(reward)+'</p><div class="feature-card-actions"><span class="event-state">'+(ev.event_type==='league'?'LEAGUE':'TOURNAMENT')+'</span><span class="event-state">'+safeText(ev.status)+'</span><button type="button" class="btn-gold feature-open" data-id="'+ev.id+'">View event</button></div></div></article>';
       }).join(''):'<article class="spotlight-empty"><div class="spotlight-empty-art" aria-hidden="true"></div><div class="spotlight-empty-copy"><span class="eyebrow">YOUR NEXT MATCH STARTS HERE</span><h3>Build your competitive legacy.</h3><p>No public tournaments have been published yet. Explore the game arenas or create the first competition for your community.</p><button type="button" class="btn-gold" id="emptyCreateTournament">Create a tournament</button></div></article>';
       document.querySelectorAll('#featuredPagination .carousel-page').forEach(x=>x.remove());
@@ -2372,8 +2372,8 @@ installGameImageFallbacks(document);
         const status=String(ev.status||'open').toUpperCase();
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=safeText(ev.game_icon_asset||gameAsset(game));
         const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[5,3,2];
-        const unit=ev.prize_mode==='custom'?'₦':' ZP';
-        const rewardMarkup=['1st','2nd','3rd'].map((place,i)=>'<div class="event-reward-place"><span>'+place+'</span><strong>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+unit)+'</strong></div>').join('');
+        const unit=ev.prize_mode==='custom'?eventCurrency:' ZP';
+        const rewardMarkup=['1st','2nd','3rd'].map((place,i)=>'<div class="event-reward-place"><span>'+place+'</span><strong>'+(ev.prize_mode==='custom'?localMoneyFromNgn(values[i]):values[i]+unit)+'</strong></div>').join('');
         const tournamentImage=ev.image_url||game?.cover_asset||asset;
         return '<article class="card event-list-card"><div class="event-card-media"><img src="'+safeText(tournamentImage)+'" alt="'+safeText(ev.title)+' tournament image" loading="lazy"><span class="event-card-game-icon"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' game icon"></span></div>'+
           '<div class="event-card-rewards"><div class="event-card-rewards-title">REWARD BREAKDOWN</div>'+rewardMarkup+'</div>'+
@@ -2381,7 +2381,7 @@ installGameImageFallbacks(document);
           '<div class="event-card-game-label"><img src="'+asset+'" alt="'+safeText(ev.game_name)+' icon"><span>'+safeText(ev.game_name)+'</span></div>'+
           '<div class="card-meta">Hosted by @'+safeText(ev.host_username)+' · '+new Date(ev.starts_at).toLocaleDateString()+'</div>'+
           '<div class="card-meta">'+safeText(ev.competition_format?.label||'Competition format pending')+'</div>'+(ev.game_type?'<div class="card-meta">Game mode: '+safeText(ev.game_type)+'</div>':'')+'</div>'+
-          '<div class="card-body"><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_zp_fee||0)>0?Number(ev.entry_zp_fee)+' ZP entry fee':(Number(ev.entry_fee||0)===0?'Free':'Entry fee ₦'+Number(ev.entry_fee).toLocaleString()))+'</div>'+
+          '<div class="card-body"><div class="card-meta">'+(ev.registered_count||0)+' joined · '+(Number(ev.entry_zp_fee||0)>0?Number(ev.entry_zp_fee)+' ZP entry fee':(Number(ev.entry_fee||0)===0?'Free':'Entry fee '+localMoneyFromNgn(ev.entry_fee)))+'</div>'+
           '<button type="button" class="btn-gold details-btn" data-id="'+ev.id+'">View tournament</button></div></article>';
       }).join('');
       grid.querySelectorAll('.details-btn').forEach(btn=>btn.addEventListener('click',()=>openEventDetails(btn.dataset.id)));
@@ -2391,8 +2391,8 @@ installGameImageFallbacks(document);
         const result=await api('/api/events/'+encodeURIComponent(id)+(accessCode?'?access_code='+encodeURIComponent(accessCode):''));
         const ev=result.event;window.activeEventRewardType=ev.reward_type||'non_monetary';const safe=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
          const values=ev.prize_mode==='custom'?[Number(ev.prize_details?.first||0),Number(ev.prize_details?.second||0),Number(ev.prize_details?.third||0)]:[5,3,2];
-         const unit=ev.prize_mode==='custom'?'₦':'ZELOS Points';
-         const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?'₦'+values[i].toLocaleString('en-NG'):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: ₦'+Number(ev.prize_total||0).toLocaleString('en-NG')+'</strong>':'');
+         const unit=ev.prize_mode==='custom'?eventCurrency:'ZELOS Points';
+         const prize='<div class="prize-podium">'+['first','second','third'].map((place,i)=>'<div class="podium-place '+place+'"><div class="podium-medal">'+(i+1)+'</div><strong>'+['1st Place','2nd Place','3rd Place'][i]+'</strong><small>'+(ev.prize_mode==='custom'?localMoneyFromNgn(values[i]):values[i]+' '+unit)+'</small></div>').join('')+'</div>'+(ev.prize_mode==='custom'?'<strong>Total prize value: '+localMoneyFromNgn(ev.prize_total||0)+'</strong>':'');
          const canDelete=state.user&&(state.user.id===ev.host_id||state.user.role==='admin')&&ev.reward_type!=='monetary'&&Number(ev.entry_fee||0)===0&&Number(ev.guaranteed_prize_pool||0)===0&&Number(ev.prize_total||0)===0&&!ev.escrow_funded;
          const canFinalizeEarly=state.user&&state.user.id===ev.host_id&&ev.event_type==='league'&&ev.status==='live'&&ev.prize_mode!=='custom'&&result.matches?.length>0&&result.matches.every(m=>['completed','draw'].includes(m.status));
          const timerMarkup='<div class="event-timer" id="eventTimer" data-start="'+safe(ev.actual_started_at||ev.starts_at||'')+'" data-end="'+safe(ev.ends_at||'')+'" data-status="'+safe(ev.status)+'" data-capacity="'+Number(ev.max_players||0)+'" data-joined="'+result.participants.length+'"></div>';
@@ -2754,7 +2754,7 @@ installGameImageFallbacks(document);
       cashField.hidden=type!=='monetary';
       document.getElementById('eventCashEntryFee').required=type==='monetary';
       const entryText=type==='monetary'
-        ? 'ZP entry charge: '+zpFee+' ZP per participant, plus monetary ticket fee: ₦'+parseMoneyInput(document.getElementById('eventCashEntryFee').value||0).toLocaleString('en-NG')+' per participant. The host sets this naira amount.'
+        ? 'ZP entry charge: '+zpFee+' ZP per participant, plus monetary ticket fee: '+localMoney(parseMoneyInput(document.getElementById('eventCashEntryFee').value||0))+' per participant. The host sets this amount in '+eventCurrency+'.'
         : 'Automatic entry fee for '+(game?.name||'this game')+': '+zpFee+' ZP per participant. This amount is set by ZELOS and cannot be changed by the host.';
       document.getElementById('eventCostSummary').innerHTML='Hosting: '+zpMarkup(cost)+' (₦'+(cost*55).toLocaleString('en-NG')+'). '+(promotionSelected&&visibility==='public'?'Promotion: '+zpMarkup(10)+'. Total creation and promotion: '+zpMarkup(cost+10)+'. ':'') +(type==='monetary'?'Host-selected cash prize pool. The host is responsible for funding the announced prizes. ':'Non-monetary events use ZELOS Points or non-cash prizes. ')+entryText.replace(/(\d+) ZP/g,(_,n)=>zpMarkup(n));
     }
