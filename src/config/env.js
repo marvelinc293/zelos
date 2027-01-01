@@ -17,6 +17,7 @@ export const env = {
   port: toInt(process.env.PORT, 3000),
   appUrl: process.env.APP_URL || process.env.APP_ORIGIN || 'http://localhost:3000',
   databaseUrl: process.env.DATABASE_URL || '',
+  databasePoolMax: Math.min(10, Math.max(1, toInt(process.env.DB_POOL_MAX, 5))),
   jwtSecret: process.env.JWT_SECRET || process.env.SESSION_SECRET || 'dev-secret-change-in-production',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   bcryptRounds: toInt(process.env.BCRYPT_ROUNDS, 12),
