@@ -2060,12 +2060,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       </section>
       <section class="challenge-result-panel">
         <h4>Create your own live stream</h4>
-        <p>Share your screen live. Creating a broadcast costs exactly 1 ZP.</p>
+        <p>Choose a streaming duration. Rate: 1 ZP for every 5 minutes. Your broadcast ends automatically when the paid time expires.</p>
         <form id="broadcastCreateForm" class="form-grid">
           <input id="broadcastTitleInput" class="field-input" placeholder="Stream title (optional)" maxlength="100" />
+          <label>Streaming duration<select id="broadcastDuration" class="field-select"><option value="5" selected>5 minutes — 1 ZP</option><option value="10">10 minutes — 2 ZP</option><option value="15">15 minutes — 3 ZP</option><option value="20">20 minutes — 4 ZP</option><option value="25">25 minutes — 5 ZP</option><option value="30">30 minutes — 6 ZP</option><option value="45">45 minutes — 9 ZP</option><option value="60">60 minutes — 12 ZP</option><option value="90">90 minutes — 18 ZP</option><option value="120">120 minutes — 24 ZP</option></select></label>
           <label>Who can watch<select id="broadcastVisibility" class="field-select"><option value="public">Public — anyone can watch</option><option value="private">Private — access code required</option></select></label>
-          <button type="submit" class="btn-gold">Create my live stream — 1 ZP</button>
+          <button type="submit" class="btn-gold">Review streaming payment</button>
         </form>
+        <div id="broadcastPaymentConfirm" class="challenge-result-panel" hidden role="dialog" aria-modal="true" aria-labelledby="broadcastPaymentTitle">
+          <h4 id="broadcastPaymentTitle">Confirm live-stream payment</h4>
+          <p id="broadcastPaymentSummary" class="stream-payment-summary"></p>
+          <p>Your stream will automatically end when this paid time expires. No ZP will be deducted if you cancel.</p>
+          <div class="stream-confirm-actions"><button type="button" class="quiet-button" id="cancelBroadcastPayment">Cancel</button><button type="button" class="btn-gold" id="continueBroadcastPayment">Continue</button></div>
+        </div>
         <div id="broadcastCreateStatus" class="card-meta" role="status"></div>
       </section>
       <div class="toolbar"><h4>Public live streams</h4><button type="button" class="quiet-button" id="refreshPublicBroadcasts">Refresh</button></div>
@@ -4205,8 +4212,8 @@ installGameImageFallbacks(document);
         document.getElementById('watchPrivateBroadcast').addEventListener('click',()=>watchUserBroadcast(found.stream,code));
       }catch(err){target.textContent=err.message||'No active stream found for that code.';}
     });
-    document.getElementById('broadcastCreateForm').addEventListener('submit',async e=>{
-      e.preventDefault();const button=e.submitter||e.target.querySelector('button[type="submit"]');button.disabled=true;
+    async function startUserBroadcast(){
+      const button=document.querySelector('#broadcastCreateForm button[type="submit"]');button.disabled=true;
       const status=document.getElementById('broadcastCreateStatus');let capture=null,room=null,streamId=null;
       const nativeShare=window.ZelosAndroidScreenShare;
       try{
@@ -4214,13 +4221,13 @@ installGameImageFallbacks(document);
           await new Promise((resolve,reject)=>{
             window.__zelosCapturePermissionResult=granted=>{delete window.__zelosCapturePermissionResult;granted?resolve():reject(new Error('Android screen-capture permission was cancelled.'));};
             nativeShare.requestCapturePermission();
-          });
+          }
         }else{
           if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser does not support screen capture. Use the ZELOS Android app or a supported desktop browser.');
           capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
         }
         const lk=nativeShare?null:await import('https://esm.sh/livekit-client@2.26.3');
-        const created=await api('/api/live-streams/broadcasts',{method:'POST',body:JSON.stringify({visibility:document.getElementById('broadcastVisibility').value,title:document.getElementById('broadcastTitleInput').value.trim()})});
+        const created=await api('/api/live-streams/broadcasts',{method:'POST',body:JSON.stringify({visibility:document.getElementById('broadcastVisibility').value,title:document.getElementById('broadcastTitleInput').value.trim(),minutes:Number(document.getElementById('broadcastDuration').value)})});
         streamId=created.stream.id;
         let track=null;
         if(nativeShare){
@@ -4233,7 +4240,7 @@ installGameImageFallbacks(document);
           track=capture.getVideoTracks()[0];await room.localParticipant.publishTrack(track,{source:lk.Track.Source.ScreenShare});
         }
         await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/published',{method:'POST'});
-        status.innerHTML='<p><strong>Your screen is live.</strong> 1 ZP charged.</p>'+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+(nativeShare?'<p>ZELOS is sharing your Android screen. Use Stop my live stream to end capture.</p>':'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
+        status.innerHTML='<p><strong>Your screen is live.</strong> '+safeText(String(created.stream.zp_cost))+' ZP charged for '+safeText(String(document.getElementById('broadcastDuration').value))+' minutes.</p>'+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+(nativeShare?'<p>ZELOS is sharing your Android screen. Use Stop my live stream to end capture.</p>':'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
         if(!nativeShare){const preview=document.getElementById('ownBroadcastPreview');preview.srcObject=capture;}
         document.getElementById('copyBroadcastCode')?.addEventListener('click',()=>navigator.clipboard?.writeText(created.stream.access_code).catch(()=>notify('Copy the access code manually.',true)));
         const stop=async()=>{if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';button.hidden=false;button.disabled=false;await refreshPublicBroadcasts();};
@@ -4244,6 +4251,17 @@ installGameImageFallbacks(document);
         if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
         status.textContent=err.message||'Could not create your live stream.';button.disabled=false;notify(status.textContent,true);
       }
+    });
+    document.getElementById('broadcastCreateForm').addEventListener('submit',e=>{
+      e.preventDefault();
+      const minutes=Number(document.getElementById('broadcastDuration').value),cost=minutes/5;
+      document.getElementById('broadcastPaymentSummary').textContent='You are paying '+cost+' ZP for '+minutes+' minutes of ZELOS screen broadcasting.';
+      document.getElementById('broadcastPaymentConfirm').hidden=false;
+    });
+    document.getElementById('cancelBroadcastPayment').addEventListener('click',()=>{document.getElementById('broadcastPaymentConfirm').hidden=true;});
+    document.getElementById('continueBroadcastPayment').addEventListener('click',()=>{
+      document.getElementById('broadcastPaymentConfirm').hidden=true;
+      void startUserBroadcast();
     });
     document.getElementById('refreshPublicBroadcasts').addEventListener('click',refreshPublicBroadcasts);
 
