@@ -190,7 +190,8 @@ router.get('/', async (req, res) => {
        JOIN games g ON g.id = e.game_id
        JOIN users u ON u.id = e.host_id
        WHERE ${clauses.join(' AND ')}
-       ORDER BY (e.promoted_until > NOW()) DESC, e.is_featured DESC, e.tier_rank DESC, e.starts_at ASC`,
+       ORDER BY (e.promoted_until > NOW()) DESC, e.is_featured DESC, e.tier_rank DESC, e.starts_at ASC
+       LIMIT 50`,
       params
     );
 
