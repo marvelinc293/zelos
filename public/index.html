@@ -1866,7 +1866,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <label class="auth-field"><span>Participant capacity</span><select name="max_players" id="eventCapacity" class="field-select" required><option value="4">4 participants</option><option value="8" selected>8 participants</option><option value="16">16 participants</option><option value="32">32 participants</option><option value="64">64 participants</option><option value="128">128 participants</option><option value="256">256 participants</option></select></label>
           <label class="auth-field" id="zpEntryFeeField"><span>Default participant entry fee</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="10" step="1" value="1" readonly><small class="auth-note">Small tournaments (up to 16 players): 1 ZP per participant. Medium: 5 ZP. Large: 10 ZP. Monetary tournaments also have a separate naira ticket price set by the host.</small></label>
           <label class="auth-field" id="monetaryEntryFeeField" hidden><span>Monetary entry fee per participant (₦)</span><input name="entry_fee" id="eventCashEntryFee" class="field-input money-entry" type="text" inputmode="decimal" value="100"><small class="auth-note">For monetary events, enter the naira amount each participant must pay. ZELOS handles payment and records.</small></label>
-          <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
+          <p class="auth-note" style="grid-column:1/-1;">Registration stays open until all required player slots are filled. It closes automatically when the tournament reaches capacity.</p>
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament end date and time</span><input name="ends_at" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field" style="grid-column:1/-1;"><span>Game rules and requirements</span><textarea name="rules_text" class="field-input" rows="5" maxlength="12000" placeholder="Explain the rules, match format, conduct, scoring, and game-specific requirements." required></textarea></label>
@@ -2542,7 +2542,7 @@ installGameImageFallbacks(document);
            catch(err){notify(err.message,'error');}
          });
         const form=document.getElementById('teamJoinForm');
-        const registrationFull=result.participants.length>=Number(ev.max_players||0);const registrationExpired=Date.now()>new Date(ev.registration_deadline).getTime();form.hidden=!state.user || ev.status!=='open' || registrationFull || registrationExpired;const registrationNotice=document.getElementById('registrationCapacityNotice');if(registrationNotice)registrationNotice.remove();if(registrationFull||registrationExpired||ev.status!=='open'){const note=document.createElement('p');note.id='registrationCapacityNotice';note.className='auth-note';note.textContent=registrationFull?'Registration closed — capacity reached ('+result.participants.length+'/'+ev.max_players+').':registrationExpired?'Registration closed — the registration deadline has passed.':'Registration is closed for this tournament.';document.getElementById('eventDetailsContent').appendChild(note);}
+        const registrationFull=result.participants.length>=Number(ev.max_players||0);form.hidden=!state.user || ev.status!=='open' || registrationFull;const registrationNotice=document.getElementById('registrationCapacityNotice');if(registrationNotice)registrationNotice.remove();if(registrationFull||ev.status!=='open'){const note=document.createElement('p');note.id='registrationCapacityNotice';note.className='auth-note';note.textContent=registrationFull?'Registration closed — capacity reached ('+result.participants.length+'/'+ev.max_players+').':'Registration is closed for this tournament.';document.getElementById('eventDetailsContent').appendChild(note);}
         navigateMenuPage('eventDetailsPanel');
         document.getElementById('eventDetailsPanel').classList.add('is-open');
       } catch(err){notify(err.message,true);}
@@ -2874,7 +2874,7 @@ installGameImageFallbacks(document);
       e.preventDefault();
       try {
         const fd = new FormData(e.target);
-        for (const field of ['registration_deadline','starts_at','ends_at']) {
+        for (const field of ['starts_at','ends_at']) {
           const value = fd.get(field);
           if (value) fd.set(field, new Date(String(value)).toISOString());
         }
