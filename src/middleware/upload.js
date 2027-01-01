@@ -23,7 +23,8 @@ export const singleImageUpload = multer({
 
 export function attachUploadHash(req, res, next) {
   if (!req.file || !req.file.buffer) {
-    return res.status(400).json({ error: 'Exactly one image file is required.' });
+    req.fileHash = null;
+    return next();
   }
   req.fileHash = computeFileHash(req.file.buffer);
   return next();
