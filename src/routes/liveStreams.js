@@ -67,6 +67,8 @@ router.post('/broadcasts', requireAuth, async (req,res)=>{
     if(!Number.isInteger(minutes)||minutes<5||minutes>120||minutes%5!==0)return res.status(400).json({error:'Choose a streaming duration in 5-minute increments (5–120 minutes).'});
     const cost=minutes/5;
     const title=String(req.body?.title||'').trim().slice(0,100)||'ZELOS live screen';
+    const coverDataUrl=String(req.body?.cover_data_url||'');
+    if(coverDataUrl && (!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(coverDataUrl)||coverDataUrl.length>1500000))return res.status(400).json({error:'Choose a valid cover image smaller than 1.1 MB after compression.'});
     const created=await withTransaction(async client=>{
       await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
       const balanceResult=await client.query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
@@ -82,9 +84,9 @@ router.post('/broadcasts', requireAuth, async (req,res)=>{
         if(!code)throw new Error('Could not generate a unique stream access code.');
       }
       const roomName='zelos-broadcast-'+crypto.randomUUID();
-      const inserted=await client.query(`INSERT INTO private.live_broadcasts(host_id,title,visibility,access_code,room_name,zp_cost,expires_at)
-        VALUES($1,$2,$3,$4,$5,$6,NOW()+($7 * INTERVAL '1 minute')) RETURNING id,title,visibility,access_code,room_name,zp_cost,created_at,expires_at`,
-        [req.user.id,title,visibility,code,roomName,cost,minutes]);
+      const inserted=await client.query(`INSERT INTO private.live_broadcasts(host_id,title,visibility,access_code,room_name,zp_cost,expires_at,cover_data_url)
+        VALUES($1,$2,$3,$4,$5,$6,NOW()+($7 * INTERVAL '1 minute'),$8) RETURNING id,title,visibility,access_code,room_name,zp_cost,created_at,expires_at,cover_data_url`,
+        [req.user.id,title,visibility,code,roomName,cost,minutes,coverDataUrl||null]);
       await client.query("INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,$2,$3)",[req.user.id,-cost,'ZELOS screen broadcast: '+minutes+' minutes']);
       return {stream:inserted.rows[0],balance:balance-cost};
     });
@@ -97,7 +99,7 @@ router.post('/broadcasts', requireAuth, async (req,res)=>{
 
 router.get('/broadcasts', requireAuth, async (_req,res)=>{
   try{
-    const rows=await query(`SELECT b.id,b.title,b.host_id,b.created_at,b.expires_at,u.username AS host_username,
+    const rows=await query(`SELECT b.id,b.title,b.host_id,b.created_at,b.published_at,b.expires_at,b.cover_data_url,u.username AS host_username,
       COALESCE(u.display_name,u.username) AS host_name
       FROM private.live_broadcasts b JOIN users u ON u.id=b.host_id
       WHERE b.visibility='public' AND b.status='active' AND b.published_at IS NOT NULL AND b.expires_at>NOW()
@@ -110,7 +112,7 @@ router.post('/broadcasts/lookup', requireAuth, async (req,res)=>{
   try{
     const code=String(req.body?.code||'').trim().toUpperCase();
     if(!/^[A-F0-9]{8}$/.test(code))return res.status(400).json({error:'Enter the 8-character private live-stream code.'});
-    const found=await query(`SELECT b.id,b.title,b.host_id,b.created_at,b.expires_at,u.username AS host_username,
+    const found=await query(`SELECT b.id,b.title,b.host_id,b.created_at,b.published_at,b.expires_at,b.cover_data_url,u.username AS host_username,
       COALESCE(u.display_name,u.username) AS host_name
       FROM private.live_broadcasts b JOIN users u ON u.id=b.host_id
       WHERE b.visibility='private' AND b.access_code=$1 AND b.status='active' AND b.published_at IS NOT NULL AND b.expires_at>NOW()`,[code]);
@@ -153,9 +155,9 @@ router.post('/broadcasts/:id/published', requireAuth, async (req,res)=>{
         return source==='3'||source.includes('SCREEN_SHARE')||(type==='1'||type.includes('VIDEO'));
       });
       if(hasScreenVideo){
-        const saved=await query("UPDATE private.live_broadcasts SET published_at=COALESCE(published_at,NOW()) WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW() RETURNING id",[req.params.id,req.user.id]);
+        const saved=await query("UPDATE private.live_broadcasts SET published_at=COALESCE(published_at,NOW()), expires_at=CASE WHEN published_at IS NULL THEN NOW()+(zp_cost*5*INTERVAL '1 minute') ELSE expires_at END WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW() RETURNING id,published_at,expires_at",[req.params.id,req.user.id]);
         if(!saved.rows[0])return res.status(404).json({error:'Your active broadcast was not found.'});
-        return res.json({ok:true,verified:true});
+        return res.json({ok:true,verified:true,published_at:saved.rows[0].published_at,expires_at:saved.rows[0].expires_at});
       }
       await new Promise(resolve=>setTimeout(resolve,500));
     }
@@ -172,7 +174,7 @@ router.post('/broadcasts/:id/cancel', requireAuth, async (req,res)=>{
       const found=await client.query("SELECT * FROM private.live_broadcasts WHERE id=$1 AND host_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
       const stream=found.rows[0];
       if(!stream||stream.status!=='active'||stream.published_at||stream.refunded_at||new Date(stream.created_at).getTime()<Date.now()-3*60*1000)return null;
-      await client.query("UPDATE private.live_broadcasts SET status='ended',ended_at=NOW(),refunded_at=NOW() WHERE id=$1",[stream.id]);
+      await client.query("UPDATE private.live_broadcasts SET status='ended',ended_at=NOW(),refunded_at=NOW(),cover_data_url=NULL WHERE id=$1",[stream.id]);
       await client.query("INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,1,'ZELOS broadcast setup refund')",[req.user.id]);
       const balance=await client.query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
       return {room_name:stream.room_name,balance:Number(balance.rows[0].balance)};
@@ -185,7 +187,7 @@ router.post('/broadcasts/:id/cancel', requireAuth, async (req,res)=>{
 
 router.post('/broadcasts/:id/end', requireAuth, async (req,res)=>{
   try{
-    const ended=await query("UPDATE private.live_broadcasts SET status='ended',ended_at=NOW() WHERE id=$1 AND host_id=$2 AND status='active' RETURNING room_name",[req.params.id,req.user.id]);
+    const ended=await query("UPDATE private.live_broadcasts SET status='ended',ended_at=NOW(),cover_data_url=NULL WHERE id=$1 AND host_id=$2 AND status='active' RETURNING room_name",[req.params.id,req.user.id]);
     if(!ended.rows[0])return res.status(404).json({error:'Active broadcast not found or you are not its host.'});
     if(configured())await livekitApi().room.deleteRoom(ended.rows[0].room_name).catch(()=>null);
     return res.json({ok:true});
@@ -292,9 +294,9 @@ router.post('/:streamId/end', requireAuth, async (req, res) => {
 });
 
 export async function expireLiveMatchStreams() {
-  if (!configured()) return;
   const expired = await query("UPDATE private.live_match_streams SET status='expired',ended_at=NOW() WHERE status='active' AND expires_at<=NOW() RETURNING room_name");
-  const expiredBroadcasts = await query("UPDATE private.live_broadcasts SET status='expired',ended_at=NOW() WHERE status='active' AND expires_at<=NOW() RETURNING room_name");
+  const expiredBroadcasts = await query("UPDATE private.live_broadcasts SET status='expired',ended_at=NOW(),cover_data_url=NULL WHERE status='active' AND expires_at<=NOW() RETURNING room_name");
+  if (!configured()) return;
   await Promise.all([...expired.rows,...expiredBroadcasts.rows].map(row => livekitApi().room.deleteRoom(row.room_name).catch(() => null)));
 }
 
