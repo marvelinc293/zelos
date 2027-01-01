@@ -3167,6 +3167,11 @@ installGameImageFallbacks(document);
             });
             container.appendChild(expand);
             document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&container.isConnected){container.classList.remove('broadcast-expanded');expand.textContent='⛶ Maximize screen';}});
+            room.on(lk.RoomEvent.Disconnected,()=>{
+              const card=container.closest('.scheduled-game-card');
+              if(card?.isConnected)card.remove();
+              void loadLiveMatchStreams();
+            });
             room.on(lk.RoomEvent.TrackSubscribed,(track)=>{
               const media=track.attach();media.autoplay=true;media.playsInline=true;
               if(track.kind==='audio'){
@@ -4263,7 +4268,16 @@ installGameImageFallbacks(document);
         });
         room.on(lk.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(element=>element.remove()));
         room.on(lk.RoomEvent.ConnectionStateChanged,state=>{if(connectionStatus&&!receivedTrack)connectionStatus.textContent='LiveKit connection: '+String(state).toLowerCase();});
-        room.on(lk.RoomEvent.Disconnected,()=>{if(connectionStatus)connectionStatus.textContent='Disconnected from the live stream.';});
+        room.on(lk.RoomEvent.Disconnected,()=>{
+          if(trackWaitTimer)clearTimeout(trackWaitTimer);
+          stage.classList.remove('broadcast-expanded');
+          if(activeBroadcastRoom===room)activeBroadcastRoom=null;
+          // A closed room means the host ended the broadcast. Remove the player
+          // instead of leaving an empty, black video stage on the viewer's page.
+          area.replaceChildren();
+          void refreshPublicBroadcasts();
+          void refreshHomeLiveBroadcasts();
+        });
         await room.connect(data.livekit_url,data.token);
         connectionStatus.textContent='Connected to LiveKit · waiting for host screen video…';
         trackWaitTimer=setTimeout(()=>{
