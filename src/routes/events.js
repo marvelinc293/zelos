@@ -788,7 +788,7 @@ router.get('/:id', async (req, res) => {
 
     const participantsRes = await query(
       `SELECT er.user_id, er.team_name, er.team_logo_url, er.registered_at,
-              u.username, u.display_name, u.avatar_url
+              u.username, u.display_name, u.avatar_url, u.whatsapp_number
        FROM event_registrations er JOIN users u ON u.id = er.user_id
        WHERE er.event_id = $1 AND er.status = 'registered'
        ORDER BY er.registered_at ASC`, [ev.id]
