@@ -4250,9 +4250,9 @@ installGameImageFallbacks(document);
         status.innerHTML='<p><strong>Your screen is live.</strong> '+safeText(String(created.stream.zp_cost))+' ZP charged for '+safeText(String(document.getElementById('broadcastDuration').value))+' minutes.</p>'+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+(nativeShare?'<p>ZELOS is sharing your Android screen. Use Stop my live stream to end capture.</p>':'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
         if(!nativeShare){const preview=document.getElementById('ownBroadcastPreview');preview.srcObject=capture;}
         document.getElementById('copyBroadcastCode')?.addEventListener('click',()=>navigator.clipboard?.writeText(created.stream.access_code).catch(()=>notify('Copy the access code manually.',true)));
-        const stop=async()=>{if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';button.hidden=false;button.disabled=false;await refreshPublicBroadcasts();};
+        const stop=async()=>{if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';button.hidden=false;button.disabled=false;await refreshPublicBroadcasts();await refreshHomeLiveBroadcasts();};
         document.getElementById('stopOwnBroadcast').addEventListener('click',stop);if(track)track.onended=stop;
-        button.hidden=true;notify('Your screen is now being shared live.');await refreshPublicBroadcasts();
+        button.hidden=true;notify('Your screen is now being shared live.');await refreshPublicBroadcasts();await refreshHomeLiveBroadcasts();
       }catch(err){
         if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
         if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
@@ -4271,6 +4271,7 @@ installGameImageFallbacks(document);
       void startUserBroadcast();
     });
     document.getElementById('refreshPublicBroadcasts').addEventListener('click',refreshPublicBroadcasts);
+    setInterval(()=>{if(state.user)void refreshHomeLiveBroadcasts();},15000);
 
     window.addEventListener('zelos:google-authenticated', async (event) => {
       const result = event.detail || {};
