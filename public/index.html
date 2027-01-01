@@ -2038,10 +2038,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <div class="zelos-call-heading"><div><h3 id="zelosCallTitle">ZELOS call</h3><p id="zelosCallStatus">Connecting…</p></div><button type="button" class="quiet-button" id="expandSharedScreenButton" aria-label="Expand shared screen" title="Expand shared screen">⛶ Expand screen</button><button type="button" class="quiet-button" id="expandZelosCallButton" aria-label="Expand call to full screen">Full call</button></div>
         <div class="zelos-call-videos"><video id="remoteCallVideo" autoplay playsinline></video><video id="localCallVideo" autoplay muted playsinline></video></div>
         <div class="zelos-call-controls" id="zelosCallControls" hidden>
-          <button type="button" class="quiet-button" id="toggleCallMuteButton" aria-pressed="false">🎙 Mute microphone</button>
-          <button type="button" class="quiet-button" id="toggleCallSpeakerButton" aria-pressed="false">🔊 Mute speaker</button>
-          <button type="button" class="quiet-button" id="toggleCallCameraButton" aria-pressed="false">📷 Turn camera off</button>
-          <button type="button" class="quiet-button" id="shareCallScreenButton">▣ Share screen</button>
+          <button type="button" class="quiet-button" id="toggleCallMuteButton" aria-label="Mute microphone" title="Mute microphone" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button>
+          <button type="button" class="quiet-button" id="toggleCallSpeakerButton" aria-label="Mute speaker" title="Mute speaker" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+          <button type="button" class="quiet-button" id="toggleCallCameraButton" aria-label="Turn camera off" title="Turn camera off" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg></button>
+          <button type="button" class="quiet-button" id="shareCallScreenButton" aria-label="Share screen" title="Share screen"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
           <button type="button" class="quiet-button" id="stopCallScreenButton" hidden>Stop sharing</button>
           <button type="button" class="quiet-button" id="endZelosCallButton">End call</button>
         </div>
@@ -2542,7 +2542,7 @@ installGameImageFallbacks(document);
            catch(err){notify(err.message,'error');}
          });
         const form=document.getElementById('teamJoinForm');
-        const registrationFull=result.participants.length>=Number(ev.max_players||0);const registrationExpired=Date.now()>new Date(ev.registration_deadline).getTime();form.hidden=!state.user || ev.status!=='open' || registrationFull || registrationExpired || ev.reward_type==='monetary';const registrationNotice=document.getElementById('registrationCapacityNotice');if(registrationNotice)registrationNotice.remove();if(registrationFull||registrationExpired||ev.status!=='open'||ev.reward_type==='monetary'){const note=document.createElement('p');note.id='registrationCapacityNotice';note.className='auth-note';note.textContent=ev.reward_type==='monetary'?'Monetary registration checkout is not available yet. No payment or registration can be made until secure checkout is enabled.':registrationFull?'Registration closed — capacity reached ('+result.participants.length+'/'+ev.max_players+').':registrationExpired?'Registration closed — the registration deadline has passed.':'Registration is closed for this tournament.';document.getElementById('eventDetailsContent').appendChild(note);}
+        const registrationFull=result.participants.length>=Number(ev.max_players||0);const registrationExpired=Date.now()>new Date(ev.registration_deadline).getTime();form.hidden=!state.user || ev.status!=='open' || registrationFull || registrationExpired;const registrationNotice=document.getElementById('registrationCapacityNotice');if(registrationNotice)registrationNotice.remove();if(registrationFull||registrationExpired||ev.status!=='open'){const note=document.createElement('p');note.id='registrationCapacityNotice';note.className='auth-note';note.textContent=registrationFull?'Registration closed — capacity reached ('+result.participants.length+'/'+ev.max_players+').':registrationExpired?'Registration closed — the registration deadline has passed.':'Registration is closed for this tournament.';document.getElementById('eventDetailsContent').appendChild(note);}
         navigateMenuPage('eventDetailsPanel');
         document.getElementById('eventDetailsPanel').classList.add('is-open');
       } catch(err){notify(err.message,true);}
@@ -2550,7 +2550,7 @@ installGameImageFallbacks(document);
     document.getElementById('closeEventDetails').addEventListener('click',()=>{document.getElementById('eventDetailsPanel').classList.remove('is-open');if(window.zelosEventTimer)clearInterval(window.zelosEventTimer);if(window.zelosMatchRefresh)clearInterval(window.zelosMatchRefresh);navigateMenuPage('eventsGrid');});
     document.getElementById('teamJoinForm').addEventListener('submit',async e=>{
       e.preventDefault();if(!state.user){openAuth('login');return;}
-      try{const fd=new FormData(e.target);if(window.activeEventRewardType==='monetary'&&!confirm('NO REFUNDS: monetary event registration fees are non-refundable, except where legally required. Permanent player and event records will be retained. Continue?'))return;fd.set('no_refund_ack',window.activeEventRewardType==='monetary'?'true':'false');await api('/api/events/'+encodeURIComponent(activeEventForJoin)+'/register',{method:'POST',body:fd});notify('Your team has joined the tournament.');e.target.reset();await openEventDetails(activeEventForJoin);await init();}
+      try{const fd=new FormData(e.target);const event=state.events.find(item=>String(item.id)===String(activeEventForJoin));const zpFee=Number(event?.entry_zp_fee||0);const monetary=window.activeEventRewardType==='monetary';const confirmation=(monetary?'MONETARY TOURNAMENT ENTRY (TEST MODE)\n\n':'TOURNAMENT ENTRY\n\n')+'Tournament: '+(event?.title||'Selected tournament')+'\nEntry fee: '+zpFee+' ZP\n\nThe ZP will be deducted from your ZELOS wallet only after you continue. No Flutterwave payment or real-money charge is made for tournament entry in this test flow.'+(monetary?'\n\nNO REFUNDS: monetary tournament ZP entry fees are non-refundable.':'');if(!confirm(confirmation))return;fd.set('no_refund_ack',monetary?'true':'false');await api('/api/events/'+encodeURIComponent(activeEventForJoin)+'/register',{method:'POST',body:fd});notify('Your team has joined the tournament.');e.target.reset();await openEventDetails(activeEventForJoin);await init();}
       catch(err){notify(err.message,true);}
     });
     document.querySelectorAll('#tournamentCategories .category-tab').forEach(btn=>btn.addEventListener('click',()=>{
@@ -3407,9 +3407,9 @@ installGameImageFallbacks(document);
             };
             const expandMatchButton=view.querySelector('.expand-match-stream');
             expandMatchButton.addEventListener('click',async()=>{
-              const expanded=view.classList.toggle('broadcast-expanded');
-              if(expanded&&view.requestFullscreen){try{await view.requestFullscreen();}catch{}}
-              else if(!expanded&&document.fullscreenElement===view){try{await document.exitFullscreen();}catch{}}
+              const expanded=!view.classList.contains('broadcast-expanded');
+              if(expanded){view.classList.add('broadcast-expanded');try{if(view.requestFullscreen)await view.requestFullscreen();}catch{view.classList.add('broadcast-expanded');}}
+              else{view.classList.remove('broadcast-expanded');try{if(document.fullscreenElement)await document.exitFullscreen();}catch{}}
               expandMatchButton.textContent=expanded?'↙ Minimize screen':'⛶ Maximize screen';
             });
             document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&view.isConnected){view.classList.remove('broadcast-expanded');expandMatchButton.textContent='⛶ Maximize screen';}});
@@ -4061,13 +4061,13 @@ installGameImageFallbacks(document);
     async function toggleCallMute(){
       const tracks=directCallStream?.getAudioTracks()||[];if(!tracks.length)return;
       callAudioMuted=!callAudioMuted;tracks.forEach(track=>track.enabled=!callAudioMuted);
-      const button=document.getElementById('toggleCallMuteButton');button.textContent=callAudioMuted?'🔇 Unmute microphone':'🎙 Mute microphone';button.setAttribute('aria-pressed',String(callAudioMuted));
+      const button=document.getElementById('toggleCallMuteButton');button.setAttribute('aria-label',callAudioMuted?'Unmute microphone':'Mute microphone');button.title=callAudioMuted?'Unmute microphone':'Mute microphone';button.setAttribute('aria-pressed',String(callAudioMuted));
     }
     function toggleCallSpeaker(){
       callSpeakerMuted=!callSpeakerMuted;
       document.getElementById('remoteCallVideo').muted=callSpeakerMuted;
       const button=document.getElementById('toggleCallSpeakerButton');
-      button.textContent=callSpeakerMuted?'🔈 Unmute speaker':'🔊 Mute speaker';
+      button.setAttribute('aria-label',callSpeakerMuted?'Unmute speaker':'Mute speaker');button.title=callSpeakerMuted?'Unmute speaker':'Mute speaker';
       button.setAttribute('aria-pressed',String(callSpeakerMuted));
     }
     async function toggleCallCamera(){
