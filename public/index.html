@@ -4151,19 +4151,42 @@ installGameImageFallbacks(document);
     let activeBroadcastRoom=null,activeBroadcastCapture=null,activeBroadcastId=null;
     async function watchUserBroadcast(stream,code=''){
       const area=document.getElementById('broadcastPlayerArea');
+      let trackWaitTimer=null,receivedTrack=false;
       try{
+        if(!stream?.id)throw new Error('This live stream is no longer available. Refresh the public streams list.');
         if(activeBroadcastRoom){await activeBroadcastRoom.disconnect();activeBroadcastRoom=null;}
-        area.innerHTML='<p class="auth-note">Connecting to live stream…</p>';
+        area.innerHTML='<p class="auth-note">Connecting to ZELOS LiveKit…</p>';
         const lk=await import('https://esm.sh/livekit-client@2.26.3');
         const suffix=code?'?code='+encodeURIComponent(code):'';
         const data=await api('/api/live-streams/broadcasts/'+encodeURIComponent(stream.id)+'/token'+suffix);
         const room=new lk.Room({adaptiveStream:true,dynacast:true});activeBroadcastRoom=room;
-        area.innerHTML='<article class="scheduled-game-card"><h4>'+safeText(stream.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(stream.host_username||stream.host_name||'ZELOS user')+'</p><div id="broadcastVideoStage"></div><button type="button" class="quiet-button" id="leaveBroadcastView">Leave stream</button></article>';
+        area.innerHTML='<article class="scheduled-game-card"><h4>'+safeText(stream.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(stream.host_username||stream.host_name||'ZELOS user')+'</p><p id="broadcastConnectionStatus" class="auth-note">Joining broadcast room…</p><div id="broadcastVideoStage" style="min-height:180px;background:#080d14;border-radius:12px;display:grid;place-items:center;overflow:hidden"><p class="auth-note">Waiting for the host’s screen video…</p></div><button type="button" class="quiet-button" id="leaveBroadcastView">Leave stream</button></article>';
         const stage=document.getElementById('broadcastVideoStage');
-        room.on(lk.RoomEvent.TrackSubscribed,track=>{const media=track.attach();media.autoplay=true;media.playsInline=true;media.style.width='100%';media.style.maxHeight='480px';media.style.background='#000';media.style.borderRadius='12px';stage.appendChild(media);});
+        const connectionStatus=document.getElementById('broadcastConnectionStatus');
+        room.on(lk.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
+          receivedTrack=true;if(trackWaitTimer)clearTimeout(trackWaitTimer);
+          const media=track.attach();media.autoplay=true;media.playsInline=true;media.controls=false;
+          media.style.width='100%';media.style.height='auto';media.style.maxHeight='70vh';media.style.objectFit='contain';media.style.background='#000';media.style.borderRadius='12px';
+          stage.replaceChildren(media);connectionStatus.textContent='Connected · receiving live screen from @'+safeText(participant?.identity||stream.host_username||'host');
+          const play=()=>media.play().catch(()=>{connectionStatus.textContent='Video received. Tap the video to start playback.';media.controls=true;});
+          if(media.readyState>=2)play();else media.addEventListener('loadedmetadata',play,{once:true});
+        });
+        room.on(lk.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(element=>element.remove()));
+        room.on(lk.RoomEvent.ConnectionStateChanged,state=>{if(connectionStatus&&!receivedTrack)connectionStatus.textContent='LiveKit connection: '+String(state).toLowerCase();});
+        room.on(lk.RoomEvent.Disconnected,()=>{if(connectionStatus)connectionStatus.textContent='Disconnected from the live stream.';});
         await room.connect(data.livekit_url,data.token);
-        document.getElementById('leaveBroadcastView').addEventListener('click',async()=>{await room.disconnect();if(activeBroadcastRoom===room)activeBroadcastRoom=null;area.innerHTML='';});
-      }catch(err){area.innerHTML='<p class="auth-note">'+safeText(err.message||'Could not watch this stream.')+'</p>';}
+        connectionStatus.textContent='Connected to LiveKit · waiting for host screen video…';
+        trackWaitTimer=setTimeout(()=>{
+          if(!receivedTrack&&stage.isConnected){
+            stage.innerHTML='<p class="auth-note" style="padding:18px;text-align:center">Connected to LiveKit, but no screen video has arrived. The host may need to stop and restart screen sharing.</p>';
+          }
+        },15000);
+        document.getElementById('leaveBroadcastView').addEventListener('click',async()=>{if(trackWaitTimer)clearTimeout(trackWaitTimer);await room.disconnect();if(activeBroadcastRoom===room)activeBroadcastRoom=null;area.innerHTML='';});
+      }catch(err){
+        if(trackWaitTimer)clearTimeout(trackWaitTimer);
+        if(activeBroadcastRoom)activeBroadcastRoom=null;
+        area.innerHTML='<p class="auth-note">'+safeText(err.message||'Could not watch this stream.')+'</p>';
+      }
     }
     async function refreshPublicBroadcasts(){
       const target=document.getElementById('publicBroadcastsResults');if(!target)return;
