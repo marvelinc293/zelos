@@ -3365,7 +3365,7 @@ installGameImageFallbacks(document);
           button.disabled=true;
           button.innerHTML='<span class="challenge-submit-spinner" aria-hidden="true"></span><span>Preparing stream…</span>';
           button.disabled=true;status.textContent='Preparing secure screen capture…';
-          let capture=null,room=null,streamId=null;
+          let capture=null,micStream=null,room=null,streamId=null;
           try{
             const nativeShare=window.ZelosAndroidScreenShare;
             if(!nativeShare&&!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser cannot capture the screen. Please use the ZELOS Android app or a supported desktop browser.');
@@ -3375,7 +3375,7 @@ installGameImageFallbacks(document);
                 window.__zelosCapturePermissionResult=granted=>{delete window.__zelosCapturePermissionResult;granted?resolve():reject(new Error('Android screen-capture permission was cancelled.'));};
                 nativeShare.requestCapturePermission();
               });
-            }else capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+            }else{capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});micStream=await navigator.mediaDevices.getUserMedia({audio:true});}
             const started=await api('/api/live-streams/challenges/'+encodeURIComponent(button.dataset.challengeId)+'/start',{method:'POST',body:JSON.stringify({minutes})});
             streamId=started.stream.id;
             if(nativeShare){
@@ -3388,9 +3388,10 @@ installGameImageFallbacks(document);
               await room.connect(started.livekit_url,started.token);
               const screenTrack=capture.getVideoTracks()[0];
               await room.localParticipant.publishTrack(screenTrack,{source:lk.Track.Source.ScreenShare});
+              for(const audioTrack of [...capture.getAudioTracks(),...micStream.getAudioTracks()])await room.localParticipant.publishTrack(audioTrack,{source:lk.Track.Source.Microphone});
             }
             await api('/api/live-streams/'+encodeURIComponent(streamId)+'/published',{method:'POST'});
-            const view=document.createElement('div');view.className='match-stream-view';view.innerHTML='<p><strong>Live match stream is active.</strong></p>'+(nativeShare?'<p class="auth-note">ZELOS is sharing your Android screen.</p>':'<video autoplay muted playsinline style="width:100%;max-height:360px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<div class="stream-confirm-actions"><button type="button" class="quiet-button expand-match-stream">⛶ Maximize screen</button><button type="button" class="quiet-button stop-match-stream">Stop streaming</button></div><p class="auth-note stream-countdown"></p>';
+            const view=document.createElement('div');view.className='match-stream-view';view.innerHTML='<p><strong>Live match stream is active.</strong></p>'+(nativeShare?'<p class="auth-note">ZELOS is sharing your Android screen.</p>':'<video autoplay muted playsinline style="width:100%;max-height:360px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<div class="stream-confirm-actions"><button type="button" class="quiet-button expand-match-stream">⛶ Maximize screen</button><button type="button" class="quiet-button toggle-stream-audio" aria-pressed="false">Mute microphone and stream audio</button><button type="button" class="quiet-button stop-match-stream">Stop streaming</button></div><p class="auth-note stream-countdown"></p>';
             panel.appendChild(view);
             if(!nativeShare){const preview=view.querySelector('video');preview.srcObject=capture;}
             const countdown=view.querySelector('.stream-countdown');
@@ -3401,7 +3402,7 @@ installGameImageFallbacks(document);
               if(left<=0){clearInterval(timer);await stopStream();}
             },1000);
             const stopStream=async()=>{
-              clearInterval(timer);if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
+              clearInterval(timer);if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());micStream?.getTracks().forEach(t=>t.stop());await room?.disconnect();
               await api('/api/live-streams/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);
               view.remove();notify('Match streaming ended.');await loadLiveMatchStreams();
             };
@@ -3413,6 +3414,7 @@ installGameImageFallbacks(document);
               expandMatchButton.textContent=expanded?'↙ Minimize screen':'⛶ Maximize screen';
             });
             document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&view.isConnected){view.classList.remove('broadcast-expanded');expandMatchButton.textContent='⛶ Maximize screen';}});
+            view.querySelector('.toggle-stream-audio').addEventListener('click',event=>{const muted=event.currentTarget.getAttribute('aria-pressed')!=='true';[...(capture?.getAudioTracks()||[]),...(micStream?.getAudioTracks()||[])].forEach(track=>track.enabled=!muted);event.currentTarget.setAttribute('aria-pressed',String(muted));event.currentTarget.textContent=muted?'Unmute microphone and stream audio':'Mute microphone and stream audio';});
             view.querySelector('.stop-match-stream').addEventListener('click',stopStream);
             if(!nativeShare){const screenTrack=capture.getVideoTracks()[0];screenTrack.onended=stopStream;}
             status.textContent='Broadcast is live. Share it from the Live streams page.';
@@ -3420,7 +3422,7 @@ installGameImageFallbacks(document);
             panel.querySelector('.stream-payment-confirm').hidden=true;
             button.hidden=true;
           }catch(err){
-            if(window.ZelosAndroidScreenShare)window.ZelosAndroidScreenShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
+            if(window.ZelosAndroidScreenShare)window.ZelosAndroidScreenShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());micStream?.getTracks().forEach(t=>t.stop());await room?.disconnect();
             if(streamId)await api('/api/live-streams/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
             status.textContent=err.message||'Could not start streaming.';
             button.disabled=false;
