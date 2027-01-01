@@ -2555,7 +2555,7 @@ installGameImageFallbacks(document);
       document.getElementById('retryHomeFeedsGames')?.addEventListener('click',()=>init());
       if(state.token){
         try{
-          const me=await api('/api/auth/me');state.user=me.user;
+          const me=await api('/api/auth/me');state.user=me.user;await refreshHomeLiveBroadcasts();
           if (state.user.onboarding_completed) {
             if(window.location.pathname==='/signin'||window.location.pathname==='/register')history.replaceState({},document.title,'/');
             document.body.classList.remove('registration-required');
