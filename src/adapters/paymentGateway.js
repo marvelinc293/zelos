@@ -9,72 +9,78 @@ export class PaymentGatewayAdapter {
   }
 
   isConfigured() {
-    return this.provider === 'paystack' && Boolean(this.secretKey);
+    return this.provider === 'flutterwave' && Boolean(this.secretKey);
   }
 
-  async createPaymentIntent({ amount, currency = 'NGN', email, callbackUrl, metadata = {}, reference: suppliedReference }) {
-    const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      throw new Error('Payment amount must be greater than zero.');
-    }
-    if (!this.isConfigured()) throw new Error('Paystack is not configured. Live checkout is unavailable.');
-    if (currency !== 'NGN' || !email) throw new Error('A valid Nigerian payment and customer email are required.');
-
-    const reference = suppliedReference || `zelos_${crypto.randomUUID().replaceAll('-', '')}`;
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
-      method: 'POST',
+  async request(path, options = {}) {
+    const response = await fetch('https://api.flutterwave.com/v3' + path, {
+      ...options,
       headers: {
         Authorization: `Bearer ${this.secretKey}`,
         'Content-Type': 'application/json',
+        accept: 'application/json',
+        ...(options.headers || {}),
       },
-      body: JSON.stringify({
-        email,
-        amount: Math.round(numericAmount * 100),
-        currency: 'NGN',
-        channels: ['card', 'bank_transfer'],
-        reference,
-        callback_url: callbackUrl,
-        metadata,
-      }),
       signal: AbortSignal.timeout(15000),
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.status !== true || !payload.data?.authorization_url) {
-      throw new Error(payload.message || 'Paystack could not initialize this payment.');
+    if (!response.ok || payload.status !== 'success') {
+      throw new Error(payload.message || 'Flutterwave request failed.');
     }
-    return {
-      provider: 'paystack',
-      intentId: reference,
-      status: 'pending',
-      authorizationUrl: payload.data.authorization_url,
-      accessCode: payload.data.access_code,
-      amount: numericAmount,
-      currency: 'NGN',
-    };
+    return payload.data;
   }
 
-  verifyWebhookSignature(rawBody, signatureHeader) {
-    if (!this.secretKey || !signatureHeader) return { valid: false, reason: 'Missing Paystack signature or secret.' };
-    const body = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody || ''), 'utf8');
-    const expected = crypto.createHmac('sha512', this.secretKey).update(body).digest('hex');
+  async quoteTransactionFee(amount, currency = 'NGN') {
+    const numericAmount = Number(amount);
+    if (!this.isConfigured()) throw new Error('Flutterwave test credentials are not configured yet.');
+    if (!Number.isSafeInteger(numericAmount) || numericAmount <= 0 || currency !== 'NGN') {
+      throw new Error('A valid NGN payment amount is required.');
+    }
+    const params = new URLSearchParams({ amount: String(numericAmount), currency, payment_type: 'card' });
+    const data = await this.request('/transactions/fee?' + params.toString(), { method: 'GET', headers: { 'Content-Type': 'application/json' } });
+    const total = Number(data.charge_amount);
+    const fee = Number(data.fee);
+    if (!Number.isSafeInteger(total) || total < numericAmount || !Number.isFinite(fee) || fee < 0) {
+      throw new Error('Flutterwave returned an invalid fee quote.');
+    }
+    return { amount: numericAmount, fee: total - numericAmount, total, currency };
+  }
+
+  async createPaymentIntent({ amount, currency = 'NGN', email, callbackUrl, metadata = {}, reference }) {
+    const numericAmount = Number(amount);
+    if (!Number.isSafeInteger(numericAmount) || numericAmount <= 0) throw new Error('Payment amount must be greater than zero.');
+    if (!this.isConfigured()) throw new Error('Flutterwave is not configured. Test checkout is unavailable.');
+    if (currency !== 'NGN' || !email) throw new Error('A valid Nigerian payment and customer email are required.');
+    const data = await this.request('/payments', {
+      method: 'POST',
+      body: JSON.stringify({
+        tx_ref: reference,
+        amount: numericAmount,
+        currency: 'NGN',
+        redirect_url: callbackUrl,
+        payment_options: 'card',
+        customer: { email },
+        customizations: { title: 'ZELOS ZP purchase', description: 'Purchase ZELOS Points' },
+        meta: metadata,
+      }),
+    });
+    if (!data?.link || typeof data.link !== 'string') throw new Error('Flutterwave did not return a checkout link.');
+    return { provider: 'flutterwave', intentId: reference, status: 'pending', authorizationUrl: data.link, amount: numericAmount, currency: 'NGN' };
+  }
+
+  verifyWebhookSignature(_rawBody, signatureHeader) {
+    if (!this.webhookSecret || !signatureHeader) return { valid: false, reason: 'Missing Flutterwave webhook secret or signature.' };
     const actual = String(signatureHeader).trim();
-    const a = Buffer.from(expected, 'hex');
-    const b = Buffer.from(actual, 'hex');
+    const a = Buffer.from(this.webhookSecret, 'utf8');
+    const b = Buffer.from(actual, 'utf8');
     const valid = a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
-    return { valid, reason: valid ? 'Verified' : 'Invalid Paystack signature.' };
+    return { valid, reason: valid ? 'Verified' : 'Invalid Flutterwave signature.' };
   }
 
   async verifyTransaction(reference) {
-    if (!this.isConfigured()) throw new Error('Paystack is not configured.');
-    const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-      headers: { Authorization: `Bearer ${this.secretKey}` },
-      signal: AbortSignal.timeout(15000),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.status !== true || !payload.data) {
-      throw new Error(payload.message || 'Could not verify payment with Paystack.');
-    }
-    return payload.data;
+    if (!this.isConfigured()) throw new Error('Flutterwave is not configured.');
+    const params = new URLSearchParams({ tx_ref: String(reference) });
+    return this.request('/transactions/verify_by_reference?' + params.toString(), { method: 'GET' });
   }
 }
 
