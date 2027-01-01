@@ -2014,7 +2014,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <select id="leaderboardGame" class="field-select"><option value="">Overall leaderboard</option></select>
         <button type="button" id="loadLeaderboard" class="btn-gold">Load rankings</button>
       </div>
-      <div id="leaderboardResults" class="card-meta">Loading global rankings…</div>
+      <div id="leaderboardResults" class="card-meta">Open Leaderboards and tap “Load rankings” to view player standings.</div>
     </section>
 
     <section class="panel menu-section requires-auth" id="scheduledGamesPanel">
@@ -2573,7 +2573,6 @@ installGameImageFallbacks(document);
       document.getElementById('gameSelect').innerHTML='<option value="">All Games</option>'+opts;
       document.getElementById('createGameSelect').innerHTML=opts;
       document.getElementById('leaderboardGame').innerHTML='<option value="">Overall leaderboard</option>'+opts;
-      document.getElementById('loadLeaderboard').click();
       // Render each homepage section before optional form/profile helpers.
       // A failure in one widget must never leave the other sections on "Loading…".
       try { renderHomeCarousels(); if(state.user)void refreshHomeLiveBroadcasts(); }
@@ -3873,15 +3872,63 @@ installGameImageFallbacks(document);
       const overall = !document.getElementById('leaderboardGame').value;
       const list = overall ? (data.overall || []) : rows;
       const label = overall ? 'Overall ZELOS rankings' : 'Selected game rankings';
+      const leaderboardHasMore = Boolean(data.pagination?.has_more);
       const rewardNotice = overall
         ? '<div class="global-leaderboard-reward-notice"><strong>Daily overall leaderboard rewards (midnight Nigeria time):</strong> 🪙 #1 receives 5 ZP · 🥈 #2 receives 3 ZP · 🥉 #3 receives 2 ZP. The top three can change during the day; the midnight positions determine that day’s rewards. <strong>First-ever entry into the overall top three earns an additional one-time 2 ZP.</strong></div>'
         : '';
       document.getElementById('leaderboardResults').innerHTML = list.length
-        ? '<div class="global-leaderboard-summary"><strong>'+label+'</strong><span>'+list.length.toLocaleString()+' participating players · full standings</span></div>'+rewardNotice+'<div class="global-leaderboard-list">' +
+        ? '<div class="global-leaderboard-summary"><strong>'+label+'</strong><span>'+list.length.toLocaleString()+' players shown</span></div>'+rewardNotice+'<div class="global-leaderboard-list">' +
           list.map((u,i) => { const medal = i===0?'1st':i===1?'2nd':i===2?'3rd':'#'+(i+1); const rankClass = i<3?' top-three rank-'+(i+1):''; const equipped=u.equipped_cosmetics||{},petImages={'pet-dragon':'/assets/pets/zelos-dragon.webp','pet-eagle':'/assets/pets/zelos-eagle.webp','pet-snake':'/assets/pets/zelos-snake.webp','pet-lion':'/assets/pets/zelos-lion.webp'},frameColors={'frame-obsidian':'#64748b','frame-amethyst':'#a78bfa','frame-gold':'#fbbf24','frame-platinum':'#e2e8f0'},pet=petImages[equipped.pet]||'',frame=frameColors[equipped.frame]||'#a78bfa',shape=equipped.shape==='shape-rounded-square'?'--leaderboard-avatar-radius:17px;--leaderboard-avatar-clip:none;':equipped.shape==='shape-hexagon'?'--leaderboard-avatar-radius:0;--leaderboard-avatar-clip:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);':'--leaderboard-avatar-radius:50%;--leaderboard-avatar-clip:none;',avatarShapeStyle=equipped.shape==='shape-rounded-square'?'border-radius:17px!important;clip-path:none!important;':equipped.shape==='shape-hexagon'?'border-radius:0!important;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)!important;':'border-radius:50%!important;clip-path:none!important;'; return '<div class="global-leaderboard-row'+(pet?' has-player-pet':'')+'" style="--leaderboard-pet:url('+ (pet?'\''+pet+'\'':'none') +');--leaderboard-frame:'+frame+';'+shape+'"><span class="global-rank'+rankClass+'">'+medal+'</span><button type="button" class="global-player-link" data-profile-username="'+safeText(u.username)+'"><span class="global-player-avatar"><img src="'+safeText(u.avatar_url||'/default-avatar.svg')+'" style="'+avatarShapeStyle+'" alt="" loading="lazy">'+(pet?'<img class="global-player-pet" src="'+pet+'" alt="" loading="lazy">':'')+'</span><span class="global-player-name"><strong style="color:'+safeText(u.username_color||'#F3F5F9')+'">'+safeText(u.display_name||u.username)+'</strong><small>@'+safeText(u.username)+'</small></span></button><div class="global-player-stats"><strong class="global-player-points">'+Number(u.points||0).toLocaleString()+' points</strong><span class="global-player-average">'+Number(u.average_points_per_game||0).toFixed(2)+' average points/game</span><span class="global-result-set"><span class="global-result win" title="Wins"><b>W</b><strong>'+Number(u.wins||0)+'</strong></span><span class="global-result loss" title="Losses"><b>L</b><strong>'+Number(u.losses||0)+'</strong></span><span class="global-result draw" title="Draws"><b>D</b><strong>'+Number(u.draws||0)+'</strong></span></span><span class="global-rating">★ Rating '+Number(u.elo_rating||100).toLocaleString()+'</span></div></div>'; }).join('') +
-          '</div>'
+          '</div>'+(leaderboardHasMore?'<div class="leaderboard-more-wrap"><button type="button" id="loadMoreLeaderboard" class="quiet-button">Load more rankings</button></div>':'')
         : '<div class="global-leaderboard-empty">No completed match participants are ranked yet.</div>'+rewardNotice;
+      document.getElementById('loadMoreLeaderboard')?.addEventListener('click',()=>loadLeaderboardPage(false));
     }
+    let leaderboardEntries = [];
+    let leaderboardOffset = 0;
+    let leaderboardHasMore = false;
+    let leaderboardLoading = false;
+    let leaderboardMode = 'overall';
+
+    async function loadLeaderboardPage(reset = true) {
+      if (leaderboardLoading) return;
+      const gameId = document.getElementById('leaderboardGame').value;
+      const mode = gameId ? 'game:' + gameId : 'overall';
+      if (reset || mode !== leaderboardMode) {
+        leaderboardMode = mode;
+        leaderboardEntries = [];
+        leaderboardOffset = 0;
+        leaderboardHasMore = true;
+      }
+      leaderboardLoading = true;
+      const target = document.getElementById('leaderboardResults');
+      if (reset) target.innerHTML = '<p class="auth-note">Loading the top rankings…</p>';
+      try {
+        const params = new URLSearchParams({ limit: '50', offset: String(leaderboardOffset) });
+        if (gameId) params.set('game_id', gameId);
+        const result = await api('/api/social/leaderboards?' + params.toString());
+        const currentGameId = document.getElementById('leaderboardGame').value;
+        const currentMode = currentGameId ? 'game:' + currentGameId : 'overall';
+        if (currentMode !== mode) {
+          leaderboardLoading = false;
+          return loadLeaderboardPage(true);
+        }
+        const page = gameId ? (result.leaderboard || []) : (result.overall || []);
+        leaderboardEntries = reset ? page : leaderboardEntries.concat(page);
+        leaderboardOffset += page.length;
+        leaderboardHasMore = Boolean(result.pagination?.has_more);
+        renderLeaderboard({
+          leaderboard: gameId ? leaderboardEntries : [],
+          overall: gameId ? [] : leaderboardEntries,
+          pagination: { has_more: leaderboardHasMore }
+        });
+      } catch (err) {
+        notify(err.message, true);
+        if (reset) target.innerHTML = '<p class="auth-note">Rankings could not be loaded. Tap “Load rankings” to retry.</p>';
+      } finally {
+        leaderboardLoading = false;
+      }
+    }
+
     let profileCompletionInFlight = false;
     document.getElementById('profileSetupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3929,14 +3976,8 @@ installGameImageFallbacks(document);
         }
       }
     });
-    document.getElementById('loadLeaderboard').addEventListener('click', async () => {
-      try {
-        const gid = document.getElementById('leaderboardGame').value;
-        const result = await api('/api/social/leaderboards' + (gid ? '?game_id=' + encodeURIComponent(gid) : ''));
-        renderLeaderboard(result);
-      } catch(err) { notify(err.message, true); }
-    });
-    document.getElementById('leaderboardGame').addEventListener('change',()=>document.getElementById('loadLeaderboard').click());
+    document.getElementById('loadLeaderboard').addEventListener('click',()=>loadLeaderboardPage(true));
+    document.getElementById('leaderboardGame').addEventListener('change',()=>loadLeaderboardPage(true));
     document.getElementById('loadMessagesForm').addEventListener('submit',async e=>{
       e.preventDefault();openChatWith(document.getElementById('messageUsername').value.trim());
     });

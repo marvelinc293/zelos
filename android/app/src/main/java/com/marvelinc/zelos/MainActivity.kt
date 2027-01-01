@@ -163,6 +163,12 @@ class MainActivity : AppCompatActivity() {
                 else { startActivity(Intent(Intent.ACTION_VIEW, uri)); true }
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                super.onPageCommitVisible(view, url)
+                pageFinishedLoading = true
+                dismissSplashWhenReady()
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 pageFinishedLoading = true
@@ -171,10 +177,10 @@ class MainActivity : AppCompatActivity() {
         }
         webView.addJavascriptInterface(AndroidScreenShareBridge(), "ZelosAndroidScreenShare")
 
-        // Load the ZELOS home page behind the branded screen. Reveal it only after
-        // the full three-second intro has played and the page has finished loading.
+        // Load the ZELOS home page behind the branded screen. Reveal it as soon as
+        // the browser has committed visible page content, without waiting for every asset.
         webView.loadUrl("https://zelos-platform-rebuild.onrender.com")
-        mainHandler.postDelayed(dismissSplashRunnable, 3000)
+        mainHandler.postDelayed(dismissSplashRunnable, 700)
     }
 
     private fun createZelosSplash(): View {

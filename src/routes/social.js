@@ -3,7 +3,6 @@ import crypto from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { deliverPush } from '../lib/notifications.js';
-import { awardFirstTimeOverallTopThree } from '../lib/leaderboardRewards.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
 
 const router = express.Router();
@@ -204,54 +203,55 @@ async function ensureCallSchema() {
 router.get('/leaderboards', async (req, res) => {
   try {
     const gameId = req.query.game_id ? Number.parseInt(req.query.game_id, 10) : null;
-    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50000, 1), 50000);
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const limit = Math.min(Math.max(Number.isInteger(requestedLimit) ? requestedLimit : 50, 1), 50);
+    const requestedOffset = Number.parseInt(req.query.offset, 10);
+    const offset = Math.min(Math.max(Number.isInteger(requestedOffset) ? requestedOffset : 0, 0), 100000);
     if (req.query.game_id && !Number.isInteger(gameId)) {
       return res.status(400).json({ error: 'Invalid game_id.' });
     }
-    const params = gameId ? [gameId, limit] : [limit];
+
+    // Return one small page for the selected ranking only. The previous endpoint
+    // calculated both overall and game rankings on every request and allowed
+    // 50,000 rows, even though the homepage requested it during every startup.
+    const gameFilter = gameId ? 'AND ps.game_id = $1' : '';
     const limitParam = gameId ? '$2' : '$1';
-    const gameJoin = gameId ? 'AND ps.game_id = $1' : '';
-    const rows = await query(
-      `SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
-              (SELECT COALESCE(jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key),'{}'::jsonb)
-                 FROM user_equipped_cosmetics uc WHERE uc.user_id=u.id) AS equipped_cosmetics,
-              COALESCE(SUM(ps.wins),0)::int AS wins, COALESCE(SUM(ps.losses),0)::int AS losses,
-              COALESCE(SUM(ps.draws),0)::int AS draws,
-              (COALESCE(SUM(ps.wins),0) * 3 + COALESCE(SUM(ps.draws),0))::int AS points,
-              (COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0))::int AS matches,
-              ROUND((COALESCE(SUM(ps.wins),0) * 3.0 + COALESCE(SUM(ps.draws),0)) /
-                NULLIF(COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0),0), 2) AS average_points_per_game,
-              GREATEST(100, 100 + COALESCE(SUM(ps.wins),0) * 10 + COALESCE(SUM(ps.draws),0) * 5)::int AS elo_rating
-       FROM users u
-       LEFT JOIN player_stats ps ON ps.user_id = u.id ${gameJoin}
-       LEFT JOIN games g ON g.id = ps.game_id
-       WHERE u.username NOT LIKE 'closed\\_%'
-       GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
-       ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC
-       LIMIT ${limitParam}`,
+    const offsetParam = gameId ? '$3' : '$2';
+    const params = gameId ? [gameId, limit + 1, offset] : [limit + 1, offset];
+    const ranked = await query(
+      `WITH ranked AS (
+         SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
+                COALESCE(SUM(ps.wins),0)::int AS wins,
+                COALESCE(SUM(ps.losses),0)::int AS losses,
+                COALESCE(SUM(ps.draws),0)::int AS draws,
+                (COALESCE(SUM(ps.wins),0) * 3 + COALESCE(SUM(ps.draws),0))::int AS points,
+                (COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0))::int AS matches,
+                ROUND((COALESCE(SUM(ps.wins),0) * 3.0 + COALESCE(SUM(ps.draws),0)) /
+                  NULLIF(COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0),0), 2) AS average_points_per_game,
+                GREATEST(100, 100 + COALESCE(SUM(ps.wins),0) * 10 + COALESCE(SUM(ps.draws),0) * 5)::int AS elo_rating
+         FROM users u
+         LEFT JOIN player_stats ps ON ps.user_id = u.id ${gameFilter}
+         WHERE u.username NOT LIKE 'closed\\_%'
+         GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
+         ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC
+         LIMIT ${limitParam} OFFSET ${offsetParam}
+       )
+       SELECT ranked.*,
+              COALESCE((SELECT jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key)
+                        FROM user_equipped_cosmetics uc WHERE uc.user_id=ranked.id),'{}'::jsonb) AS equipped_cosmetics
+       FROM ranked
+       ORDER BY ranked.points DESC, ranked.elo_rating DESC, ranked.wins DESC,
+                ranked.matches DESC, lower(ranked.username) ASC`,
       params
     );
-    const overall = await query(
-      `SELECT u.id, u.username, u.display_name, u.avatar_url, u.username_color,
-              (SELECT COALESCE(jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key),'{}'::jsonb)
-                 FROM user_equipped_cosmetics uc WHERE uc.user_id=u.id) AS equipped_cosmetics,
-              COALESCE(SUM(ps.wins),0)::int AS wins, COALESCE(SUM(ps.losses),0)::int AS losses,
-              COALESCE(SUM(ps.draws),0)::int AS draws,
-              (COALESCE(SUM(ps.wins),0) * 3 + COALESCE(SUM(ps.draws),0))::int AS points,
-              (COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0))::int AS matches,
-              ROUND((COALESCE(SUM(ps.wins),0) * 3.0 + COALESCE(SUM(ps.draws),0)) /
-                NULLIF(COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0),0), 2) AS average_points_per_game,
-              GREATEST(100, 100 + COALESCE(SUM(ps.wins),0) * 10 + COALESCE(SUM(ps.draws),0) * 5)::int AS elo_rating
-       FROM users u
-       LEFT JOIN player_stats ps ON ps.user_id = u.id
-       WHERE u.username NOT LIKE 'closed\\_%'
-       GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
-       ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC LIMIT $1`,
-      [limit]
-    );
-    await awardFirstTimeOverallTopThree();
-    return res.json({ leaderboard: rows.rows, overall: overall.rows });
+    const page = ranked.rows.slice(0, limit);
+    return res.json({
+      leaderboard: gameId ? page : [],
+      overall: gameId ? [] : page,
+      pagination: { limit, offset, has_more: ranked.rows.length > limit }
+    });
   } catch (err) {
+    console.error('ZELOS leaderboard request failed:', err?.message || err);
     return res.status(500).json({ error: 'Could not load leaderboards.' });
   }
 });
