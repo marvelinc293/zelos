@@ -2868,7 +2868,7 @@ installGameImageFallbacks(document);
         const selectedGame=state.games.find(g=>String(g.id)===String(fd.get('game_id')));
         const isMonetary=fd.get('reward_type')==='monetary';
         fd.set('entry_zp_fee',String(defaultEntryZpFeeForGame(selectedGame,Number(document.getElementById('eventCapacity').value),isMonetary?'monetary':'non_monetary')));
-        if(isMonetary&&window.eventCurrencyLoadError)throw new Error(window.eventCurrencyLoadError);
+        if((isMonetary||prizeMode==='custom')&&window.eventCurrencyLoadError)throw new Error(window.eventCurrencyLoadError);
         fd.set('entry_fee',isMonetary?String(Math.round(parseMoneyInput(document.getElementById('eventCashEntryFee').value||0)*eventCurrencyRate*100)/100):'0');
         if(isMonetary && Number(fd.get('entry_fee'))<=0){notify('Enter a valid monetary entry fee in '+eventCurrency+'.',true);return;}
         const localPrizeTotal=['prizeFirst','prizeSecond','prizeThird'].reduce((sum,id)=>sum+parseMoneyInput(document.getElementById(id).value||0),0);
