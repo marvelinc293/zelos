@@ -85,7 +85,9 @@ class MainActivity : AppCompatActivity() {
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
+        // Android's image picker returns content:// URIs. WebView must be allowed
+        // to read the user-selected content URI for HTML file inputs to work.
+        webView.settings.allowContentAccess = true
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 webView: WebView,
