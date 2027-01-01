@@ -378,26 +378,34 @@
       const displayName = String(result.display_name || '');
       window.zelosUsernameColor = color;
       const names = new Set([username, '@' + username, displayName].filter(Boolean));
-      const paintNames = () => {
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        const nodes = [];
-        while (walker.nextNode()) {
-          const node = walker.currentNode;
-          if (node.parentElement?.closest('[data-zelos-colour]')) continue;
-          if (names.has(node.nodeValue.trim())) nodes.push(node);
+      const paintTextNode = node => {
+        if (node.nodeType !== Node.TEXT_NODE || node.parentElement?.closest('[data-zelos-colour]')) return;
+        if (!names.has(node.nodeValue.trim())) return;
+        const span = document.createElement('span');
+        span.dataset.zelosColour = 'true';
+        span.style.color = window.zelosUsernameColor || '#F3F5F9';
+        span.style.textShadow = '0 0 5px ' + window.zelosUsernameColor + 'bb, 0 0 13px ' + window.zelosUsernameColor + '99, 0 0 25px ' + window.zelosUsernameColor + '66';
+        span.textContent = node.nodeValue;
+        node.parentNode?.replaceChild(span, node);
+      };
+      const paintSubtree = root => {
+        if (!root) return;
+        if (root.nodeType === Node.TEXT_NODE) {
+          paintTextNode(root);
+          return;
         }
-        nodes.forEach(node => {
-          const span = document.createElement('span');
-          span.dataset.zelosColour = 'true';
-          span.style.color = window.zelosUsernameColor || '#F3F5F9'; span.style.textShadow = '0 0 5px ' + window.zelosUsernameColor + 'bb, 0 0 13px ' + window.zelosUsernameColor + '99, 0 0 25px ' + window.zelosUsernameColor + '66';
-          span.textContent = node.nodeValue;
-          node.parentNode?.replaceChild(span, node);
-        });
+        if (root.nodeType !== Node.ELEMENT_NODE || root.closest?.('[data-zelos-colour]')) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) paintTextNode(walker.currentNode);
       };
       document.querySelectorAll('[data-zelos-colour]').forEach(span => { span.style.color = color; span.style.textShadow = '0 0 5px ' + color + 'bb, 0 0 13px ' + color + '99, 0 0 25px ' + color + '66'; });
-      paintNames();
+      paintSubtree(document.body);
       if (!window.zelosNameColourObserver) {
-        window.zelosNameColourObserver = new MutationObserver(paintNames);
+        window.zelosNameColourObserver = new MutationObserver(records => {
+          for (const record of records) {
+            for (const node of record.addedNodes) paintSubtree(node);
+          }
+        });
         window.zelosNameColourObserver.observe(document.body, { childList: true, subtree: true });
       }
       const chip = document.getElementById('authBtn');
