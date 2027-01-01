@@ -1791,7 +1791,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
     </section>
     <section class="panel menu-section home-page-part" id="eventDetailsPanel">
-      <button type="button" class="quiet-button" id="closeEventDetails">Back to tournaments</button>
+      <div class="notification-actions"><button type="button" class="quiet-button" id="closeEventDetails">Back to tournaments</button><button type="button" class="quiet-button" data-target="streamsPanel">Live streams</button></div>
       <div id="eventDetailsContent"></div>
       <form id="teamJoinForm" class="form-grid" enctype="multipart/form-data" hidden>
         <h3 style="grid-column:1/-1;">Register your team</h3>
@@ -2009,7 +2009,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </section>
 
     <section class="panel menu-section requires-auth" id="scheduledGamesPanel">
-      <div class="chat-heading"><div><h3>Scheduled Games</h3><p class="auth-note">Accepted player challenges and their agreed start times.</p></div><button type="button" class="quiet-button" id="refreshScheduledGames">Refresh</button></div>
+      <div class="chat-heading"><div><h3>Scheduled Games</h3><p class="auth-note">Accepted player challenges and their agreed start times.</p></div><div class="notification-actions"><button type="button" class="quiet-button" data-target="streamsPanel">Live streams</button><button type="button" class="quiet-button" id="refreshScheduledGames">Refresh</button></div></div>
       <div id="scheduledGamesList" aria-live="polite"><div class="zelos-chat-loading"><span>Loading scheduled games</span><span class="loading-dots"><i></i><i></i><i></i></span></div></div>
     </section>
     <section class="panel menu-section requires-auth" id="messagesPanel">
