@@ -122,7 +122,10 @@ function scheduleRoundsWithAI({ startsAt, endsAt, maxPlayers, eventType, formatI
   }
   rounds = Math.min(32, Math.max(1, rounds));
   const windowMs = end - start;
-  const minimumSlotMs = 5 * 60 * 1000;
+  // Short tournaments are valid. Keep each AI-generated round slot at least
+  // one minute where possible; the previous five-minute minimum rejected
+  // ordinary same-day events even when the supplied start/end window was valid.
+  const minimumSlotMs = 60 * 1000;
   if (windowMs < rounds * minimumSlotMs) {
     throw new Error('TOURNAMENT_WINDOW_TOO_SHORT');
   }
@@ -469,10 +472,13 @@ router.post(
 
       return res.status(201).json({ event: created, promotion: { enabled: promoteToTop, cost_zp: promotionCostZp } });
     } catch (err) {
+      console.error('ZELOS event creation failed:', err?.code || err?.message || err);
       if (err.message === 'INSUFFICIENT_HOSTING_ZP') return res.status(402).json({ error: 'Insufficient ZP for this event. Purchase more ZP to continue.' });
       if (err.message === 'INVALID_COMPETITION_FORMAT') return res.status(400).json({ error: 'Choose a competition format supported by the selected game.' });
       if (err.message === 'GAME_NOT_FOUND') return res.status(404).json({ error: 'Selected game is unavailable.' });
-      return res.status(400).json({ error: 'Could not create event.', detail: err.message });
+      if (err.message === 'TOURNAMENT_WINDOW_TOO_SHORT') return res.status(400).json({ error: 'The selected start and end times are too close for the chosen competition format. Extend the tournament window and try again.' });
+      if (err.message === 'INVALID_TOURNAMENT_WINDOW') return res.status(400).json({ error: 'The tournament end time must be after its start time.' });
+      return res.status(500).json({ error: 'Could not create event. Please try again.', detail: err.message });
     }
   }
 );
