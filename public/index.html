@@ -1853,7 +1853,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <label class="auth-field"><span>Private access code (optional)</span><input name="access_code" id="customAccessCode" class="field-input" type="text" minlength="4" maxlength="32" pattern="[A-Za-z0-9-]+" placeholder="Leave blank to generate a secure code"><small class="auth-note">Only used for private tournaments. Share the code or code link with invited players.</small></label>
           <label class="auth-field"><span>Participant capacity</span><select name="max_players" id="eventCapacity" class="field-select" required><option value="4">4 participants</option><option value="8" selected>8 participants</option><option value="16">16 participants</option><option value="32">32 participants</option><option value="64">64 participants</option><option value="128">128 participants</option><option value="256">256 participants</option></select></label>
           <label class="auth-field" id="zpEntryFeeField"><span>Default participant entry fee</span><input name="entry_zp_fee" id="eventEntryZpFee" class="field-input" type="number" min="0" max="10" step="1" value="1" readonly><small class="auth-note">Small tournaments (up to 16 players): 1 ZP per participant. Medium: 5 ZP. Large: 10 ZP. Monetary tournaments also have a separate naira ticket price set by the host.</small></label>
-          <label class="auth-field" id="monetaryEntryFeeField" hidden><span>Monetary entry fee per participant (₦)</span><input name="entry_fee" id="eventCashEntryFee" class="field-input" type="number" min="1" max="1000000" step="0.01" value="100"><small class="auth-note">For monetary events, enter the naira amount each participant must pay. ZELOS handles payment and records.</small></label>
+          <label class="auth-field" id="monetaryEntryFeeField" hidden><span>Monetary entry fee per participant (₦)</span><input name="entry_fee" id="eventCashEntryFee" class="field-input money-entry" type="text" inputmode="decimal" value="100"><small class="auth-note">For monetary events, enter the naira amount each participant must pay. ZELOS handles payment and records.</small></label>
           <label class="auth-field"><span>Registration deadline</span><input name="registration_deadline" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament start date and time</span><input name="starts_at" class="field-input" type="datetime-local" required /></label>
           <label class="auth-field"><span>Tournament end date and time</span><input name="ends_at" class="field-input" type="datetime-local" required /></label>
@@ -1866,10 +1866,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
             <label class="auth-field"><span>Are there custom rewards for winners?</span><select name="prize_mode" id="prizeMode" class="field-select"><option value="zelos_points">No — ZELOS Points</option><option value="custom">Yes — custom prizes</option></select></label>
             <p id="defaultPrizeNote" class="auth-note">1st: 5 ZP · 2nd: 3 ZP · 3rd: 2 ZP</p>
             <div id="customPrizeFields" class="form-grid" hidden>
-              <label class="auth-field"><span>1st place (₦)</span><input id="prizeFirst" class="field-input" type="number" min="0" step="0.01" value="0"></label>
-              <label class="auth-field"><span>2nd place (₦)</span><input id="prizeSecond" class="field-input" type="number" min="0" step="0.01" value="0"></label>
-              <label class="auth-field"><span>3rd place (₦)</span><input id="prizeThird" class="field-input" type="number" min="0" step="0.01" value="0"></label>
-              <label class="auth-field"><span>Total (₦)</span><input id="prizeTotal" class="field-input" value="₦0.00" readonly></label>
+              <label class="auth-field"><span>1st place (₦)</span><input id="prizeFirst" class="field-input money-entry" type="text" inputmode="decimal" value="0"></label>
+              <label class="auth-field"><span>2nd place (₦)</span><input id="prizeSecond" class="field-input money-entry" type="text" inputmode="decimal" value="0"></label>
+              <label class="auth-field"><span>3rd place (₦)</span><input id="prizeThird" class="field-input money-entry" type="text" inputmode="decimal" value="0"></label>
+              <label class="auth-field"><span>Total (₦)</span><input id="prizeTotal" class="field-input" value="₦0.00" readonly><small id="prizeTotalWords" class="auth-note">Zero naira only.</small></label>
             </div></div>
           <label class="auth-field"><span>Tournament background image (one photo)</span><input name="image" class="field-input" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
         </div>
@@ -2754,9 +2754,9 @@ installGameImageFallbacks(document);
       cashField.hidden=type!=='monetary';
       document.getElementById('eventCashEntryFee').required=type==='monetary';
       const entryText=type==='monetary'
-        ? 'ZP entry charge: '+zpFee+' ZP per participant, plus monetary ticket fee: ₦'+Number(document.getElementById('eventCashEntryFee').value||0).toLocaleString('en-NG')+' per participant. The host sets this naira amount.'
+        ? 'ZP entry charge: '+zpFee+' ZP per participant, plus monetary ticket fee: ₦'+parseMoneyInput(document.getElementById('eventCashEntryFee').value||0).toLocaleString('en-NG')+' per participant. The host sets this naira amount.'
         : 'Automatic entry fee for '+(game?.name||'this game')+': '+zpFee+' ZP per participant. This amount is set by ZELOS and cannot be changed by the host.';
-      document.getElementById('eventCostSummary').innerHTML='Hosting: '+zpMarkup(cost)+' (₦'+(cost*55).toLocaleString('en-NG')+'). '+(promotionSelected&&visibility==='public'?'Promotion: '+zpMarkup(10)+'. Total creation and promotion: '+zpMarkup(cost+10)+'. ':'') +(type==='monetary'?'Basic prize ceiling: ₦'+cap.toLocaleString('en-NG')+'. Higher prize pools require a ZP upgrade charge. ':'Non-monetary events use ZELOS Points or non-cash prizes. ')+entryText.replace(/(\d+) ZP/g,(_,n)=>zpMarkup(n));
+      document.getElementById('eventCostSummary').innerHTML='Hosting: '+zpMarkup(cost)+' (₦'+(cost*55).toLocaleString('en-NG')+'). '+(promotionSelected&&visibility==='public'?'Promotion: '+zpMarkup(10)+'. Total creation and promotion: '+zpMarkup(cost+10)+'. ':'') +(type==='monetary'?'Host-selected cash prize pool. The host is responsible for funding the announced prizes. ':'Non-monetary events use ZELOS Points or non-cash prizes. ')+entryText.replace(/(\d+) ZP/g,(_,n)=>zpMarkup(n));
     }
     document.getElementById('createGameSelect').addEventListener('change',()=>{renderCompetitionFormats();renderSelectedGamePreview();updateEventCostSummary();});
     document.getElementById('eventCapacity').addEventListener('change',updateEventCostSummary);
@@ -2868,12 +2868,12 @@ installGameImageFallbacks(document);
         const selectedGame=state.games.find(g=>String(g.id)===String(fd.get('game_id')));
         const isMonetary=fd.get('reward_type')==='monetary';
         fd.set('entry_zp_fee',String(defaultEntryZpFeeForGame(selectedGame,Number(document.getElementById('eventCapacity').value),isMonetary?'monetary':'non_monetary')));
-        fd.set('entry_fee',isMonetary?String(Number(document.getElementById('eventCashEntryFee').value||0)):'0');
+        fd.set('entry_fee',isMonetary?String(parseMoneyInput(document.getElementById('eventCashEntryFee').value||0)):'0');
         if(isMonetary && Number(fd.get('entry_fee'))<=0){notify('Enter a monetary entry fee in naira.',true);return;}
-        if(isMonetary && !confirm('MONETARY EVENT — NO REFUNDS. Registration fees and host prize deposits are non-refundable, except where a refund or reversal is legally required. Monetary events cannot be deleted. Permanent player, event and financial records will be retained. Continue?')) return;
+        if(isMonetary && !confirm('MONETARY EVENT — NO REFUNDS. Registration fees and host prize deposits are non-refundable, except where a refund or reversal is legally required. Monetary events cannot be deleted. Permanent player, event and financial records will be retained.\\n\\nPrize pool: ₦'+parseMoneyInput(fd.get('prize_total')||0).toLocaleString('en-NG')+' ('+moneyInWords(parseMoneyInput(fd.get('prize_total')||0))+').\\nYou are responsible for funding the full prize pool you announce. Continue?')) return;
         fd.set('no_refund_ack',isMonetary?'true':'false');
         fd.set('competition_format',JSON.stringify({id:document.getElementById('competitionFormatSelect').value}));
-        const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:Number(document.getElementById('prizeFirst').value||0),second:Number(document.getElementById('prizeSecond').value||0),third:Number(document.getElementById('prizeThird').value||0)} : {first:5,second:3,third:2,unit:'ZP'};
+        const prizeDetails = prizeMode === 'custom' ? {currency:'NGN',first:parseMoneyInput(document.getElementById('prizeFirst').value||0),second:parseMoneyInput(document.getElementById('prizeSecond').value||0),third:parseMoneyInput(document.getElementById('prizeThird').value||0)} : {first:5,second:3,third:2,unit:'ZP'};
         fd.set('prize_mode',prizeMode); fd.set('prize_details',JSON.stringify(prizeDetails));
         fd.set('prize_total',prizeMode === 'custom' ? String(prizeDetails.first+prizeDetails.second+prizeDetails.third) : '0');
         const res = await api('/api/events', { method: 'POST', body: fd });
@@ -3461,8 +3461,15 @@ installGameImageFallbacks(document);
       activeTournamentCategory='live';document.querySelectorAll('.category-tab').forEach(b=>b.classList.toggle('active',b.dataset.category==='live'));renderEvents();navigateMenuPage('eventsGrid');
     });
     document.getElementById('prizeMode').addEventListener('change',e=>{const c=e.target.value==='custom';document.getElementById('customPrizeFields').hidden=!c;document.getElementById('defaultPrizeNote').hidden=c;});
-    function updatePrizeTotal(){const t=['prizeFirst','prizeSecond','prizeThird'].reduce((s,id)=>s+Math.max(0,Number(document.getElementById(id).value)||0),0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
-    ['prizeFirst','prizeSecond','prizeThird'].forEach(id=>document.getElementById(id).addEventListener('input',updatePrizeTotal));
+    function parseMoneyInput(value){const cleaned=String(value??'').replace(/[^0-9.]/g,'');const firstDot=cleaned.indexOf('.');const normalized=firstDot<0?cleaned:cleaned.slice(0,firstDot+1)+cleaned.slice(firstDot+1).replace(/\./g,'');return Math.max(0,Number(normalized)||0);}
+    function formatMoneyInput(input){const raw=String(input.value||'').replace(/,/g,'');if(!raw.trim()){input.value='';return;}const parts=raw.split('.');const whole=(parts[0]||'').replace(/\D/g,'');const decimals=(parts[1]||'').replace(/\D/g,'').slice(0,2);input.value=(whole?Number(whole).toLocaleString('en-NG'):'0')+(raw.includes('.')?'.'+decimals:'');}
+    const smallNumberWords=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+    const tensWords=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+    function integerWords(n){n=Math.floor(Math.max(0,n));if(n<20)return smallNumberWords[n];if(n<100)return tensWords[Math.floor(n/10)]+(n%10?'-'+smallNumberWords[n%10]:'');if(n<1000)return smallNumberWords[Math.floor(n/100)]+' hundred'+(n%100?' '+integerWords(n%100):'');for(const [v,label] of [[1e12,'trillion'],[1e9,'billion'],[1e6,'million'],[1e3,'thousand']])if(n>=v)return integerWords(Math.floor(n/v))+' '+label+(n%v?' '+integerWords(n%v):'');return String(n);}
+    function moneyInWords(value){const amount=Math.round(value*100)/100,whole=Math.floor(amount),kobo=Math.round((amount-whole)*100);return integerWords(whole)+' naira'+(kobo?' and '+integerWords(kobo)+' kobo':' only');}
+    function updatePrizeTotal(){const values=['prizeFirst','prizeSecond','prizeThird'].map(id=>parseMoneyInput(document.getElementById(id).value));const t=values.reduce((s,v)=>s+v,0);document.getElementById('prizeTotal').value='₦'+t.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});document.getElementById('prizeTotalWords').textContent=moneyInWords(t);}
+    ['prizeFirst','prizeSecond','prizeThird','eventCashEntryFee'].forEach(id=>{const input=document.getElementById(id);input.addEventListener('input',()=>{formatMoneyInput(input);updatePrizeTotal();if(id==='eventCashEntryFee')updateEventCostSummary();});input.addEventListener('blur',()=>formatMoneyInput(input));});
+    updatePrizeTotal();
     const defaultAccents=['plum','periwinkle','violet','fuchsia'];
     const themePreferenceKey='zelos_paid_theme_v1';
     const palette={"green":"#22c55e","grey":"#9ca3af","pink":"#ec4899","purple":"#a78bfa","blue":"#3b82f6","yellow":"#eab308","red":"#ef4444","orange":"#f97316","coral":"#ff7f50","crimson":"#dc143c","burgundy":"#800020","maroon":"#800000","rose":"#f43f5e","hotpink":"#ff69b4","magenta":"#d946ef","fuchsia":"#c026d3","violet":"#8b5cf6","indigo":"#4f46e5","lavender":"#c4b5fd","lilac":"#c8a2c8","navy":"#1e3a8a","royalblue":"#4169e1","skyblue":"#38bdf8","teal":"#0d9488","turquoise":"#2dd4bf","cyan":"#06b6d4","aqua":"#00ffff","mint":"#6ee7b7","emerald":"#10b981","lime":"#84cc16","chartreuse":"#7fff00","olive":"#808000","gold":"#facc15","amber":"#f59e0b","mustard":"#d4a017","bronze":"#cd7f32","copper":"#b87333","peach":"#ffb07c","salmon":"#fa8072","chocolate":"#7b3f00","sienna":"#a0522d","slate":"#64748b","charcoal":"#364152","black":"#171717","white":"#f8fafc","silver":"#c0c0c0","periwinkle":"#818cf8","plum":"#a855f7","forest":"#166534","iceblue":"#a5f3fc"};
