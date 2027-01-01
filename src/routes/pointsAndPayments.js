@@ -16,8 +16,8 @@ function packages() {
   }));
 }
 
-async function settlePaystackPayment(reference, verified) {
-  if (!verified || verified.status !== 'success' || verified.currency !== 'NGN') {
+async function settleFlutterwavePayment(reference, verified) {
+  if (!verified || verified.status !== 'successful' || verified.currency !== 'NGN' || verified.tx_ref !== reference) {
     throw new Error('PAYMENT_NOT_SUCCESSFUL');
   }
   return withTransaction(async client => {
@@ -28,15 +28,16 @@ async function settlePaystackPayment(reference, verified) {
     const tx = found.rows[0];
     if (!tx) throw new Error('TX_NOT_FOUND');
     if (tx.status === 'confirmed') return { alreadyProcessed: true, points: Number(tx.metadata?.points_to_credit || 0) };
-    // Paystack's dashboard "Pass fees to customers" option adds the exact
-    // processing fee to the customer's checkout total. ZELOS must still
-    // receive the original product price in full.
-    const baseKobo = Math.round(Number(tx.amount) * 100);
-    const paystackFeeKobo = Number(verified.fees);
-    if (!Number.isSafeInteger(paystackFeeKobo) || paystackFeeKobo < 0 ||
-        Number(verified.amount) !== baseKobo + paystackFeeKobo) {
+    // Flutterwave reports the product amount and the actual amount charged separately.
+    // The fee must have been passed to the customer and ZELOS must receive the full base price.
+    const baseAmount = Number(tx.amount);
+    const chargedAmount = Number(verified.charged_amount);
+    const expectedTotal = Number(tx.metadata?.expected_total_ngn);
+    if (!Number.isSafeInteger(chargedAmount) || !Number.isSafeInteger(expectedTotal) ||
+        chargedAmount !== expectedTotal || chargedAmount < baseAmount) {
       throw new Error('PAYMENT_FEE_NOT_PASSED');
     }
+    const providerFee = chargedAmount - baseAmount;
     if (tx.reference_type !== 'points_package') throw new Error('UNSUPPORTED_PAYMENT_PURPOSE');
     const points = Number(tx.metadata?.points_to_credit);
     if (!Number.isInteger(points) || points < 1 || points > 5000) {
@@ -44,11 +45,11 @@ async function settlePaystackPayment(reference, verified) {
     }
     await client.query(
       "UPDATE ledger_transactions SET status = 'confirmed', gateway_fee = $2, metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb WHERE id = $1",
-      [tx.id, paystackFeeKobo / 100, JSON.stringify({ customer_total_ngn: Number(verified.amount) / 100, paystack_fee_ngn: paystackFeeKobo / 100 })]
+      [tx.id, providerFee, JSON.stringify({ customer_total_ngn: chargedAmount, flutterwave_fee_ngn: providerFee })]
     );
     await client.query(
       'INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)',
-      [tx.reference_id, points, 'Paystack purchase: ' + points + ' ZP']
+      [tx.reference_id, points, 'Flutterwave purchase: ' + points + ' ZP']
     );
     return { alreadyProcessed: false, points };
   });
@@ -76,9 +77,26 @@ router.get('/points/packages', (_req, res) => res.json({
   currency: 'NGN',
   zp_rate_ngn: ZP_PRICE_NGN,
   packages: packages(),
-  payment_methods: ['card', 'bank_transfer'],
+  payment_methods: ['card'],
   live_checkout_enabled: paymentGateway.isConfigured(),
 }));
+
+router.post('/payments/quote', requireAuth, async (req, res) => {
+  try {
+    const points = Number(req.body?.points);
+    if (!Number.isInteger(points) || points < 1 || points > 5000) {
+      return res.status(400).json({ error: 'Choose a whole-number amount from 1 to 5,000 ZP.' });
+    }
+    if (!paymentGateway.isConfigured()) {
+      return res.status(503).json({ error: 'Flutterwave test credentials are not configured yet.' });
+    }
+    const baseAmount = points * ZP_PRICE_NGN;
+    const quote = await paymentGateway.quoteTransactionFee(baseAmount, 'NGN');
+    return res.json({ provider: 'flutterwave', points, amount_ngn: baseAmount, processing_fee_ngn: quote.fee, total_ngn: quote.total, currency: 'NGN' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Could not calculate the processing fee.' });
+  }
+});
 
 router.post('/payments/checkout', requireAuth, async (req, res) => {
   try {
@@ -87,17 +105,18 @@ router.post('/payments/checkout', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Choose a whole-number amount from 1 to 5,000 ZP.' });
     }
     if (!paymentGateway.isConfigured()) {
-      return res.status(503).json({ error: 'Live payments are not enabled yet. Paystack credentials must be configured securely by ZELOS.' });
+      return res.status(503).json({ error: 'Flutterwave test credentials must be configured securely before checkout can be tested.' });
     }
     const account = await query('SELECT email FROM users WHERE id = $1', [req.user.id]);
     if (!account.rows[0]?.email) return res.status(400).json({ error: 'A valid account email is required for checkout.' });
 
     const amount = points * ZP_PRICE_NGN;
+    const feeQuote = await paymentGateway.quoteTransactionFee(amount, 'NGN');
     const reference = 'zelos_' + crypto.randomUUID().replaceAll('-', '');
     const pending = await query(
       "INSERT INTO ledger_transactions (amount, gateway_fee, reference_type, reference_id, gateway_tx_id, status, metadata) " +
       "VALUES ($1, 0, 'points_package', $2, $3, 'pending', $4::jsonb) RETURNING id, amount, status, created_at",
-      [amount, req.user.id, reference, JSON.stringify({ points_to_credit: points, currency: 'NGN' })]
+      [amount, req.user.id, reference, JSON.stringify({ points_to_credit: points, currency: 'NGN', expected_total_ngn: feeQuote.total, quoted_fee_ngn: feeQuote.fee })]
     );
     try {
       const appUrl = process.env.APP_URL || process.env.APP_ORIGIN || 'https://zelos-platform-rebuild.onrender.com';
@@ -107,7 +126,7 @@ router.post('/payments/checkout', requireAuth, async (req, res) => {
         email: account.rows[0].email,
         callbackUrl: appUrl + '/?payment_reference=' + encodeURIComponent(reference),
         reference,
-        metadata: { transaction_id: pending.rows[0].id, user_id: req.user.id, purpose: 'points_package', points_to_credit: points },
+        metadata: { transaction_id: pending.rows[0].id, user_id: req.user.id, purpose: 'points_package', points_to_credit: points, expected_total_ngn: feeQuote.total },
       });
       return res.status(201).json({
         transaction: pending.rows[0],
@@ -129,27 +148,27 @@ router.get('/payments/verify', async (req, res) => {
     const reference = String(req.query.reference || req.query.trxref || '').trim();
     if (!/^zelos_[a-f0-9]{32}$/i.test(reference)) return res.status(400).json({ error: 'Invalid payment reference.' });
     const verified = await paymentGateway.verifyTransaction(reference);
-    const settled = await settlePaystackPayment(reference, verified);
+    const settled = await settleFlutterwavePayment(reference, verified);
     return res.json({ ok: true, status: 'confirmed', points_credited: settled.points, already_processed: settled.alreadyProcessed });
   } catch (err) {
     const status = err.message === 'TX_NOT_FOUND' ? 404 : 400;
-    return res.status(status).json({ error: err.message === 'PAYMENT_NOT_SUCCESSFUL' ? 'Payment has not been confirmed by Paystack.' : err.message === 'PAYMENT_FEE_NOT_PASSED' ? 'Paystack fees were not added to the customer payment. ZP has not been credited. Please contact ZELOS support.' : 'Payment verification failed.' });
+    return res.status(status).json({ error: err.message === 'PAYMENT_NOT_SUCCESSFUL' ? 'Payment has not been confirmed by Flutterwave.' : err.message === 'PAYMENT_FEE_NOT_PASSED' ? 'Flutterwave processing fees were not added to the customer payment. ZP has not been credited. Please contact ZELOS support.' : 'Payment verification failed.' });
   }
 });
 
 router.post('/payments/webhook', async (req, res) => {
   try {
-    const signature = String(req.headers['x-paystack-signature'] || '');
+    const signature = String(req.headers['verif-hash'] || '');
     const checked = paymentGateway.verifyWebhookSignature(req.body, signature);
     if (!checked.valid) return res.status(401).json({ error: 'Invalid payment signature.' });
     const payload = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : String(req.body || '{}'));
-    if (payload.event !== 'charge.success' || !payload.data?.reference) return res.json({ received: true });
-    const verified = await paymentGateway.verifyTransaction(String(payload.data.reference));
-    await settlePaystackPayment(String(payload.data.reference), verified);
+    if (payload.event !== 'charge.completed' || !payload.data?.tx_ref) return res.json({ received: true });
+    const verified = await paymentGateway.verifyTransaction(String(payload.data.tx_ref));
+    await settleFlutterwavePayment(String(payload.data.tx_ref), verified);
     return res.json({ received: true, processed: true });
   } catch (err) {
     if (err.message === 'TX_NOT_FOUND') return res.status(404).json({ error: 'Payment reference not found.' });
-    console.error('Paystack webhook processing failed:', err.message);
+    console.error('Flutterwave webhook processing failed:', err.message);
     return res.status(400).json({ error: 'Webhook processing failed.' });
   }
 });
