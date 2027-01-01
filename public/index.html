@@ -88,10 +88,6 @@
     .nav-link.active { color: var(--gold-bright); background: var(--gold-soft); }
 
     .nav-actions { display: flex; align-items: center; gap: 10px; }
-    .app-refresh-button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:rgba(255,255,255,.035);color:var(--text-secondary);font-size:11px;font-weight:750;cursor:pointer;white-space:nowrap}
-    .app-refresh-button span:first-child{font-size:17px;line-height:1}
-    .app-refresh-button:hover{color:var(--text-primary);border-color:var(--border-strong);background:var(--gold-soft)}
-    .app-refresh-button:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}
     .zp-pill {
       display: flex;
       align-items: center;
@@ -346,8 +342,6 @@
       .brand-name{font-size:14px;letter-spacing:1.5px}
       .brand-sub{display:none}
       .nav-actions{gap:6px}
-      .app-refresh-button{min-height:31px;padding:0 7px;gap:3px;font-size:10px}
-      .app-refresh-button span:first-child{font-size:15px}
       .zp-pill{padding:5px 8px;gap:4px;font-size:11px}
       .zp-pill img{width:16px;height:16px}
       .profile-chip{max-width:30vw;padding:0 8px;font-size:11px}
@@ -1717,7 +1711,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           <button type="button" data-target="notificationsPanel" data-icon="●">Notifications<span class="unread-badge" id="notificationsUnreadBadge" hidden>0</span></button>
           <button type="button" data-target="streamsPanel" data-icon="▷">Live streams</button>
           <button type="button" data-target="settingsPanel" data-icon="⚙" aria-label="Settings">Settings</button>
-          <button type="button" id="menuRefreshApp" data-icon="↻">Refresh app</button>
         </div>
       </div>
       <div class="brand">
@@ -1729,7 +1722,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       </div>
 
       <div class="nav-actions nav-right">
-        <button type="button" class="app-refresh-button" id="appRefreshButton" aria-label="Refresh ZELOS" title="Refresh ZELOS"><span aria-hidden="true">↻</span><span>Refresh</span></button>
         <button type="button" class="zp-pill" id="zpBtn">
           <img src="/zp-coin.svg" alt="ZELOS Point coin" width="19" height="19" />
           <span id="zpText">0 ZP</span>
@@ -2092,7 +2084,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         </div>
         <div id="broadcastCreateStatus" class="card-meta" role="status"></div>
       </section>
-      <div class="toolbar"><h4>Public live streams</h4><button type="button" class="quiet-button" id="refreshPublicBroadcasts">Refresh</button></div>
+      <div class="toolbar"><h4>Public live streams</h4></div>
       <div id="publicBroadcastsResults" class="card-meta"></div>
       <div id="broadcastPlayerArea" class="card-meta"></div>
     </section>
@@ -2278,7 +2270,7 @@ installGameImageFallbacks(document);
       if(!state.user)return;
       if(!chatListRefreshBusy){chatListRefreshBusy=true;void loadConversationList().finally(()=>{chatListRefreshBusy=false;});}
       if(!notificationRefreshBusy){notificationRefreshBusy=true;void refreshNotifications().finally(()=>{notificationRefreshBusy=false;});}
-    },12000);
+    },20000);
     function renderHomeCarousels(){
       const publicEvents=state.events.filter(ev=>ev.visibility==='public').slice().sort((a,b)=>Number(new Date(b.promoted_until||0).getTime()>Date.now())-Number(new Date(a.promoted_until||0).getTime()>Date.now())||Number(b.is_featured)-Number(a.is_featured)||(Number(b.tier_rank)||0)-(Number(a.tier_rank)||0)||new Date(b.created_at||b.starts_at)-new Date(a.created_at||a.starts_at));
       const pageSize=3,totalPages=Math.max(1,Math.ceil(publicEvents.length/pageSize));featuredPage=Math.min(featuredPage,totalPages-1);
@@ -2600,7 +2592,7 @@ installGameImageFallbacks(document);
           await refreshNotifications();
           await verifyReturnedPayment();
           if(window.zelosNotificationRefresh)clearInterval(window.zelosNotificationRefresh);
-          window.zelosNotificationRefresh=setInterval(refreshNotifications,30000);
+          window.zelosNotificationRefresh=setInterval(()=>{if(canRefreshInBackground())void refreshNotifications();},20000);
         }catch(err){
           console.error('Session initialization failed:',err);
           if (err.status === 401 || err.status === 403) {
@@ -4344,21 +4336,24 @@ installGameImageFallbacks(document);
       document.getElementById('broadcastPaymentConfirm').hidden=true;
       void startUserBroadcast();
     });
-    document.getElementById('refreshPublicBroadcasts').addEventListener('click',refreshPublicBroadcasts);
-    function refreshZelosApp(){
-      const refreshButton=document.getElementById('appRefreshButton');
-      if(refreshButton?.disabled)return;
-      if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');refreshButton.title='Refreshing ZELOS…';}
-      const menu=document.getElementById('menuPanel');if(menu)menu.hidden=true;
-      window.location.reload();
-    }
-    document.getElementById('appRefreshButton').addEventListener('click',refreshZelosApp);
-    document.getElementById('menuRefreshApp').addEventListener('click',refreshZelosApp);
     document.getElementById('broadcastCoverInput').addEventListener('change',event=>{
       const file=event.target.files?.[0],label=document.getElementById('broadcastCoverSelected');
       if(label)label.textContent=file?'Selected cover: '+file.name+' ('+Math.max(1,Math.round(file.size/1024))+' KB)':'No cover image selected.';
     });
-    setInterval(()=>{if(state.user)void refreshHomeLiveBroadcasts();},15000);
+    // Quiet background data refresh: never reload the document or interrupt active input.
+    function canRefreshInBackground(){
+      if(document.visibilityState!=='visible')return false;
+      const active=document.activeElement;
+      if(active&&active.matches('input,textarea,select,[contenteditable="true"]'))return false;
+      if(document.querySelector('#broadcastPaymentConfirm:not([hidden]),.modal:not([hidden]),.dialog:not([hidden])'))return false;
+      return true;
+    }
+    setInterval(()=>{
+      if(!state.user||!canRefreshInBackground())return;
+      void refreshHomeLiveBroadcasts();
+      const streamsPanel=document.getElementById('streamsPanel');
+      if(streamsPanel&&!streamsPanel.classList.contains('page-hidden')&&!activeBroadcastRoom)void refreshPublicBroadcasts();
+    },20000);
 
     window.addEventListener('zelos:google-authenticated', async (event) => {
       const result = event.detail || {};
