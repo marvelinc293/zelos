@@ -63,12 +63,15 @@ router.post('/broadcasts', requireAuth, async (req,res)=>{
     if(!configured())return res.status(503).json({error:'ZELOS screen broadcasting is not configured yet.'});
     const visibility=String(req.body?.visibility||'public');
     if(!['public','private'].includes(visibility))return res.status(400).json({error:'Choose public or private visibility.'});
+    const minutes=Number(req.body?.minutes);
+    if(!Number.isInteger(minutes)||minutes<5||minutes>120||minutes%5!==0)return res.status(400).json({error:'Choose a streaming duration in 5-minute increments (5–120 minutes).'});
+    const cost=minutes/5;
     const title=String(req.body?.title||'').trim().slice(0,100)||'ZELOS live screen';
     const created=await withTransaction(async client=>{
       await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
       const balanceResult=await client.query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
       const balance=Number(balanceResult.rows[0]?.balance||0);
-      if(balance<1)return {error:'INSUFFICIENT_ZP',balance};
+      if(balance<cost)return {error:'INSUFFICIENT_ZP',balance,cost};
       let code=null;
       if(visibility==='private'){
         for(let attempt=0;attempt<5;attempt++){
@@ -79,13 +82,13 @@ router.post('/broadcasts', requireAuth, async (req,res)=>{
         if(!code)throw new Error('Could not generate a unique stream access code.');
       }
       const roomName='zelos-broadcast-'+crypto.randomUUID();
-      const inserted=await client.query(`INSERT INTO private.live_broadcasts(host_id,title,visibility,access_code,room_name,zp_cost)
-        VALUES($1,$2,$3,$4,$5,1) RETURNING id,title,visibility,access_code,room_name,zp_cost,created_at,expires_at`,
-        [req.user.id,title,visibility,code,roomName]);
-      await client.query("INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,-1,'ZELOS screen broadcast creation')",[req.user.id]);
-      return {stream:inserted.rows[0],balance:balance-1};
+      const inserted=await client.query(`INSERT INTO private.live_broadcasts(host_id,title,visibility,access_code,room_name,zp_cost,expires_at)
+        VALUES($1,$2,$3,$4,$5,$6,NOW()+($7 * INTERVAL '1 minute')) RETURNING id,title,visibility,access_code,room_name,zp_cost,created_at,expires_at`,
+        [req.user.id,title,visibility,code,roomName,cost,minutes]);
+      await client.query("INSERT INTO points_transactions(user_id,delta,reason) VALUES($1,$2,$3)",[req.user.id,-cost,'ZELOS screen broadcast: '+minutes+' minutes']);
+      return {stream:inserted.rows[0],balance:balance-cost};
     });
-    if(created.error)return res.status(402).json({error:'You need at least 1 ZP to create a live broadcast.',balance:created.balance,required:1});
+    if(created.error)return res.status(402).json({error:'You do not have enough ZP for this streaming duration.',balance:created.balance,required:created.cost});
     const token=new AccessToken(process.env.LIVEKIT_API_KEY,process.env.LIVEKIT_API_SECRET,{identity:req.user.id,name:req.user.display_name||req.user.username,ttl:12*60*60});
     token.addGrant({roomJoin:true,room:created.stream.room_name,canPublish:true,canSubscribe:true});
     return res.status(201).json({stream:created.stream,balance:created.balance,livekit_url:livekitUrl(),token:await token.toJwt()});
