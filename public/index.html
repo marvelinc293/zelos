@@ -2063,6 +2063,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         <p>Choose a streaming duration. Rate: 1 ZP for every 5 minutes. Your broadcast ends automatically when the paid time expires.</p>
         <form id="broadcastCreateForm" class="form-grid">
           <input id="broadcastTitleInput" class="field-input" placeholder="Stream title (optional)" maxlength="100" />
+          <label>Streaming cover image (optional)<input id="broadcastCoverInput" class="field-input" type="file" accept="image/jpeg,image/png,image/webp" /><small class="auth-note">Viewers see this cover while your screen is connecting. It is deleted when the stream ends.</small></label>
           <label>Streaming duration<select id="broadcastDuration" class="field-select"><option value="5" selected>5 minutes — 1 ZP</option><option value="10">10 minutes — 2 ZP</option><option value="15">15 minutes — 3 ZP</option><option value="20">20 minutes — 4 ZP</option><option value="25">25 minutes — 5 ZP</option><option value="30">30 minutes — 6 ZP</option><option value="45">45 minutes — 9 ZP</option><option value="60">60 minutes — 12 ZP</option><option value="90">90 minutes — 18 ZP</option><option value="120">120 minutes — 24 ZP</option></select></label>
           <label>Who can watch<select id="broadcastVisibility" class="field-select"><option value="public">Public — anyone can watch</option><option value="private">Private — access code required</option></select></label>
           <button type="submit" class="btn-gold">Review streaming payment</button>
@@ -2281,7 +2282,7 @@ installGameImageFallbacks(document);
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
         return '<article class="live-card"><div class="live-card-media"><img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background"><span class="live-game-badge"><img src="'+safeText(asset)+'" alt=""> <span>'+safeText(ev.game_name)+'</span></span></div><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p>'+(ev.live_stream_url?'<a class="quiet-button" href="'+safeText(ev.live_stream_url)+'" target="_blank" rel="noopener noreferrer">Watch live stream</a>':'<button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button>')+'</div></article>';
       }).join('');
-      const broadcastMarkup=homeBroadcasts.slice(0,4).map(stream=>'<article class="live-card"><div class="live-card-media"><div style="width:100%;height:100%;min-height:112px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#42275e,#0a111b 70%);font-size:42px">▶</div><span class="live-game-badge"><span>ZELOS SCREEN</span></span></div><div><span class="live-label">LIVE SCREEN</span><h3>'+safeText(stream.title||'ZELOS live screen')+'</h3><p>Live by @'+safeText(stream.host_username||'ZELOS user')+'</p><button type="button" class="quiet-button home-watch-broadcast" data-stream-id="'+safeText(stream.id)+'">Watch live</button></div></article>').join('');
+      const broadcastMarkup=homeBroadcasts.slice(0,4).map(stream=>'<article class="live-card"><div class="live-card-media"><div style="width:100%;height:100%;min-height:112px;display:grid;place-items:center;background:'+(stream.cover_data_url?'linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.35)),url(\"'+stream.cover_data_url+'\") center/cover no-repeat':'radial-gradient(circle at 50% 40%,#42275e,#0a111b 70%')+';font-size:42px">▶</div><span class="live-game-badge"><span>ZELOS SCREEN</span></span></div><div><span class="live-label">LIVE SCREEN</span><h3>'+safeText(stream.title||'ZELOS live screen')+'</h3><p>Live by @'+safeText(stream.host_username||'ZELOS user')+'</p><button type="button" class="quiet-button home-watch-broadcast" data-stream-id="'+safeText(stream.id)+'">Watch live</button></div></article>').join('');
       const allLiveMarkup=homeLiveMarkup+broadcastMarkup;
       document.getElementById('liveCarousel').innerHTML=allLiveMarkup||'<article class="live-empty"><span class="live-label">LIVE ARENA</span><h3>Nothing live right now.</h3><p>When a competition starts or a host publishes a stream, it will appear here.</p><button type="button" class="quiet-button" id="liveExploreTournaments">Explore tournaments</button></article>';
       document.getElementById('livePagination').innerHTML='';
@@ -4163,6 +4164,25 @@ installGameImageFallbacks(document);
       }
     });
     let activeBroadcastRoom=null,activeBroadcastCapture=null,activeBroadcastId=null;
+    function formatBroadcastTime(value){if(!value)return 'Unavailable';const date=new Date(value);return Number.isNaN(date.getTime())?'Unavailable':date.toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});}
+    function broadcastTimesMarkup(stream){return '<p class="auth-note">Started: '+safeText(formatBroadcastTime(stream.published_at||stream.created_at))+' · Scheduled end: '+safeText(formatBroadcastTime(stream.expires_at))+'</p>';}
+    async function prepareBroadcastCover(file){
+      if(!file)return '';
+      if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error('Choose a JPG, PNG, or WebP cover image.');
+      if(file.size>8*1024*1024)throw new Error('Choose a cover image smaller than 8 MB.');
+      const objectUrl=URL.createObjectURL(file);
+      try{
+        const img=new Image();img.src=objectUrl;
+        await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('The cover image could not be opened.'));});
+        const scale=Math.min(1,1280/img.naturalWidth,720/img.naturalHeight);
+        const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Your device could not prepare the cover image.');ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.76));if(!blob)throw new Error('The cover image could not be compressed.');
+        const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('The cover image could not be read.'));reader.readAsDataURL(blob);});
+        if(dataUrl.length>1500000)throw new Error('That cover image is still too large. Choose a smaller image.');
+        return dataUrl;
+      }finally{URL.revokeObjectURL(objectUrl);}
+    }
     async function watchUserBroadcast(stream,code=''){
       const area=document.getElementById('broadcastPlayerArea');
       let trackWaitTimer=null,receivedTrack=false;
@@ -4174,8 +4194,9 @@ installGameImageFallbacks(document);
         const suffix=code?'?code='+encodeURIComponent(code):'';
         const data=await api('/api/live-streams/broadcasts/'+encodeURIComponent(stream.id)+'/token'+suffix);
         const room=new lk.Room({adaptiveStream:true,dynacast:true});activeBroadcastRoom=room;
-        area.innerHTML='<article class="scheduled-game-card"><h4>'+safeText(stream.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(stream.host_username||stream.host_name||'ZELOS user')+'</p><p id="broadcastConnectionStatus" class="auth-note">Joining broadcast room…</p><div id="broadcastVideoStage" class="broadcast-video-stage" style="min-height:180px;background:#080d14;border-radius:12px;display:grid;place-items:center;overflow:hidden"><p class="auth-note">Waiting for the host’s screen video…</p></div><div class="stream-confirm-actions"><button type="button" class="quiet-button" id="expandBroadcastView">⛶ Full screen</button><button type="button" class="quiet-button" id="leaveBroadcastView">Leave stream</button></div></article>';
+        area.innerHTML='<article class="scheduled-game-card"><h4>'+safeText(stream.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(stream.host_username||stream.host_name||'ZELOS user')+'</p>'+broadcastTimesMarkup(data.stream)+'<p id="broadcastConnectionStatus" class="auth-note">Joining broadcast room…</p><div id="broadcastVideoStage" class="broadcast-video-stage" style="min-height:240px;background:#080d14;background-position:center;background-size:cover;background-repeat:no-repeat;border-radius:12px;display:grid;place-items:center;overflow:hidden"><p class="auth-note" style="padding:18px;text-align:center;background:rgba(0,0,0,.58);border-radius:10px">Waiting for the host’s screen video…</p></div><div class="stream-confirm-actions"><button type="button" class="quiet-button" id="expandBroadcastView">⛶ Full screen</button><button type="button" class="quiet-button" id="leaveBroadcastView">Leave stream</button></div></article>';
         const stage=document.getElementById('broadcastVideoStage');
+        if(data.stream.cover_data_url){stage.style.backgroundImage='linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.42)),url("'+data.stream.cover_data_url+'")';}
         const connectionStatus=document.getElementById('broadcastConnectionStatus');
         room.on(lk.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
           receivedTrack=true;if(trackWaitTimer)clearTimeout(trackWaitTimer);
@@ -4211,7 +4232,7 @@ installGameImageFallbacks(document);
       target.innerHTML='<p class="auth-note">Loading public live streams…</p>';
       try{
         const data=await api('/api/live-streams/broadcasts'),streams=data.streams||[];
-        target.innerHTML=streams.length?streams.map(s=>'<article class="scheduled-game-card"><h4>'+safeText(s.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(s.host_username||s.host_name||'ZELOS user')+'</p><button type="button" class="btn-gold watch-public-broadcast" data-stream-id="'+safeText(s.id)+'">Watch live</button></article>').join(''):'<p class="auth-note">No public screen broadcasts are live right now. You can create your own stream below.</p>';
+        target.innerHTML=streams.length?streams.map(s=>'<article class="scheduled-game-card"><h4>'+safeText(s.title||'ZELOS live stream')+'</h4><p>Live by @'+safeText(s.host_username||s.host_name||'ZELOS user')+'</p>'+broadcastTimesMarkup(s)+'<button type="button" class="btn-gold watch-public-broadcast" data-stream-id="'+safeText(s.id)+'">Watch live</button></article>').join(''):'<p class="auth-note">No public screen broadcasts are live right now. You can create your own stream below.</p>';
         target.querySelectorAll('.watch-public-broadcast').forEach(btn=>btn.addEventListener('click',()=>watchUserBroadcast(streams.find(s=>String(s.id)===btn.dataset.streamId))));
       }catch(err){target.innerHTML='<p class="auth-note">'+safeText(err.message||'Could not load public streams.')+'</p>';}
     }
@@ -4228,6 +4249,7 @@ installGameImageFallbacks(document);
       const status=document.getElementById('broadcastCreateStatus');let capture=null,room=null,streamId=null;
       const nativeShare=window.ZelosAndroidScreenShare;
       try{
+        const coverDataUrl=await prepareBroadcastCover(document.getElementById('broadcastCoverInput')?.files?.[0]);
         if(nativeShare){
           await new Promise((resolve,reject)=>{
             window.__zelosCapturePermissionResult=granted=>{delete window.__zelosCapturePermissionResult;granted?resolve():reject(new Error('Android screen-capture permission was cancelled.'));};
@@ -4238,7 +4260,7 @@ installGameImageFallbacks(document);
           capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
         }
         const lk=nativeShare?null:await import('https://esm.sh/livekit-client@2.26.3');
-        const created=await api('/api/live-streams/broadcasts',{method:'POST',body:JSON.stringify({visibility:document.getElementById('broadcastVisibility').value,title:document.getElementById('broadcastTitleInput').value.trim(),minutes:Number(document.getElementById('broadcastDuration').value)})});
+        const created=await api('/api/live-streams/broadcasts',{method:'POST',body:JSON.stringify({visibility:document.getElementById('broadcastVisibility').value,title:document.getElementById('broadcastTitleInput').value.trim(),minutes:Number(document.getElementById('broadcastDuration').value),cover_data_url:coverDataUrl})});
         streamId=created.stream.id;
         let track=null;
         if(nativeShare){
@@ -4250,8 +4272,8 @@ installGameImageFallbacks(document);
           room=new lk.Room({adaptiveStream:true,dynacast:true});await room.connect(created.livekit_url,created.token);
           track=capture.getVideoTracks()[0];await room.localParticipant.publishTrack(track,{source:lk.Track.Source.ScreenShare});
         }
-        await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/published',{method:'POST'});
-        status.innerHTML='<p><strong>Your screen is live.</strong> '+safeText(String(created.stream.zp_cost))+' ZP charged for '+safeText(String(document.getElementById('broadcastDuration').value))+' minutes.</p>'+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+(nativeShare?'<p>ZELOS is sharing your Android screen. Use Stop my live stream to end capture.</p>':'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
+        const publication=await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/published',{method:'POST'});
+        status.innerHTML='<p><strong>Your screen is live.</strong> '+safeText(String(created.stream.zp_cost))+' ZP charged for '+safeText(String(document.getElementById('broadcastDuration').value))+' minutes.</p>'+broadcastTimesMarkup({published_at:publication.published_at,expires_at:publication.expires_at})+(created.stream.visibility==='private'?'<p>Private access code: <strong>'+safeText(created.stream.access_code)+'</strong></p><button type="button" class="quiet-button" id="copyBroadcastCode">Copy access code</button>':'<p>Your public stream is now listed for viewers.</p>')+(nativeShare?'<p>ZELOS is sharing your Android screen. Use Stop my live stream to end capture.</p>':'<video id="ownBroadcastPreview" autoplay muted playsinline style="width:100%;max-height:300px;object-fit:contain;background:#000;border-radius:12px"></video>')+'<button type="button" class="quiet-button" id="stopOwnBroadcast">Stop my live stream</button>';
         if(!nativeShare){const preview=document.getElementById('ownBroadcastPreview');preview.srcObject=capture;}
         document.getElementById('copyBroadcastCode')?.addEventListener('click',()=>navigator.clipboard?.writeText(created.stream.access_code).catch(()=>notify('Copy the access code manually.',true)));
         const stop=async()=>{if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';button.hidden=false;button.disabled=false;await refreshPublicBroadcasts();await refreshHomeLiveBroadcasts();};
