@@ -2190,7 +2190,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
     let activeEventForJoin = '';
     let activeTournamentCategory = 'latest';
-    let featuredPage=0, livePage=0;
+    let featuredPage=0, livePage=0, homeBroadcasts=[];
     const safeText=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     function gameAsset(game){return game?.icon_asset||'/default-game.svg';}
 function gameFallbackImage(title,logo){
@@ -2277,16 +2277,23 @@ installGameImageFallbacks(document);
       document.querySelectorAll('.feature-open').forEach(b=>b.addEventListener('click',()=>openEventDetails(b.dataset.id)));
       document.getElementById('emptyCreateTournament')?.addEventListener('click',()=>{if(!state.user){openAuth('login');return;}navigateMenuPage('createEventPanel');});
       const live=state.events.filter(ev=>ev.status==='live'||ev.has_live_stream).sort((a,b)=>Number(Boolean(b.has_live_stream))-Number(Boolean(a.has_live_stream))||new Date(a.starts_at)-new Date(b.starts_at));
-      const livePages=Math.max(1,Math.ceil(live.length/2));livePage=Math.min(livePage,livePages-1);
-      const liveItems=live.slice(livePage*2,(livePage+1)*2);
-      document.getElementById('liveCarousel').innerHTML=liveItems.length?liveItems.map(ev=>{
+      const homeLiveMarkup=live.slice(0,2).map(ev=>{
         const game=state.games.find(g=>Number(g.id)===Number(ev.game_id)),asset=gameAsset(game),background=ev.image_url||game?.cover_asset||asset;
         return '<article class="live-card"><div class="live-card-media"><img src="'+safeText(background)+'" alt="'+safeText(ev.title)+' tournament background"><span class="live-game-badge"><img src="'+safeText(asset)+'" alt=""> <span>'+safeText(ev.game_name)+'</span></span></div><div><span class="live-label">'+(ev.has_live_stream?'STREAM AVAILABLE':'LIVE LEAGUE')+'</span><h3>'+safeText(ev.title)+'</h3><p>'+safeText(ev.registered_count||0)+' teams joined</p>'+(ev.live_stream_url?'<a class="quiet-button" href="'+safeText(ev.live_stream_url)+'" target="_blank" rel="noopener noreferrer">Watch live stream</a>':'<button type="button" class="quiet-button live-open" data-id="'+ev.id+'">View live event</button>')+'</div></article>';
-      }).join(''):'<article class="live-empty"><span class="live-label">LIVE ARENA</span><h3>Nothing live right now.</h3><p>When a competition starts or a host publishes a stream, it will appear here.</p><button type="button" class="quiet-button" id="liveExploreTournaments">Explore tournaments</button></article>';
-      document.getElementById('livePagination').innerHTML=Array.from({length:livePages},(_,i)=>'<button type="button" class="carousel-page '+(i===livePage?'active':'')+'" data-page="'+i+'" aria-label="Live page '+(i+1)+'"></button>').join('');
+      }).join('');
+      const broadcastMarkup=homeBroadcasts.slice(0,4).map(stream=>'<article class="live-card"><div class="live-card-media"><div style="width:100%;height:100%;min-height:112px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#42275e,#0a111b 70%);font-size:42px">▶</div><span class="live-game-badge"><span>ZELOS SCREEN</span></span></div><div><span class="live-label">LIVE SCREEN</span><h3>'+safeText(stream.title||'ZELOS live screen')+'</h3><p>Live by @'+safeText(stream.host_username||'ZELOS user')+'</p><button type="button" class="quiet-button home-watch-broadcast" data-stream-id="'+safeText(stream.id)+'">Watch live</button></div></article>').join('');
+      const allLiveMarkup=homeLiveMarkup+broadcastMarkup;
+      document.getElementById('liveCarousel').innerHTML=allLiveMarkup||'<article class="live-empty"><span class="live-label">LIVE ARENA</span><h3>Nothing live right now.</h3><p>When a competition starts or a host publishes a stream, it will appear here.</p><button type="button" class="quiet-button" id="liveExploreTournaments">Explore tournaments</button></article>';
+      document.getElementById('livePagination').innerHTML='';
       document.getElementById('liveExploreTournaments')?.addEventListener('click',()=>{activeTournamentCategory='latest';renderEvents();navigateMenuPage('eventsGrid');});
-      document.querySelectorAll('#livePagination .carousel-page').forEach(b=>b.addEventListener('click',()=>{livePage=Number(b.dataset.page);renderHomeCarousels();}));
       document.querySelectorAll('.live-open').forEach(b=>b.addEventListener('click',()=>openEventDetails(b.dataset.id)));
+      document.querySelectorAll('.home-watch-broadcast').forEach(b=>b.addEventListener('click',()=>{navigateMenuPage('streamsPanel');void refreshPublicBroadcasts().then(()=>{const item=homeBroadcasts.find(s=>String(s.id)===b.dataset.streamId);if(item)watchUserBroadcast(item);});}));
+
+    }
+    async function refreshHomeLiveBroadcasts(){
+      if(!state.user){homeBroadcasts=[];renderHomeCarousels();return;}
+      try{const data=await api('/api/live-streams/broadcasts');homeBroadcasts=data.streams||[];renderHomeCarousels();}
+      catch(err){console.warn('Home live broadcast refresh failed:',err?.message||err);}
     }
     function renderSelectedGamePreview(){
       const select=document.getElementById('createGameSelect'),box=document.getElementById('selectedGamePreview');
@@ -2513,7 +2520,7 @@ installGameImageFallbacks(document);
       document.getElementById('loadLeaderboard').click();
       // Render each homepage section before optional form/profile helpers.
       // A failure in one widget must never leave the other sections on "Loading…".
-      try { renderHomeCarousels(); }
+      try { renderHomeCarousels(); if(state.user)void refreshHomeLiveBroadcasts(); }
       catch (error) {
         console.error('Spotlight rendering failed:', error);
         document.getElementById('featuredCarousel').innerHTML='<div class="carousel-empty">Spotlight is temporarily unavailable. Please retry.</div>';
@@ -4221,7 +4228,7 @@ installGameImageFallbacks(document);
           await new Promise((resolve,reject)=>{
             window.__zelosCapturePermissionResult=granted=>{delete window.__zelosCapturePermissionResult;granted?resolve():reject(new Error('Android screen-capture permission was cancelled.'));};
             nativeShare.requestCapturePermission();
-          }
+          });
         }else{
           if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser does not support screen capture. Use the ZELOS Android app or a supported desktop browser.');
           capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
@@ -4245,13 +4252,13 @@ installGameImageFallbacks(document);
         document.getElementById('copyBroadcastCode')?.addEventListener('click',()=>navigator.clipboard?.writeText(created.stream.access_code).catch(()=>notify('Copy the access code manually.',true)));
         const stop=async()=>{if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/end',{method:'POST'}).catch(()=>null);status.textContent='Your live stream has ended.';button.hidden=false;button.disabled=false;await refreshPublicBroadcasts();};
         document.getElementById('stopOwnBroadcast').addEventListener('click',stop);if(track)track.onended=stop;
-        button.hidden=true;notify('Your live stream is active. 1 ZP charged.');await refreshPublicBroadcasts();
+        button.hidden=true;notify('Your screen is now being shared live.');await refreshPublicBroadcasts();
       }catch(err){
         if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
         if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
         status.textContent=err.message||'Could not create your live stream.';button.disabled=false;notify(status.textContent,true);
       }
-    });
+    }
     document.getElementById('broadcastCreateForm').addEventListener('submit',e=>{
       e.preventDefault();
       const minutes=Number(document.getElementById('broadcastDuration').value),cost=minutes/5;
