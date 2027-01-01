@@ -420,6 +420,10 @@
   window.zelosRefreshNameColour = applyUsernameColour;
 
 
+  const aiRestoreStyle=document.createElement('style');
+  aiRestoreStyle.textContent='.zelos-ai-restore{position:fixed;right:14px;bottom:18px;z-index:9998;padding:10px 14px;border:1px solid #c4b5fd;border-radius:999px;background:#17152a;color:#f5f3ff;font-weight:850;box-shadow:0 8px 24px #0008;cursor:pointer}.zelos-ai-restore[hidden]{display:none!important}';
+  document.head.appendChild(aiRestoreStyle);
+
   // Floating ZELOS AI helper: UI is local and the Gemini request is lazy (only on send).
   function setupZelosAI() {
     if (document.getElementById('zelosAiLauncher')) return;
@@ -431,7 +435,9 @@
     panel.innerHTML = '<header class="zelos-ai-head"><div><strong>ZELOS AI</strong><small>Help with ZELOS</small></div><button type="button" class="zelos-ai-close" aria-label="Close chat">×</button></header><div class="zelos-ai-messages" aria-live="polite"><div class="zelos-ai-bubble zelos-ai-bot">Hello! I can help you understand ZELOS, tournaments, registration, ZP and rewards.</div></div><div class="zelos-ai-prompts"><button type="button">How do I join a tournament?</button><button type="button">How do ZP work?</button></div><form class="zelos-ai-form"><input maxlength="1200" aria-label="Ask ZELOS AI" placeholder="Ask a question…" required><button type="submit">Send</button></form>';
     const dismiss=document.createElement('button');
     dismiss.type='button';dismiss.className='zelos-ai-dismiss';dismiss.textContent='×';dismiss.setAttribute('aria-label','Hide ZELOS AI button');dismiss.title='Hide ZELOS AI';
-    document.body.append(launcher,panel,dismiss);
+    const restore=document.createElement('button');
+    restore.type='button';restore.className='zelos-ai-restore';restore.textContent='✦ ZELOS AI';restore.setAttribute('aria-label','Restore ZELOS AI button');restore.title='Show ZELOS AI';restore.hidden=true;
+    document.body.append(launcher,panel,dismiss,restore);
     const messages=panel.querySelector('.zelos-ai-messages'), form=panel.querySelector('form'), input=form.querySelector('input');
     const close=()=>{panel.hidden=true;launcher.setAttribute('aria-expanded','false');};
     let manuallyDismissed=false;
@@ -441,7 +447,9 @@
       const callOpen=Boolean(callOverlay&&!callOverlay.hidden);
       document.body.classList.toggle('zelos-ai-context-hidden',manuallyDismissed||chatOpen||callOpen);
       if(chatOpen||callOpen)close();
+      restore.hidden=!manuallyDismissed;
     };
+    restore.addEventListener('click',()=>{manuallyDismissed=false;syncContextVisibility();});
     dismiss.addEventListener('click',()=>{manuallyDismissed=true;close();syncContextVisibility();});
     const contextObserver=new MutationObserver(syncContextVisibility);
     contextObserver.observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','hidden']});
