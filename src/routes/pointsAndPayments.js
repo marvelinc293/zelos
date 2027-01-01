@@ -34,7 +34,7 @@ async function settleFlutterwavePayment(reference, verified) {
     const chargedAmount = Number(verified.charged_amount);
     const expectedTotal = Number(tx.metadata?.expected_total_ngn);
     if (!Number.isSafeInteger(chargedAmount) || !Number.isSafeInteger(expectedTotal) ||
-        chargedAmount !== expectedTotal || chargedAmount < baseAmount) {
+        Number(verified.amount) !== baseAmount || chargedAmount !== expectedTotal || chargedAmount < baseAmount) {
       throw new Error('PAYMENT_FEE_NOT_PASSED');
     }
     const providerFee = chargedAmount - baseAmount;
