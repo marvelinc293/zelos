@@ -65,6 +65,11 @@ class MainActivity : AppCompatActivity() {
         dismissSplashWhenReady()
     }
 
+    private val screenAudioPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        screenAudioPermissionGranted = granted
+        launchScreenCapturePermission()
+    }
+
     private val capturePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val granted = result.resultCode == Activity.RESULT_OK && result.data != null
@@ -241,6 +246,11 @@ class MainActivity : AppCompatActivity() {
             .start()
     }
 
+    private fun launchScreenCapturePermission() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        capturePermissionLauncher.launch(manager.createScreenCaptureIntent())
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun notifyPage(script: String) {
@@ -251,8 +261,13 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun requestCapturePermission() {
             runOnUiThread {
-                val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                capturePermissionLauncher.launch(manager.createScreenCaptureIntent())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    screenAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                } else {
+                    screenAudioPermissionGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    launchScreenCapturePermission()
+                }
             }
         }
 
