@@ -74,42 +74,50 @@ app.use((err, _req, res, _next) => {
   return res.status(500).json({ error: 'Internal server error.', detail: err.message });
 });
 
+// Each maintenance task is single-flight: a slow run is allowed to finish rather
+// than starting another copy on the next interval and multiplying DB connections.
+function scheduleSingleFlight(name, task, intervalMs) {
+  let running = false;
+  const run = async () => {
+    if (running) {
+      console.warn(`ZELOS ${name} skipped: previous run is still active.`);
+      return;
+    }
+    running = true;
+    try {
+      await task();
+    } catch (err) {
+      console.error(`ZELOS ${name} error:`, err?.message || err);
+    } finally {
+      running = false;
+    }
+  };
+  void run();
+  return setInterval(run, intervalMs);
+}
+
 if (env.nodeEnv !== 'test') {
   app.listen(env.port, '0.0.0.0', () => {
     console.log(`ZELOS server running on port ${env.port}`);
-    const runTournamentScheduler = () => processScheduledTournamentStarts().catch(err =>
-      console.error('ZELOS tournament scheduler error:', err?.message || err)
-    );
-    runTournamentScheduler();
-    setInterval(runTournamentScheduler, 30 * 1000);
-    const resolveResultDeadlines = async () => {
-      try {
-        const [matches, challenges] = await Promise.all([
-          processMatchResultDeadlines(),
-          processChallengeResultDeadlines(),
-        ]);
-        if (matches.resolved || challenges.resolved) {
-          console.log('ZELOS unopposed result deadlines resolved:', {matches:matches.resolved,challenges:challenges.resolved});
-        }
-      } catch (err) {
-        console.error('ZELOS result deadline resolver error:', err?.message || err);
+    console.log(`ZELOS database pool configured: max=${env.databasePoolMax}`);
+
+    scheduleSingleFlight('tournament scheduler', processScheduledTournamentStarts, 30 * 1000);
+
+    scheduleSingleFlight('result deadline resolver', async () => {
+      // Run these sequentially to avoid doubling the resolver's peak DB demand.
+      const matches = await processMatchResultDeadlines();
+      const challenges = await processChallengeResultDeadlines();
+      if (matches.resolved || challenges.resolved) {
+        console.log('ZELOS unopposed result deadlines resolved:', {
+          matches: matches.resolved,
+          challenges: challenges.resolved,
+        });
       }
-    };
-    void resolveResultDeadlines();
-    setInterval(resolveResultDeadlines, 30 * 1000);
-    const checkLeaderboardEntries = () => checkFirstTimeOverallTopThree().catch(err =>
-      console.error('ZELOS first-time leaderboard reward check error:', err?.message || err)
-    );
-    void checkLeaderboardEntries();
-    setInterval(checkLeaderboardEntries, 60 * 1000);
-    const runLeaderboardRewards = () => runDailyOverallLeaderboardRewards().catch(err =>
-      console.error('ZELOS daily leaderboard reward error:', err?.message || err)
-    );
-    void runLeaderboardRewards();
-    setInterval(runLeaderboardRewards, 30 * 1000);
-    const expireStreams = () => expireLiveMatchStreams().catch(err => console.error('ZELOS stream expiry error:', err?.message || err));
-    expireStreams();
-    setInterval(expireStreams, 15 * 1000);
+    }, 30 * 1000);
+
+    scheduleSingleFlight('first-time leaderboard reward check', checkFirstTimeOverallTopThree, 60 * 1000);
+    scheduleSingleFlight('daily leaderboard rewards', runDailyOverallLeaderboardRewards, 30 * 1000);
+    scheduleSingleFlight('live-stream expiry', expireLiveMatchStreams, 15 * 1000);
   });
 }
 
