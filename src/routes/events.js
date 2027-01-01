@@ -315,17 +315,11 @@ router.post(
         prizeDetails = { first: 5, second: 3, third: 2, unit: 'ZP' };
       }
       const normalizedPrizeTotal = normalizedPrizeMode === 'custom' ? Number(prize_total || 0) : 0;
-      const basicPrizeCaps = { 4: 5000, 8: 5000, 16: 7000, 32: 10000, 64: 15000, 128: 25000, 256: 50000 };
       if (normalizedRewardType === 'monetary' && normalizedPrizeMode !== 'custom') {
         return res.status(400).json({ error: 'Monetary events must use a cash prize pool.' });
       }
       if (normalizedRewardType === 'non_monetary' && normalizedPrizeMode === 'custom') {
         return res.status(400).json({ error: 'Choose Monetary event for cash prize pools.' });
-      }
-      if (normalizedRewardType === 'monetary' && normalizedPrizeTotal > Number(basicPrizeCaps[maxPlayersNum] || 0)) {
-        return res.status(400).json({
-          error: 'This prize pool exceeds the Basic limit of ₦' + Number(basicPrizeCaps[maxPlayersNum] || 0).toLocaleString('en-NG') + '. The ZP upgrade pricing must be configured before higher prize pools can be published.',
-        });
       }
       if (!prizeDetails || typeof prizeDetails !== 'object' || !Number.isFinite(normalizedPrizeTotal) || normalizedPrizeTotal < 0 ||
           (normalizedPrizeMode === 'custom' && [prizeDetails.first,prizeDetails.second,prizeDetails.third].some(v => !Number.isFinite(Number(v)) || Number(v) < 0))) {
