@@ -3,6 +3,7 @@ package com.marvelinc.zelos
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.app.Activity
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Color
@@ -32,7 +33,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import io.livekit.android.LiveKit
+import io.livekit.android.audio.ScreenAudioCapturer
 import io.livekit.android.room.Room
+import io.livekit.android.room.track.LocalAudioTrack
+import io.livekit.android.room.track.LocalVideoTrack
+import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import kotlinx.coroutines.launch
 
@@ -46,6 +51,8 @@ class MainActivity : AppCompatActivity() {
     private var logoPulse: ObjectAnimator? = null
     private var projectionResult: Intent? = null
     private var liveRoom: Room? = null
+    private var screenAudioCapturer: ScreenAudioCapturer? = null
+    private var screenAudioPermissionGranted = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     private val filePickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
