@@ -333,15 +333,13 @@ router.post(
         return res.status(400).json({ error: 'Prize total does not match the three prize amounts.' });
       }
 
-      if (!cleanTitle || !cleanGameType || !cleanRules || !Number.isInteger(gameIdNum) || !registration_deadline || !starts_at || !ends_at ) {
+      if (!cleanTitle || !cleanGameType || !cleanRules || !Number.isInteger(gameIdNum) || !starts_at || !ends_at ) {
         return res.status(400).json({ error: 'Missing required event fields.' });
       }
       const startMs = new Date(starts_at).getTime();
       const endMs = new Date(ends_at).getTime();
-      const registrationMs = new Date(registration_deadline).getTime();
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !Number.isFinite(registrationMs) ||
-          registrationMs > startMs || startMs >= endMs) {
-        return res.status(400).json({ error: 'Registration must close before the tournament starts, and the end must be after the start.' });
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
+        return res.status(400).json({ error: 'The tournament end time must be after its start.' });
       }
 
       const roundDeadlines = scheduleRoundsWithAI({
@@ -455,7 +453,7 @@ router.post(
             finalEntryZpFee,
             JSON.stringify(competitionFormat),
             hostingCostZp,
-            registration_deadline,
+            ends_at,
             starts_at,
             ends_at,
             Boolean(replay_saving_enabled === true || replay_saving_enabled === 'true'),
@@ -662,7 +660,9 @@ async function ensureCapacityStarted(eventId) {
     if (!event || event.status !== 'open') return [];
     const count = await client.query("SELECT COUNT(*)::int AS total FROM event_registrations WHERE event_id=$1 AND status='registered'", [event.id]);
     const registeredCount = Number(count.rows[0]?.total || 0);
-    if (registeredCount < Number(event.max_players || 0) && new Date(event.starts_at).getTime() > Date.now()) return [];
+    // Never close registration or start fixtures on a clock. Capacity is the only
+    // registration close trigger; scheduled start is retained as event metadata.
+    if (registeredCount < Number(event.max_players || 0)) return [];
     if (registeredCount < 2 || (Number(event.guaranteed_prize_pool || 0) > 0 && !event.escrow_funded)) return [];
     const existing = await client.query('SELECT COUNT(*)::int AS total FROM matches WHERE event_id=$1', [event.id]);
     if (Number(existing.rows[0]?.total || 0) === 0) {
@@ -693,7 +693,10 @@ async function ensureCapacityStarted(eventId) {
 }
 
 export async function processScheduledTournamentStarts() {
-  const due=await query("SELECT id FROM events WHERE status='open' AND starts_at<=NOW() ORDER BY starts_at ASC LIMIT 100");
+  const due=await query(`SELECT e.id FROM events e WHERE e.status='open'
+    AND e.starts_at<=NOW()
+    AND (SELECT COUNT(*) FROM event_registrations r WHERE r.event_id=e.id AND r.status='registered')>=e.max_players
+    ORDER BY e.starts_at ASC LIMIT 100`);
   let started=0;
   for(const row of due.rows) {
     try { if(await ensureCapacityStarted(row.id)) started+=1; }
@@ -835,7 +838,6 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
       if (!ev) throw new Error('NOT_FOUND');
       if (ev.status !== 'open') throw new Error('NOT_OPEN');
       if (ev.reward_type === 'monetary' && req.body?.no_refund_ack !== 'true' && req.body?.no_refund_ack !== true) throw new Error('NO_REFUND_ACK');
-      if (new Date(ev.registration_deadline).getTime() < Date.now()) throw new Error('REG_CLOSED');
       if (Number(ev.entry_zp_fee || 0) > 0) {
         await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
         const balanceRes = await client.query(
