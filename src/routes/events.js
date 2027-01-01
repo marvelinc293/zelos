@@ -417,7 +417,7 @@ router.post(
           replay_price !== undefined && replay_price !== '' ? Number(replay_price) : defaultReplayPrice;
 
         const code = normalizedVisibility === 'private' && suppliedAccessCode ? suppliedAccessCode : generateAccessCode(8);
-        const imageDataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+        const imageDataUrl = req.file?.buffer ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}` : null;
 
         const inserted = await client.query(
           `INSERT INTO events (
