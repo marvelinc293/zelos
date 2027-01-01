@@ -133,10 +133,34 @@ router.get('/broadcasts/:id/token', requireAuth, async (req,res)=>{
 
 router.post('/broadcasts/:id/published', requireAuth, async (req,res)=>{
   try{
-    const saved=await query("UPDATE private.live_broadcasts SET published_at=COALESCE(published_at,NOW()) WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW() RETURNING id",[req.params.id,req.user.id]);
-    if(!saved.rows[0])return res.status(404).json({error:'Your active broadcast was not found.'});
-    return res.json({ok:true});
-  }catch(err){return res.status(500).json({error:'Could not publish the broadcast.'});}
+    const found=await query("SELECT id,room_name FROM private.live_broadcasts WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW()",[req.params.id,req.user.id]);
+    const stream=found.rows[0];
+    if(!stream)return res.status(404).json({error:'Your active broadcast was not found.'});
+
+    // Never advertise a broadcast as live until LiveKit confirms the host has
+    // actually published a video screen-share track into the expected room.
+    let host=null;
+    for(let attempt=0;attempt<8;attempt++){
+      const participants=await livekitApi().room.listParticipants(stream.room_name);
+      host=participants.find(participant=>String(participant.identity)===String(req.user.id))||null;
+      const tracks=host?.tracks||[];
+      const hasScreenVideo=tracks.some(track=>{
+        const source=String(track.source??'').toUpperCase();
+        const type=String(track.type??'').toUpperCase();
+        return source==='2'||source.includes('SCREEN_SHARE')||(type==='1'||type.includes('VIDEO'));
+      });
+      if(hasScreenVideo){
+        const saved=await query("UPDATE private.live_broadcasts SET published_at=COALESCE(published_at,NOW()) WHERE id=$1 AND host_id=$2 AND status='active' AND expires_at>NOW() RETURNING id",[req.params.id,req.user.id]);
+        if(!saved.rows[0])return res.status(404).json({error:'Your active broadcast was not found.'});
+        return res.json({ok:true,verified:true});
+      }
+      await new Promise(resolve=>setTimeout(resolve,500));
+    }
+    return res.status(409).json({error:'ZELOS connected to LiveKit, but no screen video track was detected. Keep screen sharing active and try again.',verified:false,hostConnected:Boolean(host)});
+  }catch(err){
+    console.error('ZELOS broadcast publish verification failed:',err?.message||err);
+    return res.status(502).json({error:'ZELOS could not verify that your screen reached LiveKit. Your broadcast has not been listed as live.'});
+  }
 });
 
 router.post('/broadcasts/:id/cancel', requireAuth, async (req,res)=>{
