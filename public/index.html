@@ -88,6 +88,10 @@
     .nav-link.active { color: var(--gold-bright); background: var(--gold-soft); }
 
     .nav-actions { display: flex; align-items: center; gap: 10px; }
+    .app-refresh-button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:rgba(255,255,255,.035);color:var(--text-secondary);font-size:11px;font-weight:750;cursor:pointer;white-space:nowrap}
+    .app-refresh-button span:first-child{font-size:17px;line-height:1}
+    .app-refresh-button:hover{color:var(--text-primary);border-color:var(--border-strong);background:var(--gold-soft)}
+    .app-refresh-button:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}
     .zp-pill {
       display: flex;
       align-items: center;
@@ -342,6 +346,8 @@
       .brand-name{font-size:14px;letter-spacing:1.5px}
       .brand-sub{display:none}
       .nav-actions{gap:6px}
+      .app-refresh-button{min-height:31px;padding:0 7px;gap:3px;font-size:10px}
+      .app-refresh-button span:first-child{font-size:15px}
       .zp-pill{padding:5px 8px;gap:4px;font-size:11px}
       .zp-pill img{width:16px;height:16px}
       .profile-chip{max-width:30vw;padding:0 8px;font-size:11px}
@@ -1721,6 +1727,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       </div>
 
       <div class="nav-actions nav-right">
+        <button type="button" class="app-refresh-button" id="appRefreshButton" aria-label="Refresh ZELOS" title="Refresh ZELOS"><span aria-hidden="true">↻</span><span>Refresh</span></button>
         <button type="button" class="zp-pill" id="zpBtn">
           <img src="/zp-coin.svg" alt="ZELOS Point coin" width="19" height="19" />
           <span id="zpText">0 ZP</span>
@@ -4294,7 +4301,11 @@ installGameImageFallbacks(document);
       }catch(err){
         if(nativeShare)nativeShare.stopSharing();capture?.getTracks().forEach(t=>t.stop());await room?.disconnect();
         if(streamId)await api('/api/live-streams/broadcasts/'+encodeURIComponent(streamId)+'/cancel',{method:'POST'}).catch(()=>null);
-        status.textContent=err.message||'Could not create your live stream.';button.disabled=false;notify(status.textContent,true);
+        const baseMessage=err.message||'Could not create your live stream.';
+        status.textContent=!nativeShare&&/screen|capture|share|livekit|track|publish|video/i.test(baseMessage)
+          ?baseMessage+' If you are using ZELOS in a web browser and the site or screen is not being captured correctly, download and use the ZELOS app to stream. App-based streaming support can be configured further later.'
+          :baseMessage;
+        button.disabled=false;notify(status.textContent,true);
       }
     }
     document.querySelectorAll('#broadcastCreateForm .stream-package-option').forEach(option=>option.addEventListener('click',()=>{
@@ -4317,6 +4328,14 @@ installGameImageFallbacks(document);
       void startUserBroadcast();
     });
     document.getElementById('refreshPublicBroadcasts').addEventListener('click',refreshPublicBroadcasts);
+    document.getElementById('appRefreshButton').addEventListener('click',()=>{
+      const refreshButton=document.getElementById('appRefreshButton');
+      if(refreshButton.disabled)return;
+      refreshButton.disabled=true;
+      refreshButton.setAttribute('aria-busy','true');
+      refreshButton.title='Refreshing ZELOS…';
+      window.location.reload();
+    });
     setInterval(()=>{if(state.user)void refreshHomeLiveBroadcasts();},15000);
 
     window.addEventListener('zelos:google-authenticated', async (event) => {
