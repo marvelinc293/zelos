@@ -81,7 +81,10 @@ app.use('/api/activity-codes', activityCodeRoutes);
 app.get('*', (req, res) => {
   // Keep the existing authentication screens available until their native
   // replacements are completed; every other former-site URL returns to new UI.
-  if (['/signin', '/register', '/verify-email'].includes(req.path)) {
+  if (req.path === '/signin' || req.path === '/signin/') {
+    return res.sendFile(path.join(publicDir, 'new-ui', 'signin.html'));
+  }
+  if (['/register', '/verify-email'].includes(req.path)) {
     return res.sendFile(path.join(publicDir, 'index.html'));
   }
   return res.redirect(302, '/new-ui/');
