@@ -140,3 +140,35 @@ html[data-theme="light"] .menu-btn span{background:#21182f!important;opacity:1!i
 .own-chart-legend i{width:9px;height:9px;flex:0 0 9px;border-radius:2px}
 .own-chart-legend .win{background:#16a36a}.own-chart-legend .loss{background:#dc3545}.own-chart-legend .draw{background:#9299a5}
 .own-chart-legend b{color:var(--text);font-weight:850}
+
+
+/* League Points ranking, profile editor and custom streaming duration */
+.profile-identity-summary{display:grid;align-content:center;gap:7px;padding:15px 18px;border-left:1px solid var(--line);color:var(--muted);font-size:11px}
+.profile-identity-summary strong{font-size:20px;color:#e6bd58}
+.profile-trend-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 5px}
+.profile-trend-heading h3{margin:0;font-size:14px}.profile-trend-heading span{font-size:10px;color:var(--muted)}
+.league-points-line{display:block;width:100%;height:auto;min-height:130px;overflow:visible}
+.league-points-line .trend-axis{stroke:var(--line);stroke-width:1.5}
+.league-points-line .trend-line{fill:none;stroke:#d9aa42;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.league-points-line .trend-dots circle{fill:#f2c94c;stroke:#754d13;stroke-width:1.5}
+.league-points-line .trend-label{fill:var(--muted);font-size:10px}
+.profile-account-actions{display:block}
+.profile-account-actions .account-action-buttons{margin-top:14px}
+.profile-account-actions .danger-action:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.45)}
+.edit-profile-page{display:grid;gap:18px}
+.edit-profile-page>h2{margin:0}
+.edit-profile-section{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel2)}
+.edit-profile-section h3{margin:0 0 12px}
+.profile-leaderboard-row> b i{font-style:normal;color:#f2c94c;margin-right:5px;text-shadow:0 1px 2px #7b531c}
+.leaderboard-place{position:relative;display:flex;align-items:center;justify-content:center;gap:3px}
+.leaderboard-place i{font-style:normal;color:#f2c94c;font-size:13px;text-shadow:0 1px 2px #7b531c}
+.leaderboard-place b{font-size:11px}
+.leaderboard-entry.rank-row-1,.profile-leaderboard-row.rank-row-1{background:linear-gradient(110deg,#f8dc83,#d2a53b);border-color:#e9c65f;color:#352407}
+.leaderboard-entry.rank-row-2,.profile-leaderboard-row.rank-row-2{background:linear-gradient(110deg,#eef1f4,#aeb8c3);border-color:#c8d0d8;color:#202832}
+.leaderboard-entry.rank-row-3,.profile-leaderboard-row.rank-row-3{background:linear-gradient(110deg,#e9b18a,#a65e36);border-color:#c9875e;color:#32180c}
+.leaderboard-entry.rank-row-1 .leaderboard-player small,.leaderboard-entry.rank-row-2 .leaderboard-player small,.leaderboard-entry.rank-row-3 .leaderboard-player small{color:inherit;opacity:.78}
+.leaderboard-entry.rank-row-1 .leaderboard-player a,.leaderboard-entry.rank-row-2 .leaderboard-player a,.leaderboard-entry.rank-row-3 .leaderboard-player a,.leaderboard-entry.rank-row-1>strong,.leaderboard-entry.rank-row-2>strong,.leaderboard-entry.rank-row-3>strong{color:inherit}
+.leaderboard-entry>strong small{display:block;font-size:9px;font-weight:650;opacity:.8;text-align:right;margin-top:3px}
+.stream-custom-duration{display:grid;gap:7px;max-width:320px;color:var(--text);font-size:12px}
+.stream-custom-duration input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text)}
+@media(max-width:700px){.profile-identity-summary{border-left:0;border-top:1px solid var(--line);padding:14px 0 0}.profile-trend-heading{align-items:flex-start;flex-direction:column}.profile-account-actions .account-action-buttons{display:grid;grid-template-columns:1fr}}
