@@ -830,7 +830,9 @@ router.post('/:id/entry-quote', requireAuth, async (req,res) => {
     if(req.body?.no_refund_ack!==true) return res.status(400).json({error:'Please acknowledge the monetary entry no-refund policy.'});
     if(!String(req.body?.team_name||'').trim()||String(req.body.team_name).length>64) return res.status(400).json({error:'Enter a valid team name.'});
     if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(req.body?.team_logo_url||''))) return res.status(400).json({error:'Upload a valid PNG, JPG or WEBP team logo.'});
-    if(String(req.body.team_logo_url).length>2800000) return res.status(413).json({error:'Team logo is too large. Choose an image under 2 MB.'});
+    if(String(req.body.team_logo_url).length>2800000) return res.status(413).json({error:'Team logo is too large. Choose an image under 1.3 MB.'});
+    const zpBalance=await query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
+    if(Number(zpBalance.rows[0]?.balance||0)<Number(ev.entry_zp_fee||0)) return res.status(402).json({error:'You do not have enough ZP for the additional tournament entry fee.'});
     if(!paymentGateway.isConfigured()) return res.status(503).json({error:'Flutterwave test credentials are not configured. Checkout is not available yet.'});
     const amount=Number(ev.entry_fee);
     if(!Number.isSafeInteger(amount)||amount<=0) return res.status(400).json({error:'This tournament has an invalid cash entry fee.'});
@@ -849,9 +851,11 @@ router.post('/:id/entry-checkout', requireAuth, async (req,res) => {
     if(ev.reward_type!=='monetary'||ev.status!=='open') return res.status(409).json({error:'This monetary tournament is not open for registration.'});
     const teamName=String(body.team_name||'').trim(),teamLogo=String(body.team_logo_url||''),whatsapp=String(body.whatsapp_number||'').trim();
     if(!teamName||teamName.length>64) return res.status(400).json({error:'Enter a valid team name.'});
-    if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(teamLogo)||teamLogo.length>2800000) return res.status(400).json({error:'Upload a valid team logo under 2 MB.'});
+    if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(teamLogo)||teamLogo.length>1800000) return res.status(400).json({error:'Upload a valid team logo under 2 MB.'});
     if(whatsapp&&!/^\+?[0-9][0-9\s().-]{6,24}$/.test(whatsapp)) return res.status(400).json({error:'Enter a valid WhatsApp number.'});
     if(!ev.email) return res.status(400).json({error:'A valid account email is required for checkout.'});
+    const zpBalance=await query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
+    if(Number(zpBalance.rows[0]?.balance||0)<Number(ev.entry_zp_fee||0)) return res.status(402).json({error:'You do not have enough ZP for the additional tournament entry fee.'});
     if(!paymentGateway.isConfigured()) return res.status(503).json({error:'Flutterwave test credentials must be configured securely before checkout.'});
     const already=await query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2 AND status='registered'",[ev.id,req.user.id]);
     if(already.rows.length) return res.status(409).json({error:'You are already registered for this tournament.'});
