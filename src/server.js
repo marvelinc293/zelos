@@ -29,6 +29,10 @@ app.use(cors());
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
+// Serve the rebuilt ZELOS interface at the main domain while preserving the former
+// complete application at /legacy for existing messaging, notifications and schedules.
+app.get('/', (_req, res) => res.redirect(302, '/new-ui/'));
+app.get('/legacy', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.use(express.static(publicDir));
 
 // Liveness: confirm the HTTP process is running without waiting on external services.
