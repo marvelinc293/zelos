@@ -90,7 +90,7 @@ router.get('/:username', async (req, res) => {
       ), ranked AS (SELECT id,ROW_NUMBER() OVER(ORDER BY points DESC,rating DESC,wins DESC,matches DESC,lower(username) ASC)::int position FROM scores)
       SELECT position FROM ranked WHERE id=$1`,[user.id]),
       query(`WITH ranked AS (
-        SELECT ps.game_id,ps.user_id,ROW_NUMBER() OVER(PARTITION BY ps.game_id ORDER BY (ps.wins*3+ps.draws) DESC,ps.elo_rating DESC,ps.wins DESC,(ps.wins+ps.losses+ps.draws) DESC,lower(u.username) ASC)::int position
+        SELECT ps.game_id,ps.user_id,ROW_NUMBER() OVER(PARTITION BY ps.game_id ORDER BY (ps.wins*3+ps.draws) DESC,GREATEST(100,100+ps.wins*10+ps.draws*5) DESC,ps.wins DESC,(ps.wins+ps.losses+ps.draws) DESC,lower(u.username) ASC)::int position
         FROM player_stats ps JOIN users u ON u.id=ps.user_id WHERE u.username NOT LIKE 'closed\\_%'
       ) SELECT game_id,position FROM ranked WHERE user_id=$1`,[user.id]),
       query(`SELECT m.id,m.event_id,e.title AS event_title,g.id AS game_id,g.name AS game_name,
