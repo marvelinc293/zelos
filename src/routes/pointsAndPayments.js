@@ -165,7 +165,7 @@ router.post('/payments/checkout', requireAuth, async (req, res) => {
 router.get('/payments/verify', async (req, res) => {
   try {
     const reference = String(req.query.reference || req.query.trxref || '').trim();
-    if (!/^zelos_[a-f0-9]{32}$/i.test(reference)) return res.status(400).json({ error: 'Invalid payment reference.' });
+    if (!/^zelos_(?:event_)?[a-f0-9]{32}$/i.test(reference)) return res.status(400).json({ error: 'Invalid payment reference.' });
     const verified = await paymentGateway.verifyTransaction(reference);
     const settled = await settleFlutterwavePayment(reference, verified);
     if (!settled.alreadyProcessed && settled.userId && settled.push) {
