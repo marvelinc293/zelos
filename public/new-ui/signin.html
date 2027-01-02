@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171126">
+<title>Sign in · ZELOS</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#100c1b;color:#f8f5ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 15% 0%,#39245d 0,transparent 42%),radial-gradient(ellipse at 100% 100%,#123c4a 0,transparent 35%),#100c1b}
+.shell{width:min(100%,430px);padding:30px;border:1px solid #493763;border-radius:22px;background:#1b1429;box-shadow:0 25px 80px #0007}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:30px}.mark{width:46px;height:46px;display:grid;place-items:center;border:1px solid #d5ae55;border-radius:13px;background:linear-gradient(145deg,#322348,#171126);color:#e9c56b;font-size:27px;font-weight:950}.brand b{display:block;letter-spacing:2px;font-size:20px}.brand small{display:block;margin-top:3px;color:#a99cbd;font-size:9px;letter-spacing:1.4px}
+.eyebrow{color:#b99be9;font-size:10px;font-weight:850;letter-spacing:2px}h1{margin:8px 0;font-size:34px;letter-spacing:-1px}p{margin:0 0 23px;color:#b9afc9;font-size:13px;line-height:1.6}
+label{display:block;margin:15px 0 7px;color:#e9e2f4;font-size:12px;font-weight:750}input{width:100%;height:48px;padding:0 13px;border:1px solid #514166;border-radius:10px;background:#120e1e;color:#fff;font:inherit;font-size:14px;outline:none}input:focus{border-color:#a985e8;box-shadow:0 0 0 3px #a985e82b}input::placeholder{color:#81758f}
+button{width:100%;height:48px;margin-top:22px;border:0;border-radius:10px;background:linear-gradient(100deg,#8055d2,#5c3aa9);color:#fff;font-size:13px;font-weight:900;letter-spacing:.5px;cursor:pointer}button:disabled{opacity:.65;cursor:wait}
+.error{min-height:18px;margin-top:12px;color:#ff8e9a;font-size:12px;line-height:1.5}.back{display:block;margin-top:20px;color:#c8b3f0;text-align:center;text-decoration:none;font-size:12px}.back:hover{text-decoration:underline}
+@media(max-width:480px){.shell{padding:24px 20px}}
+</style>
+</head>
+<body>
+<main class="shell">
+<div class="brand"><span class="mark">Z</span><span><b>ZELOS</b><small>COMPETE. CONNECT. CONQUER.</small></span></div>
+<div class="eyebrow">PLAYER ACCESS</div><h1>Welcome back.</h1><p>Sign in with the username or email and password already linked to your ZELOS account.</p>
+<form id="signInForm">
+<label for="identifier">Username or email</label><input id="identifier" name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your username or email" required>
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+<button id="submitButton" type="submit">SIGN IN TO ZELOS</button><div class="error" id="error" role="alert" aria-live="polite"></div>
+</form>
+<a class="back" href="/new-ui/">← Back to ZELOS</a>
+</main>
+<script>
+const form=document.getElementById('signInForm'),button=document.getElementById('submitButton'),error=document.getElementById('error');
+form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='';button.disabled=true;button.textContent='SIGNING IN…';try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:form.elements.identifier.value.trim(),password:form.elements.password.value})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Sign in failed. Please try again.');if(!data.token)throw new Error('The server did not return a sign-in token. Please try again.');localStorage.setItem('zelos_token',data.token);const requested=new URLSearchParams(location.search).get('returnTo')||'/new-ui/';const target=new URL(requested,location.origin);location.replace(target.origin===location.origin&&target.pathname.startsWith('/')&&!target.pathname.startsWith('//')?target.pathname+target.search+target.hash:'/new-ui/')}catch(err){error.textContent=err.message;button.disabled=false;button.textContent='SIGN IN TO ZELOS'}});
+</script>
+</body></html>
