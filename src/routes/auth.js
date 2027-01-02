@@ -179,7 +179,7 @@ router.post('/google', async (req, res) => {
         `INSERT INTO users (username, display_name, email, password_hash, role, unique_player_id, avatar_url, email_verified, google_sub, onboarding_completed)
          VALUES ($1,$2,$3,$4,'user',$5,$6,TRUE,$7,FALSE)
          RETURNING id, username, display_name, email, role, unique_player_id, email_verified, onboarding_completed, google_sub`,
-        [username, String(payload.name || base).slice(0,64), payload.email.toLowerCase(), passwordHash, makePlayerId(), payload.picture || null, payload.sub]
+        [username, String(payload.name || base).slice(0,64), payload.email.toLowerCase(), passwordHash, makePlayerId(), null, payload.sub]
       );
       user = created.rows[0];
       await client.query("INSERT INTO ledger_accounts (owner_id, account_type, currency, balance) VALUES ($1, 'user_wallet', 'BASE', 0)", [user.id]);
