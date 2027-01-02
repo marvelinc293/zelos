@@ -857,7 +857,7 @@ router.post('/:id/entry-checkout', requireAuth, async (req,res) => {
     const zpBalance=await query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[req.user.id]);
     if(Number(zpBalance.rows[0]?.balance||0)<Number(ev.entry_zp_fee||0)) return res.status(402).json({error:'You do not have enough ZP for the additional tournament entry fee.'});
     if(!paymentGateway.isConfigured()) return res.status(503).json({error:'Flutterwave test credentials must be configured securely before checkout.'});
-    const already=await query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2 AND status='registered'",[ev.id,req.user.id]);
+    const already=await query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2",[ev.id,req.user.id]);
     if(already.rows.length) return res.status(409).json({error:'You are already registered for this tournament.'});
     const amount=Number(ev.entry_fee);
     if(!Number.isSafeInteger(amount)||amount<=0) return res.status(400).json({error:'Invalid monetary entry fee.'});
@@ -887,7 +887,7 @@ export async function settleEventEntryPayment(reference,verified) {
     if(ev.status!=='open') throw new Error('NOT_OPEN');
     const count=await client.query("SELECT COUNT(*)::int AS total FROM event_registrations WHERE event_id=$1 AND status='registered'",[eventId]);
     if(Number(count.rows[0]?.total||0)>=Number(ev.max_players)) throw new Error('FULL');
-    const existing=await client.query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2 AND status='registered'",[eventId,userId]);
+    const existing=await client.query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2",[eventId,userId]);
     if(existing.rows.length) throw new Error('ALREADY_REGISTERED');
     const zpFee=Number(ev.entry_zp_fee||0);
     if(zpFee>0){
