@@ -2198,8 +2198,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       }
       pendingRequests += 1;
       clearTimeout(loadingReleaseTimer);
+      // Bound every API request, including signed-in account calls and background refreshes.
+      // A stalled endpoint must not leave homepage initialization or controls waiting forever.
+      const requestController = options.signal ? null : new AbortController();
+      const requestTimer = requestController ? window.setTimeout(() => requestController.abort(), 12000) : null;
       try {
-        const res = await fetch(url, { ...options, headers });
+        const res = await fetch(url, { ...options, signal: options.signal || requestController.signal, headers });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           const error = new Error(data.error || `Error ${res.status}`);
@@ -2209,6 +2213,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
         }
         return data;
       } finally {
+        if (requestTimer !== null) window.clearTimeout(requestTimer);
         pendingRequests=Math.max(0,pendingRequests-1);
         if(pendingRequests===0){clearTimeout(loadingReleaseTimer);loadingReleaseTimer=setTimeout(releaseBusyButtons,260);}
       }
