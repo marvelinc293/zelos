@@ -31,7 +31,7 @@ router.get('/:username', async (req, res) => {
               ROUND((ps.wins * 3.0 + ps.draws) / NULLIF(ps.wins + ps.losses + ps.draws,0),2) AS average_points_per_game,
               ps.elo_rating
        FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id
-       WHERE ps.user_id=$1 ORDER BY average_points_per_game DESC NULLS LAST,GREATEST(100,100+ps.wins*10+ps.draws*5) DESC`,
+       WHERE ps.user_id=$1 AND (ps.wins+ps.losses+ps.draws)>0 ORDER BY average_points_per_game DESC NULLS LAST,points DESC,ps.wins DESC`,
       [user.id]
     );
     const overallRes = await query(
@@ -84,14 +84,14 @@ router.get('/:username', async (req, res) => {
         SELECT u.id,u.username,COALESCE(SUM(ps.wins),0)::int wins,COALESCE(SUM(ps.losses),0)::int losses,COALESCE(SUM(ps.draws),0)::int draws,
           (COALESCE(SUM(ps.wins),0)*3+COALESCE(SUM(ps.draws),0))::int points,
           (COALESCE(SUM(ps.wins),0)+COALESCE(SUM(ps.losses),0)+COALESCE(SUM(ps.draws),0))::int matches,
-          GREATEST(100,100+COALESCE(SUM(ps.wins),0)*10+COALESCE(SUM(ps.draws),0)*5)::int rating
+          ROUND((COALESCE(SUM(ps.wins),0)*3.0+COALESCE(SUM(ps.draws),0))/NULLIF(COALESCE(SUM(ps.wins),0)+COALESCE(SUM(ps.losses),0)+COALESCE(SUM(ps.draws),0),0),2) AS average_points_per_game
         FROM users u LEFT JOIN player_stats ps ON ps.user_id=u.id
         WHERE u.username NOT LIKE 'closed\\_%' GROUP BY u.id,u.username
-      ), ranked AS (SELECT id,ROW_NUMBER() OVER(ORDER BY points DESC,rating DESC,wins DESC,matches DESC,lower(username) ASC)::int position FROM scores)
+      ), ranked AS (SELECT id,ROW_NUMBER() OVER(ORDER BY COALESCE(average_points_per_game,0) DESC,points DESC,wins DESC,matches DESC,lower(username) ASC)::int position FROM scores)
       SELECT position FROM ranked WHERE id=$1`,[user.id]),
       query(`WITH ranked AS (
-        SELECT ps.game_id,ps.user_id,ROW_NUMBER() OVER(PARTITION BY ps.game_id ORDER BY (ps.wins*3+ps.draws) DESC,GREATEST(100,100+ps.wins*10+ps.draws*5) DESC,ps.wins DESC,(ps.wins+ps.losses+ps.draws) DESC,lower(u.username) ASC)::int position
-        FROM player_stats ps JOIN users u ON u.id=ps.user_id WHERE u.username NOT LIKE 'closed\\_%'
+        SELECT ps.game_id,ps.user_id,ROW_NUMBER() OVER(PARTITION BY ps.game_id ORDER BY ((ps.wins*3.0+ps.draws)/NULLIF(ps.wins+ps.losses+ps.draws,0)) DESC,(ps.wins*3+ps.draws) DESC,ps.wins DESC,(ps.wins+ps.losses+ps.draws) DESC,lower(u.username) ASC)::int position
+        FROM player_stats ps JOIN users u ON u.id=ps.user_id WHERE u.username NOT LIKE 'closed\\_%' AND (ps.wins+ps.losses+ps.draws)>0
       ) SELECT game_id,position FROM ranked WHERE user_id=$1`,[user.id]),
       query(`SELECT m.id,m.event_id,e.title AS event_title,g.id AS game_id,g.name AS game_name,
           m.status,m.score_a,m.score_b,m.winner_id,m.player_a_id,m.player_b_id,m.resolved_at,
