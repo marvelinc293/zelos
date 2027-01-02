@@ -203,7 +203,7 @@ router.patch('/me', requireAuth, (req, res, next) => {
   try {
     const { username, display_name, avatar_url, favorite_game_ids, current_password, new_password } = req.body || {};
     if (req.file) return res.status(400).json({error:'Choose one of the six ZELOS avatars. Personal photo uploads are not allowed.'});
-    if (typeof avatar_url === 'string' && !/^\\/new-ui\\/avatars\\/avatar-[1-6]\\.svg$/.test(avatar_url.trim())) return res.status(400).json({error:'Choose one of the six ZELOS avatars.'});
+    if (typeof avatar_url === 'string' && !['/new-ui/avatars/avatar-1.svg','/new-ui/avatars/avatar-2.svg','/new-ui/avatars/avatar-3.svg','/new-ui/avatars/avatar-4.svg','/new-ui/avatars/avatar-5.svg','/new-ui/avatars/avatar-6.svg'].includes(avatar_url.trim())) return res.status(400).json({error:'Choose one of the six ZELOS avatars.'});
     const cleanUsername = username === undefined ? null : String(username).trim();
     const cleanName = display_name === undefined ? null : String(display_name).trim();
     if (cleanUsername !== null && !/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername))
