@@ -1,5 +1,5 @@
-const CACHE_NAME = 'zelos-pwa-v14';
-const STATIC_ASSETS = ['/', '/index.html'];
+const CACHE_NAME = 'zelos-pwa-v15';
+const STATIC_ASSETS = [];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS)).catch(() => undefined));
@@ -16,20 +16,10 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return;
 
-  // HTML must be network-first so users do not stay trapped on an old
-  // cached homepage after a deployment. Keep the last good page for offline use.
+  // Always request HTML from the server. Never fall back to a cached legacy
+  // homepage: that can make the retired interface reappear after a deploy.
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request).then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => undefined);
-        }
-        return response;
-      }).catch(() =>
-        caches.match(event.request).then(cached => cached || caches.match('/'))
-      )
-    );
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
     return;
   }
 
