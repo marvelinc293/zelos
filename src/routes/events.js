@@ -809,7 +809,7 @@ router.get('/:id', async (req, res) => {
                   ORDER BY submitted_by, created_at DESC
                 ) latest
               ), '[]'::jsonb) AS result_submissions
-       FROM matches m WHERE m.event_id = $1 ORDER BY m.round_number ASC, m.match_order ASC`,
+       FROM matches m LEFT JOIN users ua ON ua.id=m.player_a_id LEFT JOIN users ub ON ub.id=m.player_b_id WHERE m.event_id = $1 ORDER BY m.round_number ASC, m.match_order ASC`,
       [ev.id]
     );
 
