@@ -205,3 +205,31 @@ html[data-theme="light"] .menu-btn span{background:#21182f!important;opacity:1!i
 .tournament-card-actions .join-card-btn{background:#6e48c5;border-color:#9a7bdf;color:#fff}
 #spectateBtn{display:inline-flex;align-items:center;gap:7px}
 #spectateBtn svg{width:19px;height:19px;flex:none}
+
+/* Desktop navigation remains accessible through the menu drawer at every width. */
+.topbar .menu-btn{display:block!important;flex:0 0 auto;width:38px;height:38px;border-radius:10px;position:relative;z-index:12;background:#eee7f8;border:1px solid #c9b8df;color:#21182f;padding:6px}
+.topbar .menu-btn span{background:#21182f!important}
+@media(min-width:761px){.topbar{gap:18px}.topbar .menu-btn{display:grid!important;align-content:center;justify-content:center}.desktop-nav{display:flex!important}}
+.promoted-carousel{margin:18px 0 8px}
+.promoted-slide{position:relative;isolation:isolate;min-height:190px;border:1px solid #6fbd8b;border-radius:18px;overflow:hidden;background:linear-gradient(110deg,#172b24,#24143e 70%);display:flex;align-items:center;padding:26px 30px;box-shadow:0 15px 45px #0004;animation:promoted-enter .35s ease-out}
+.promoted-slide-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.38;z-index:-2}
+.promoted-slide-shade{position:absolute;inset:0;background:linear-gradient(90deg,#101b18f2,#151022d9 70%,#15102255);z-index:-1}
+.promoted-top-label{position:absolute;right:15px;top:14px;background:#16a34a;color:#fff;border:1px solid #86efac;padding:7px 12px;border-radius:7px;font-size:10px;font-weight:900;letter-spacing:1.2px;box-shadow:0 4px 18px #16a34a55}
+.promoted-slide-copy{max-width:760px}.promoted-slide-copy h2{font:800 clamp(25px,4vw,39px)/1.05 'Barlow Condensed';margin:8px 0}.promoted-slide-copy p{color:#d7d0e5;font-size:12px}.promoted-view-btn{margin-top:7px}.promoted-dots{position:absolute;right:20px;bottom:17px;display:flex;gap:6px}.promoted-dots button{width:7px;height:7px;padding:0;border:0;border-radius:99px;background:#ffffff65}.promoted-dots button.active{width:22px;background:#86efac}
+@keyframes promoted-enter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:none}}
+.outcome-highlight{display:inline-block;padding:1px 6px;border-radius:5px;font-weight:800;line-height:1.45;white-space:nowrap}
+.outcome-win{background:#14532d;color:#bbf7d0!important}.outcome-loss{background:#7f1d1d;color:#fecaca!important}.outcome-draw{background:#4b5563;color:#f3f4f6!important}.outcome-achievement{background:#581c87;color:#f3e8ff!important}
+.frame-store-card{position:relative;overflow:hidden}
+.frame-store-card .cosmetic-icon{position:relative;isolation:isolate}
+.frame-store-feather .cosmetic-icon{border:3px solid #e8c778;border-radius:13px;box-shadow:0 0 0 3px #714a1f,0 0 20px #e8c77855}
+.frame-store-feather .cosmetic-icon:before,.frame-store-feather .cosmetic-icon:after{content:'❧';position:absolute;top:-8px;color:#f5d995;font-size:37px;line-height:1;text-shadow:0 2px 5px #000;z-index:2}
+.frame-store-feather .cosmetic-icon:before{left:-13px;transform:rotate(-42deg)}.frame-store-feather .cosmetic-icon:after{right:-13px;transform:scaleX(-1) rotate(-42deg)}
+.frame-store-orbit .cosmetic-icon{border:3px solid #8c77ff;border-radius:50%;box-shadow:0 0 0 3px #34206e,0 0 18px #9a6bff88;animation:frame-orbit-glow 2.2s ease-in-out infinite alternate}
+.frame-store-orbit .cosmetic-icon:after{content:'';position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff,#8de8ff 45%,#5267ed);box-shadow:0 0 12px #8de8ff;left:50%;top:50%;transform-origin:-31px -25px;animation:frame-ball-roll 2.5s linear infinite}
+.frame-store-legendary .cosmetic-icon{border:3px double #e9c7ff;border-radius:16px;box-shadow:0 0 0 3px #7135a0,0 0 24px #d28aff88;animation:frame-legendary-pulse 1.8s ease-in-out infinite}
+.frame-store-legendary .cosmetic-icon:after{content:'✦';position:absolute;right:-8px;top:-10px;color:#f1d5ff;text-shadow:0 0 9px #d28aff;animation:frame-legendary-wave 1.2s ease-in-out infinite alternate}
+@keyframes frame-orbit-glow{from{filter:brightness(.9)}to{filter:brightness(1.25)}}
+@keyframes frame-ball-roll{from{transform:rotate(0deg) translateX(31px) rotate(0deg)}to{transform:rotate(360deg) translateX(31px) rotate(-360deg)}}
+@keyframes frame-legendary-pulse{0%,100%{box-shadow:0 0 0 3px #7135a0,0 0 14px #d28aff55}50%{box-shadow:0 0 0 4px #a64dd8,0 0 29px #d28affaa}}
+@keyframes frame-legendary-wave{from{transform:rotate(-18deg) translateY(2px)}to{transform:rotate(18deg) translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.frame-store-orbit .cosmetic-icon,.frame-store-orbit .cosmetic-icon:after,.frame-store-legendary .cosmetic-icon,.frame-store-legendary .cosmetic-icon:after,.promoted-slide{animation:none!important}}
