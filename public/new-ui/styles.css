@@ -255,3 +255,6 @@ html[data-theme="light"] .menu-btn span{background:#21182f!important;opacity:1!i
 
 /* Keep the tournament entry action immediately beside the registration count. */
 .registration-join-action{display:flex;align-items:center;justify-content:stretch;padding:12px 0 5px}.registration-join-action .join-btn{display:block;width:100%;min-height:48px;font-size:14px;font-weight:900;letter-spacing:.35px}
+
+/* Tournament spectating and profile cosmetics */
+.tournament-spectate-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,rgba(123,92,246,.12),rgba(35,193,210,.06))}.tournament-spectate-actions button{min-height:48px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px}.profile-photo-purchase{display:grid;gap:10px;margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:14px;background:rgba(120,100,180,.08)}.profile-background-swatch{width:82px;min-width:82px;height:56px;border-radius:10px;border:1px solid var(--line)}.profile-background-card{display:flex;align-items:center;gap:12px}.profile-background-card .cosmetic-copy{flex:1;min-width:0}@media(max-width:680px){.tournament-spectate-actions{grid-template-columns:1fr}.tournament-spectate-actions button{width:100%}}
