@@ -118,7 +118,7 @@ function applyOutcomeHighlights(root=document.body){
  const pattern=/\\b(wins?|winning|win\\s*rate|loss(?:es)?|lose|losing|draws?|troph(?:y|ies)|champions?)\\b/gi;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(node){
   const p=node.parentElement;if(!p||p.closest('.outcome-highlight,script,style,textarea,input,select,option,svg'))return NodeFilter.FILTER_REJECT;
-  return pattern.test(node.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
+  pattern.lastIndex=0;return pattern.test(node.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
  }});
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
  nodes.forEach(node=>{pattern.lastIndex=0;const value=node.nodeValue,frag=document.createDocumentFragment();let last=0,match;
