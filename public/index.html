@@ -2201,7 +2201,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       // Bound every API request, including signed-in account calls and background refreshes.
       // A stalled endpoint must not leave homepage initialization or controls waiting forever.
       const requestController = options.signal ? null : new AbortController();
-      const requestTimer = requestController ? window.setTimeout(() => requestController.abort(), 12000) : null;
+      const requestTimer = requestController ? window.setTimeout(() => requestController.abort(), 30000) : null;
       try {
         const res = await fetch(url, { ...options, signal: options.signal || requestController.signal, headers });
         const data = await res.json().catch(() => ({}));
@@ -2944,6 +2944,8 @@ installGameImageFallbacks(document);
         state.token = res.token;
         state.user = res.user;
         localStorage.setItem('zelos_token', res.token);
+        const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+        if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) { window.location.assign(returnTo); return; }
         const signedInButton = document.getElementById('authBtn');
         if (signedInButton) signedInButton.innerHTML = '<img src="' + safeText(res.user.avatar_url || '/default-avatar.svg') + '" alt=""> ' + safeText(res.user.username || 'My profile');
         notify(`Signed in as ${res.user.username}`);
