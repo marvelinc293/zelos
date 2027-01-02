@@ -867,7 +867,7 @@ router.post('/:id/entry-checkout', requireAuth, async (req,res) => {
     const pending=await query("INSERT INTO ledger_transactions (amount,gateway_fee,reference_type,reference_id,gateway_tx_id,status,metadata) VALUES ($1,0,'event_entry',$2,$3,'pending',$4::jsonb) RETURNING id,amount,status,created_at",[amount,ev.id,reference,JSON.stringify(metadata)]);
     try {
       const appUrl=process.env.APP_URL||process.env.APP_ORIGIN||'https://zelos-platform-rebuild.onrender.com';
-      const intent=await paymentGateway.createPaymentIntent({amount,currency:'NGN',email:ev.email,callbackUrl:appUrl+'/?event_payment_reference='+encodeURIComponent(reference),reference,metadata:{transaction_id:pending.rows[0].id,event_id:ev.id,user_id:req.user.id,purpose:'event_entry',expected_total_ngn:feeQuote.total}});
+      const intent=await paymentGateway.createPaymentIntent({amount,currency:'NGN',email:ev.email,callbackUrl:appUrl+'/new-ui/?event_payment_reference='+encodeURIComponent(reference),reference,metadata:{transaction_id:pending.rows[0].id,event_id:ev.id,user_id:req.user.id,purpose:'event_entry',expected_total_ngn:feeQuote.total}});
       return res.status(201).json({transaction:pending.rows[0],gateway_intent:intent,amount_ngn:amount,processing_fee_ngn:feeQuote.fee,total_ngn:feeQuote.total});
     } catch(error) { await query("UPDATE ledger_transactions SET status='failed' WHERE id=$1",[pending.rows[0].id]); throw error; }
   } catch(err) { return res.status(400).json({error:err.message||'Could not initialize Flutterwave checkout.'}); }
