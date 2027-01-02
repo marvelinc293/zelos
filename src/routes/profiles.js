@@ -31,7 +31,7 @@ router.get('/:username', async (req, res) => {
               ROUND((ps.wins * 3.0 + ps.draws) / NULLIF(ps.wins + ps.losses + ps.draws,0),2) AS average_points_per_game,
               ps.elo_rating
        FROM player_stats ps LEFT JOIN games g ON g.id=ps.game_id
-       WHERE ps.user_id=$1 ORDER BY average_points_per_game DESC NULLS LAST,ps.elo_rating DESC`,
+       WHERE ps.user_id=$1 ORDER BY average_points_per_game DESC NULLS LAST,GREATEST(100,100+ps.wins*10+ps.draws*5) DESC`,
       [user.id]
     );
     const overallRes = await query(
