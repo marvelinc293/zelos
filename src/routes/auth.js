@@ -16,6 +16,7 @@ const makePlayerId = () => `ZLS-${crypto.randomBytes(4).toString('hex').toUpperC
 router.post('/register', (req, res, next) => {
   singleImageUpload(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message });
+    if (req.file) return res.status(400).json({ error: 'Choose one of the six ZELOS avatars. Personal photo uploads are not allowed.' });
     return next();
   });
 }, async (req, res) => {
@@ -49,9 +50,7 @@ router.post('/register', (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
     const verificationCode = String(crypto.randomInt(100000, 1000000));
     const tokenHash = hashToken(`${cleanEmail}:${verificationCode}`);
-    const avatarUrl = req.file
-      ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
-      : null;
+    const avatarUrl = null;
 
     const user = await withTransaction(async (client) => {
       const games = await client.query(
