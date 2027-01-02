@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { attachUploadHash, singleImageUpload } from '../middleware/upload.js';
@@ -9,6 +10,7 @@ import {
 } from '../lib/rules.js';
 import { computeLeagueStandings, generateKnockoutBracket, generateLeagueFixtures } from '../lib/bracket.js';
 import { createNotification, deliverPush } from '../lib/notifications.js';
+import { paymentGateway } from '../adapters/paymentGateway.js';
 
 const router = express.Router();
 
@@ -816,6 +818,92 @@ router.get('/:id', async (req, res) => {
     return res.status(500).json({ error: 'Failed to load event.', detail: err.message });
   }
 });
+
+
+router.post('/:id/entry-quote', requireAuth, async (req,res) => {
+  try {
+    const event=await query("SELECT id,reward_type,entry_fee,entry_zp_fee,status,max_players,(SELECT COUNT(*) FROM event_registrations r WHERE r.event_id=events.id AND r.status='registered')::int AS registered_count FROM events WHERE id=$1",[req.params.id]);
+    const ev=event.rows[0];
+    if(!ev) return res.status(404).json({error:'Tournament not found.'});
+    if(ev.reward_type!=='monetary') return res.status(400).json({error:'This tournament does not require cash checkout.'});
+    if(ev.status!=='open'||Number(ev.registered_count)>=Number(ev.max_players)) return res.status(409).json({error:'Registration is closed or the tournament is full.'});
+    if(req.body?.no_refund_ack!==true) return res.status(400).json({error:'Please acknowledge the monetary entry no-refund policy.'});
+    if(!String(req.body?.team_name||'').trim()||String(req.body.team_name).length>64) return res.status(400).json({error:'Enter a valid team name.'});
+    if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(req.body?.team_logo_url||''))) return res.status(400).json({error:'Upload a valid PNG, JPG or WEBP team logo.'});
+    if(String(req.body.team_logo_url).length>2800000) return res.status(413).json({error:'Team logo is too large. Choose an image under 2 MB.'});
+    if(!paymentGateway.isConfigured()) return res.status(503).json({error:'Flutterwave test credentials are not configured. Checkout is not available yet.'});
+    const amount=Number(ev.entry_fee);
+    if(!Number.isSafeInteger(amount)||amount<=0) return res.status(400).json({error:'This tournament has an invalid cash entry fee.'});
+    const quote=await paymentGateway.quoteTransactionFee(amount,'NGN');
+    return res.json({provider:'flutterwave',amount_ngn:amount,processing_fee_ngn:quote.fee,total_ngn:quote.total,entry_zp_fee:Number(ev.entry_zp_fee||0),currency:'NGN'});
+  } catch(err) { return res.status(400).json({error:err.message||'Could not prepare tournament checkout.'}); }
+});
+
+router.post('/:id/entry-checkout', requireAuth, async (req,res) => {
+  try {
+    const body=req.body||{};
+    if(body.no_refund_ack!==true) return res.status(400).json({error:'Please acknowledge the monetary entry no-refund policy.'});
+    const eventRes=await query("SELECT e.*,u.email FROM events e JOIN users u ON u.id=$2 WHERE e.id=$1",[req.params.id,req.user.id]);
+    const ev=eventRes.rows[0];
+    if(!ev) return res.status(404).json({error:'Tournament or account not found.'});
+    if(ev.reward_type!=='monetary'||ev.status!=='open') return res.status(409).json({error:'This monetary tournament is not open for registration.'});
+    const teamName=String(body.team_name||'').trim(),teamLogo=String(body.team_logo_url||''),whatsapp=String(body.whatsapp_number||'').trim();
+    if(!teamName||teamName.length>64) return res.status(400).json({error:'Enter a valid team name.'});
+    if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(teamLogo)||teamLogo.length>2800000) return res.status(400).json({error:'Upload a valid team logo under 2 MB.'});
+    if(whatsapp&&!/^\+?[0-9][0-9\s().-]{6,24}$/.test(whatsapp)) return res.status(400).json({error:'Enter a valid WhatsApp number.'});
+    if(!ev.email) return res.status(400).json({error:'A valid account email is required for checkout.'});
+    if(!paymentGateway.isConfigured()) return res.status(503).json({error:'Flutterwave test credentials must be configured securely before checkout.'});
+    const already=await query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2 AND status='registered'",[ev.id,req.user.id]);
+    if(already.rows.length) return res.status(409).json({error:'You are already registered for this tournament.'});
+    const amount=Number(ev.entry_fee);
+    if(!Number.isSafeInteger(amount)||amount<=0) return res.status(400).json({error:'Invalid monetary entry fee.'});
+    const feeQuote=await paymentGateway.quoteTransactionFee(amount,'NGN');
+    const reference='zelos_event_'+crypto.randomUUID().replaceAll('-','');
+    const metadata={event_id:ev.id,user_id:req.user.id,team_name:teamName,team_logo_url:teamLogo,whatsapp_number:whatsapp,no_refund_ack:true,expected_total_ngn:feeQuote.total,quoted_fee_ngn:feeQuote.fee,currency:'NGN'};
+    const pending=await query("INSERT INTO ledger_transactions (amount,gateway_fee,reference_type,reference_id,gateway_tx_id,status,metadata) VALUES ($1,0,'event_entry',$2,$3,'pending',$4::jsonb) RETURNING id,amount,status,created_at",[amount,ev.id,reference,JSON.stringify(metadata)]);
+    try {
+      const appUrl=process.env.APP_URL||process.env.APP_ORIGIN||'https://zelos-platform-rebuild.onrender.com';
+      const intent=await paymentGateway.createPaymentIntent({amount,currency:'NGN',email:ev.email,callbackUrl:appUrl+'/?event_payment_reference='+encodeURIComponent(reference),reference,metadata:{transaction_id:pending.rows[0].id,event_id:ev.id,user_id:req.user.id,purpose:'event_entry',expected_total_ngn:feeQuote.total}});
+      return res.status(201).json({transaction:pending.rows[0],gateway_intent:intent,amount_ngn:amount,processing_fee_ngn:feeQuote.fee,total_ngn:feeQuote.total});
+    } catch(error) { await query("UPDATE ledger_transactions SET status='failed' WHERE id=$1",[pending.rows[0].id]); throw error; }
+  } catch(err) { return res.status(400).json({error:err.message||'Could not initialize Flutterwave checkout.'}); }
+});
+
+export async function settleEventEntryPayment(reference,verified) {
+  if(!verified||verified.status!=='successful'||verified.currency!=='NGN'||verified.tx_ref!==reference) throw new Error('PAYMENT_NOT_SUCCESSFUL');
+  const result=await withTransaction(async client=>{
+    const found=await client.query("SELECT * FROM ledger_transactions WHERE gateway_tx_id=$1 AND reference_type='event_entry' FOR UPDATE",[reference]);
+    const tx=found.rows[0]; if(!tx) throw new Error('TX_NOT_FOUND');
+    if(tx.status==='confirmed') return {alreadyProcessed:true,eventId:tx.reference_id,userId:tx.metadata?.user_id};
+    const amount=Number(tx.amount),charged=Number(verified.charged_amount),expected=Number(tx.metadata?.expected_total_ngn);
+    if(!Number.isSafeInteger(charged)||!Number.isSafeInteger(expected)||Number(verified.amount)!==amount||charged!==expected||charged<amount) throw new Error('PAYMENT_FEE_NOT_PASSED');
+    const userId=tx.metadata?.user_id,eventId=tx.reference_id;
+    const evRes=await client.query('SELECT * FROM events WHERE id=$1 FOR UPDATE',[eventId]); const ev=evRes.rows[0];
+    if(!ev||ev.reward_type!=='monetary') throw new Error('EVENT_NOT_FOUND');
+    if(ev.status!=='open') throw new Error('NOT_OPEN');
+    const count=await client.query("SELECT COUNT(*)::int AS total FROM event_registrations WHERE event_id=$1 AND status='registered'",[eventId]);
+    if(Number(count.rows[0]?.total||0)>=Number(ev.max_players)) throw new Error('FULL');
+    const existing=await client.query("SELECT 1 FROM event_registrations WHERE event_id=$1 AND user_id=$2 AND status='registered'",[eventId,userId]);
+    if(existing.rows.length) throw new Error('ALREADY_REGISTERED');
+    const zpFee=Number(ev.entry_zp_fee||0);
+    if(zpFee>0){
+      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[userId]);
+      const balance=await client.query('SELECT COALESCE(SUM(delta),0)::int AS balance FROM points_transactions WHERE user_id=$1',[userId]);
+      if(Number(balance.rows[0]?.balance||0)<zpFee) throw new Error('INSUFFICIENT_ENTRY_ZP');
+      await client.query('INSERT INTO points_transactions (user_id,event_id,delta,reason) VALUES ($1,$2,$3,$4)',[userId,eventId,-zpFee,'Monetary tournament entry: '+zpFee+' ZP']);
+    }
+    const inserted=await client.query("INSERT INTO event_registrations (event_id,user_id,status,team_name,team_logo_url) VALUES ($1,$2,'registered',$3,$4) RETURNING id",[eventId,userId,tx.metadata.team_name,tx.metadata.team_logo_url]);
+    if(tx.metadata.whatsapp_number) await client.query('UPDATE users SET whatsapp_number=$1,updated_at=NOW() WHERE id=$2',[tx.metadata.whatsapp_number,userId]);
+    const escrow=await client.query("SELECT id FROM ledger_accounts WHERE event_id=$1 AND account_type='prize_escrow' AND currency='NGN' FOR UPDATE",[eventId]);
+    let escrowId=escrow.rows[0]?.id;
+    if(!escrowId){const created=await client.query("INSERT INTO ledger_accounts (event_id,account_type,currency,balance) VALUES ($1,'prize_escrow','NGN',0) RETURNING id",[eventId]);escrowId=created.rows[0].id;}
+    await client.query('UPDATE ledger_accounts SET balance=balance+$1,updated_at=NOW() WHERE id=$2',[amount,escrowId]);
+    await client.query("UPDATE ledger_transactions SET status='confirmed',gateway_fee=$2,credit_account_id=$3,metadata=COALESCE(metadata,'{}'::jsonb)||$4::jsonb WHERE id=$1",[tx.id,charged-amount,escrowId,JSON.stringify({customer_total_ngn:charged,flutterwave_fee_ngn:charged-amount,registration_id:inserted.rows[0].id})]);
+    return {alreadyProcessed:false,eventId,userId};
+  });
+  if(!result.alreadyProcessed) await ensureCapacityStarted(result.eventId).catch(err=>console.error('Paid event capacity start failed:',err.message));
+  return result;
+}
 
 router.post('/:id/register', requireAuth, (req, res, next) => {
   singleImageUpload(req, res, err => err ? res.status(400).json({error:err.message}) : next());
