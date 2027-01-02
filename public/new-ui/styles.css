@@ -126,3 +126,17 @@ html[data-theme="light"] .scrim.show{background:#17102599!important}
 
 .streaming-live-notice{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);width:min(94vw,560px);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:#8b1730;color:#fff;border:2px solid #ff9aaa;box-shadow:0 12px 38px #0008;font-size:12px;font-weight:900}
 .streaming-live-notice[hidden]{display:none}.streaming-live-notice button{border:1px solid #fff8;background:#fff;color:#74142a;border-radius:9px;padding:9px 12px;font-weight:900;white-space:nowrap}
+
+/* Light-theme navigation contrast and joined match-outcome chart */
+html[data-theme="light"] .menu-btn{color:#21182f!important;background:#eee7f8!important;border:1px solid #c9b8df!important;box-shadow:0 1px 3px #21182f18!important}
+html[data-theme="light"] .menu-btn span{background:#21182f!important;opacity:1!important}
+.own-chart-joined{display:grid;gap:10px;padding:14px 4px 4px;min-width:0}
+.own-chart-scale{display:flex;justify-content:space-between;color:var(--muted);font-size:9px;padding:0 1px}
+.own-chart-stack{height:30px;display:flex;align-items:stretch;overflow:hidden;border-radius:8px;background:var(--panel2);border:1px solid var(--line);box-shadow:inset 0 1px 2px #0002}
+.own-chart-stack>span{display:block;min-width:0;height:100%;transition:width .25s ease}
+.own-chart-stack .win{background:#16a36a}.own-chart-stack .loss{background:#dc3545}.own-chart-stack .draw{background:#9299a5}
+.own-chart-legend{display:flex;justify-content:flex-start;gap:10px 18px;flex-wrap:wrap;margin-top:3px}
+.own-chart-legend span{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:10px}
+.own-chart-legend i{width:9px;height:9px;flex:0 0 9px;border-radius:2px}
+.own-chart-legend .win{background:#16a36a}.own-chart-legend .loss{background:#dc3545}.own-chart-legend .draw{background:#9299a5}
+.own-chart-legend b{color:var(--text);font-weight:850}
