@@ -221,6 +221,10 @@ const STORE_ITEMS = [
   { key: 'pet-eagle', name: 'Sky Hunter Eagle', price: 30, kind: 'pet' },
   { key: 'pet-snake', name: 'Emerald Snake', price: 25, kind: 'pet' },
   { key: 'pet-lion', name: 'Royal Lion', price: 30, kind: 'pet' },
+  { key: 'profile-bg-obsidian', name: 'Obsidian Arena Profile Background', price: 15, kind: 'background', background: 'radial-gradient(ellipse at 80% 10%,#45316c 0%,#171326 42%,#090b13 100%)' },
+  { key: 'profile-bg-neon', name: 'Neon Circuit Profile Background', price: 20, kind: 'background', background: 'linear-gradient(125deg,#071d2b 0%,#102d3d 48%,#35104b 100%)' },
+  { key: 'profile-bg-champion', name: 'Champion Gold Profile Background', price: 30, kind: 'background', background: 'radial-gradient(ellipse at 85% 0%,#74521a 0%,#292015 42%,#101014 100%)' },
+  { key: 'profile-image-upload', name: 'Personal Profile Photo Upload', price: 20, kind: 'entitlement' },
 ];
 
 router.get('/store/items', requireAuth, async (req, res) => {
@@ -259,7 +263,7 @@ router.post('/store/purchase', requireAuth, async (req, res) => {
       await client.query('INSERT INTO points_transactions (user_id, delta, reason) VALUES ($1, $2, $3)', [req.user.id, -item.price, 'Store purchase: ' + item.name]);
       await client.query('INSERT INTO user_cosmetics (user_id, cosmetic_key) VALUES ($1, $2)', [req.user.id, item.key]);
       if (item.kind === 'colour') await client.query('UPDATE users SET username_color = $1, updated_at = NOW() WHERE id = $2', [item.color, req.user.id]);
-      if (['frame','pet','shape'].includes(item.kind)) {
+      if (['frame','pet','shape','background'].includes(item.kind)) {
         await client.query(
           'INSERT INTO user_equipped_cosmetics (user_id, cosmetic_kind, cosmetic_key) VALUES ($1,$2,$3) ON CONFLICT (user_id,cosmetic_kind) DO UPDATE SET cosmetic_key=EXCLUDED.cosmetic_key,equipped_at=NOW()',
           [req.user.id, item.kind, item.key]
@@ -287,7 +291,7 @@ router.post('/store/equip', requireAuth, async (req, res) => {
       await query("UPDATE users SET username_color = '#F3F5F9', updated_at = NOW() WHERE id = $1", [req.user.id]);
       return res.json({ ok: true, active_color: '#F3F5F9' });
     }
-    if (['frame','pet','shape'].includes(kind) && !itemKey) {
+    if (['frame','pet','shape','background'].includes(kind) && !itemKey) {
       await query('DELETE FROM user_equipped_cosmetics WHERE user_id = $1 AND cosmetic_kind = $2', [req.user.id, kind]);
       return res.json({ ok: true, cosmetic_kind: kind, equipped_key: null });
     }
