@@ -222,6 +222,29 @@ router.get('/me/dashboard', requireAuth, async (req,res) => {
   }
 });
 
+router.post('/me/avatar-upload', requireAuth, (req,res,next) => {
+  singleImageUpload(req,res,err => err ? res.status(400).json({error:err.message}) : next());
+}, async (req,res) => {
+  try {
+    if (!req.file?.buffer) return res.status(400).json({error:'Choose a PNG, JPEG or WEBP profile photo.'});
+    if (req.file.buffer.length > 2 * 1024 * 1024) return res.status(413).json({error:'Profile photos must be 2 MB or smaller.'});
+    const mime=String(req.file.mimetype||'').toLowerCase();
+    if (!['image/png','image/jpeg','image/webp'].includes(mime)) return res.status(400).json({error:'Only PNG, JPEG and WEBP profile photos are supported.'});
+    const result=await withTransaction(async client => {
+      const owned=await client.query("SELECT id FROM user_cosmetics WHERE user_id=$1 AND cosmetic_key='profile-image-upload' FOR UPDATE",[req.user.id]);
+      if (!owned.rows.length) return {locked:true};
+      const avatarUrl='data:'+mime+';base64,'+req.file.buffer.toString('base64');
+      await client.query('UPDATE users SET avatar_url=$1,updated_at=NOW() WHERE id=$2',[avatarUrl,req.user.id]);
+      return {avatar_url:avatarUrl};
+    });
+    if(result.locked) return res.status(403).json({error:'Purchase Personal Profile Photo Upload in the ZELOS Store for 20 ZP first.'});
+    return res.json({ok:true,avatar_url:result.avatar_url});
+  } catch(err) {
+    console.error('ZELOS profile photo upload failed:',err?.message||'Unknown error');
+    return res.status(500).json({error:'Could not save your profile photo.'});
+  }
+});
+
 router.patch('/me', requireAuth, (req, res, next) => {
   singleImageUpload(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message });
