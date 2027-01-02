@@ -350,7 +350,7 @@ router.post('/messages/:username', requireAuth, async (req, res) => {
     void deliverPush(message.recipient_id,{
       title:'New message from '+message.sender_display_name,
       body:body.slice(0,180),
-      url:'/?chat='+encodeURIComponent(message.sender_username),
+      url:'/new-ui/?chat='+encodeURIComponent(message.sender_username),
       tag:'chat-'+message.id
     }).catch(()=>null);
     return res.status(201).json({message:{
@@ -415,7 +415,7 @@ router.post('/calls/:username', requireAuth, async (req,res) => {
     const saved=await query("INSERT INTO direct_calls(id,caller_id,callee_id,call_type) VALUES($1,$2,$3,$4) RETURNING id,caller_id,callee_id,call_type,status,created_at",[id,req.user.id,peer.rows[0].id,callType]);
     const caller=await query('SELECT username,display_name FROM users WHERE id=$1',[req.user.id]);
     const callerName=caller.rows[0]?.display_name||caller.rows[0]?.username||'A ZELOS user';
-    void deliverPush(peer.rows[0].id,{title:(callType==='video'?'Incoming video call':'Incoming voice call'),body:callerName+' is calling you on ZELOS.',url:'/?chat='+encodeURIComponent(caller.rows[0]?.username||''),tag:'call-'+id,call_id:id,call_type:callType}).catch(()=>null);
+    void deliverPush(peer.rows[0].id,{title:(callType==='video'?'Incoming video call':'Incoming voice call'),body:callerName+' is calling you on ZELOS.',url:'/new-ui/?chat='+encodeURIComponent(caller.rows[0]?.username||''),tag:'call-'+id,call_id:id,call_type:callType}).catch(()=>null);
     return res.status(201).json({call:saved.rows[0],peer:peer.rows[0]});
   }catch(err){console.error('ZELOS call start failed:',err?.message||err);return res.status(500).json({error:'Could not start the call.'});}
 });
