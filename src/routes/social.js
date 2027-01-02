@@ -204,7 +204,7 @@ router.get('/leaderboards', async (req, res) => {
   try {
     const gameId = req.query.game_id ? Number.parseInt(req.query.game_id, 10) : null;
     const requestedLimit = Number.parseInt(req.query.limit, 10);
-    const limit = Math.min(Math.max(Number.isInteger(requestedLimit) ? requestedLimit : 50, 1), 50);
+    const limit = Math.min(Math.max(Number.isInteger(requestedLimit) ? requestedLimit : 50, 1), 5000);
     const requestedOffset = Number.parseInt(req.query.offset, 10);
     const offset = Math.min(Math.max(Number.isInteger(requestedOffset) ? requestedOffset : 0, 0), 100000);
     if (req.query.game_id && !Number.isInteger(gameId)) {
