@@ -29,8 +29,7 @@ app.use(cors());
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
-// Serve the rebuilt ZELOS interface at the main domain while preserving the former
-// complete application at /legacy for existing messaging, notifications and schedules.
+// Serve the rebuilt ZELOS interface as the only general application entry point.
 app.get('/', (_req, res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate').set('Pragma', 'no-cache').set('Expires', '0').redirect(302, '/new-ui/'));
 // Never let browsers or intermediary caches retain an old HTML shell across deploys.
 app.use((req, res, next) => {
@@ -41,7 +40,7 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.get('/legacy', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
+app.get('/legacy', (_req, res) => res.redirect(302, '/new-ui/'));
 app.use(express.static(publicDir));
 
 // Liveness: confirm the HTTP process is running without waiting on external services.
@@ -79,8 +78,13 @@ app.use('/api/assistant', assistantRoutes);
 app.use('/api/live-streams', liveStreamRoutes);
 app.use('/api/activity-codes', activityCodeRoutes);
 
-app.get('*', (_req, res) => {
-  return res.sendFile(path.join(publicDir, 'index.html'));
+app.get('*', (req, res) => {
+  // Keep the existing authentication screens available until their native
+  // replacements are completed; every other former-site URL returns to new UI.
+  if (['/signin', '/register', '/verify-email'].includes(req.path)) {
+    return res.sendFile(path.join(publicDir, 'index.html'));
+  }
+  return res.redirect(302, '/new-ui/');
 });
 
 app.use((err, _req, res, _next) => {
