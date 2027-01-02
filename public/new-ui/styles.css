@@ -172,3 +172,28 @@ html[data-theme="light"] .menu-btn span{background:#21182f!important;opacity:1!i
 .stream-custom-duration{display:grid;gap:7px;max-width:320px;color:var(--text);font-size:12px}
 .stream-custom-duration input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text)}
 @media(max-width:700px){.profile-identity-summary{border-left:0;border-top:1px solid var(--line);padding:14px 0 0}.profile-trend-heading{align-items:flex-start;flex-direction:column}.profile-account-actions .account-action-buttons{display:grid;grid-template-columns:1fr}}
+
+
+/* Message badges, direct-call controls and match spectator actions */
+.top-menu-unread{position:absolute;right:-7px;top:-7px;display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border:2px solid var(--panel,#100b24);border-radius:50%;background:#dc2626;color:#fff;font-size:10px;font-weight:950;line-height:1;z-index:5}
+.menu-btn{position:relative}
+.chat-peer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.chat-peer-copy{display:grid;gap:4px;min-width:0;flex:1}
+.chat-call-actions{display:flex;gap:7px;flex-wrap:wrap}
+.chat-call-actions button{font-size:11px;padding:9px 12px}
+.notification-page-actions{display:flex;gap:8px;flex-wrap:wrap}
+.call-overlay{position:fixed;z-index:1200;inset:auto 16px 16px auto;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;padding:16px;border:1px solid #8061bd;border-radius:18px;background:var(--panel,#171027);box-shadow:0 20px 70px #000b;display:grid;gap:12px;color:var(--text,#fff)}
+.call-overlay-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.call-overlay-head>div{display:grid;gap:4px}.call-overlay-head small{color:var(--muted)}
+.call-video-stage{position:relative;min-height:120px;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:#080610}
+#remoteCallVideo{width:100%;max-height:48vh;object-fit:contain}
+#localCallVideo{position:absolute;right:10px;bottom:10px;width:28%;max-height:140px;object-fit:cover;border:2px solid #fff;border-radius:10px;background:#20172d}
+.call-controls,.incoming-call-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.match-spectator-section{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+.match-spectator-section h3{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.match-spectator-section p{font-size:12px;color:var(--muted)}
+.match-spectator-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.match-spectator-card>div{display:grid;gap:4px}.match-spectator-card small{font-size:10px;color:var(--muted)}
+.match-spectator-card .view-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.match-spectator-card .view-btn svg{width:17px;height:17px}
+@media(max-width:600px){.call-overlay{inset:auto 8px 8px;width:calc(100vw - 16px)}.call-overlay-head{align-items:flex-start}.match-spectator-card{align-items:flex-start;flex-direction:column}}
