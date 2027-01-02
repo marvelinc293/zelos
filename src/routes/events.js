@@ -795,6 +795,7 @@ router.get('/:id', async (req, res) => {
     );
     const matchesRes = await query(
       `SELECT m.id, m.round_number, m.match_order, m.player_a_id, m.player_b_id,
+              ua.username AS player_a_username, ub.username AS player_b_username,
               m.score_a, m.score_b, m.winner_id, m.status, m.spectate_url, m.submission_deadline,
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object(
