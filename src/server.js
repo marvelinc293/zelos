@@ -31,7 +31,16 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 // Serve the rebuilt ZELOS interface at the main domain while preserving the former
 // complete application at /legacy for existing messaging, notifications and schedules.
-app.get('/', (_req, res) => res.redirect(302, '/new-ui/'));
+app.get('/', (_req, res) => res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate').set('Pragma', 'no-cache').set('Expires', '0').redirect(302, '/new-ui/'));
+// Never let browsers or intermediary caches retain an old HTML shell across deploys.
+app.use((req, res, next) => {
+  if (req.path === '/' || req.path.endsWith('.html')) {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+  }
+  next();
+});
 app.get('/legacy', (_req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.use(express.static(publicDir));
 
