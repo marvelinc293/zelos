@@ -9,7 +9,7 @@ const countryCurrencyAliases={'UK':'United Kingdom','USA':'United States','US':'
 async function loadLocalCurrency(country){
  const requested=String(country||'').trim()||(()=>{const m=String(navigator.language||'en-NG').match(/-([A-Z]{2})$/);return m?m[1]:'Nigeria'})();
  if(currencyLoadedFor===requested&&currencyRates[currentCurrencyCode])return;
- if(currencyLoadPromise)return currencyLoadPromise;
+ if(currencyLoadPromise){await currencyLoadPromise;if(currencyLoadedFor!==requested)return loadLocalCurrency(requested);return;}
  currencyLoadPromise=(async()=>{
   let currency='NGN';
   try{
