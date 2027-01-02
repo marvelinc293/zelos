@@ -493,7 +493,7 @@ router.get('/streams', async (req, res) => {
     if (!eventId) return res.status(400).json({ error: 'event_id is required.' });
     const rows = await query(
       `SELECT s.id, s.event_id, s.match_id, s.provider, s.stream_url, s.title, s.is_live,
-              s.created_at, u.username AS streamer_username
+              s.created_at, u.username AS streamer_username, m.round_number, m.match_order, m.status AS match_status
        FROM event_streams s JOIN users u ON u.id = s.owner_id
        JOIN events e ON e.id = s.event_id
        WHERE s.event_id = $1 AND s.is_live = TRUE AND e.visibility = 'public'
