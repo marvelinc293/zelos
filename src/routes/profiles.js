@@ -202,7 +202,9 @@ router.patch('/me', requireAuth, (req, res, next) => {
 }, async (req, res) => {
   try {
     const { username, display_name, avatar_url, favorite_game_ids, current_password, new_password } = req.body || {};
-    const uploadedAvatar = req.file ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}` : null;
+    if (req.file) return res.status(400).json({error:'Choose one of the six ZELOS avatars. Personal photo uploads are not allowed.'});
+    const allowedAvatars = ['/new-ui/avatars/avatar-1.svg','/new-ui/avatars/avatar-2.svg','/new-ui/avatars/avatar-3.svg','/new-ui/avatars/avatar-4.svg','/new-ui/avatars/avatar-5.svg','/new-ui/avatars/avatar-6.svg'];
+    if (typeof avatar_url === 'string' && !allowedAvatars.includes(avatar_url.trim())) return res.status(400).json({error:'Choose one of the six ZELOS avatars.'});
     const cleanUsername = username === undefined ? null : String(username).trim();
     const cleanName = display_name === undefined ? null : String(display_name).trim();
     if (cleanUsername !== null && !/^[A-Za-z0-9_]{3,32}$/.test(cleanUsername))
@@ -234,8 +236,7 @@ router.patch('/me', requireAuth, (req, res, next) => {
       const updates=[],params=[];
       if (cleanUsername !== null) { params.push(cleanUsername); updates.push('username=$'+params.length); }
       if (cleanName !== null) { params.push(cleanName); updates.push('display_name=$'+params.length); }
-      if (uploadedAvatar) { params.push(uploadedAvatar); updates.push('avatar_url=$'+params.length); }
-      else if (typeof avatar_url === 'string') { params.push(avatar_url.trim()||null); updates.push('avatar_url=$'+params.length); }
+      if (typeof avatar_url === 'string') { params.push(avatar_url.trim()); updates.push('avatar_url=$'+params.length); }
       if (passwordHash) { params.push(passwordHash); updates.push('password_hash=$'+params.length); }
       if (updates.length) {
         params.push(req.user.id);
