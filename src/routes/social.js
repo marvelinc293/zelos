@@ -214,7 +214,7 @@ router.get('/leaderboards', async (req, res) => {
     // Return one small page for the selected ranking only. The previous endpoint
     // calculated both overall and game rankings on every request and allowed
     // 50,000 rows, even though the homepage requested it during every startup.
-    const gameFilter = gameId ? 'AND ps.game_id = $1' : '';
+    const gameFilter = gameId ? 'AND ps.game_id = $1 AND (ps.wins + ps.losses + ps.draws) > 0' : '';
     const limitParam = gameId ? '$2' : '$1';
     const offsetParam = gameId ? '$3' : '$2';
     const params = gameId ? [gameId, limit + 1, offset] : [limit + 1, offset];
@@ -226,21 +226,21 @@ router.get('/leaderboards', async (req, res) => {
                 COALESCE(SUM(ps.draws),0)::int AS draws,
                 (COALESCE(SUM(ps.wins),0) * 3 + COALESCE(SUM(ps.draws),0))::int AS points,
                 (COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0))::int AS matches,
-                ROUND((COALESCE(SUM(ps.wins),0) * 3.0 + COALESCE(SUM(ps.draws),0)) /
-                  NULLIF(COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0),0), 2) AS average_points_per_game,
+                COALESCE(ROUND((COALESCE(SUM(ps.wins),0) * 3.0 + COALESCE(SUM(ps.draws),0)) /
+                  NULLIF(COALESCE(SUM(ps.wins),0) + COALESCE(SUM(ps.losses),0) + COALESCE(SUM(ps.draws),0),0), 2),0) AS average_points_per_game,
                 GREATEST(100, 100 + COALESCE(SUM(ps.wins),0) * 10 + COALESCE(SUM(ps.draws),0) * 5)::int AS elo_rating
          FROM users u
          LEFT JOIN player_stats ps ON ps.user_id = u.id ${gameFilter}
          WHERE u.username NOT LIKE 'closed\\_%'
          GROUP BY u.id, u.username, u.display_name, u.avatar_url, u.username_color
-         ORDER BY points DESC, elo_rating DESC, wins DESC, matches DESC, lower(u.username) ASC
+         ORDER BY average_points_per_game DESC, points DESC, wins DESC, matches DESC, lower(u.username) ASC
          LIMIT ${limitParam} OFFSET ${offsetParam}
        )
        SELECT ranked.*,
               COALESCE((SELECT jsonb_object_agg(uc.cosmetic_kind,uc.cosmetic_key)
                         FROM user_equipped_cosmetics uc WHERE uc.user_id=ranked.id),'{}'::jsonb) AS equipped_cosmetics
        FROM ranked
-       ORDER BY ranked.points DESC, ranked.elo_rating DESC, ranked.wins DESC,
+       ORDER BY ranked.average_points_per_game DESC, ranked.points DESC, ranked.wins DESC,
                 ranked.matches DESC, lower(ranked.username) ASC`,
       params
     );
