@@ -185,6 +185,7 @@ router.get('/', async (req, res) => {
               (SELECT es.title FROM event_streams es WHERE es.event_id=e.id AND es.is_live=TRUE ORDER BY es.updated_at DESC LIMIT 1) AS live_stream_title,
               u.username AS host_username,
               (SELECT COUNT(*)::int FROM event_registrations er WHERE er.event_id = e.id AND er.status = 'registered') AS registered_count,
+              (SELECT COUNT(*)::int FROM event_spectators sp WHERE sp.event_id = e.id) AS spectator_count,
               (e.entry_fee * (SELECT COUNT(*) FROM event_registrations er2 WHERE er2.event_id=e.id AND er2.status='registered')) AS estimated_income
        FROM events e
        JOIN games g ON g.id = e.game_id
@@ -749,6 +750,7 @@ router.get('/:id', async (req, res) => {
               e.image_url, e.max_players, e.entry_fee, e.entry_zp_fee, e.reward_type, e.guaranteed_prize_pool,
               e.escrow_funded, e.registration_deadline, e.starts_at, e.ends_at, e.actual_started_at, e.completed_at,
               e.status, e.replay_saving_enabled, e.replay_price, e.is_featured, e.tier_rank,
+              (SELECT COUNT(*)::int FROM event_spectators sp WHERE sp.event_id=e.id) AS spectator_count,
               e.rules_text, e.round_submission_deadlines, e.prize_mode, e.prize_details, e.prize_total,
               g.name AS game_name, g.default_match_format, g.required_player_id_label,
               u.username AS host_username,
