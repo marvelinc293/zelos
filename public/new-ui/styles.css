@@ -22,3 +22,6 @@ html[data-theme="light"] body{color:#211a30}html[data-theme="light"] .t-card,htm
 /* Mobile game catalogue uses full-width artwork cards to prevent cropped two-column thumbnails. */
 @media(max-width:600px){.game-grid{grid-template-columns:minmax(0,1fr)!important}.game-card{width:100%;min-width:0}.game-card-cover{height:clamp(150px,48vw,220px)}.game-card-cover>img:first-child{object-fit:cover;object-position:center}.game-card-body{padding:23px 14px 14px}.game-card-body h3{font-size:15px}.game-host-button{font-size:11px;padding:11px}}
 .join-btn,.detail-actions .join-btn{background:linear-gradient(135deg,#16a34a,#087b3c)!important;border:1px solid #39d477!important;color:#fff!important;box-shadow:0 7px 22px #16a34a35!important}
+
+/* Mobile catalogue cards span the viewport; preserve the existing thumbnail height. */
+@media(max-width:600px){.games-section .game-grid{grid-template-columns:minmax(0,1fr)!important;margin-left:-13px;margin-right:-13px;gap:12px}.games-section .game-card{width:100%;min-width:0;border-radius:0;border-left:0;border-right:0}.games-section .game-card-cover{height:90px}.games-section .game-card-body{padding:23px 13px 12px}}
