@@ -4543,10 +4543,12 @@ installGameImageFallbacks(document);
     // Do not flash the sign-in/register UI while a saved session is being restored.
     // Sign-in remains available from the navbar; registration/verification routes
     // are shown directly only when there is no saved session to restore.
-    if (initialPath === '/signin') history.replaceState({}, document.title, '/');
+    if (initialPath === '/signin') history.replaceState({}, document.title, '/' + window.location.search);
     if (state.token) {
       document.body.classList.remove('auth-page');
       document.getElementById('authPanel').hidden = true;
+    } else if (initialPath === '/signin') {
+      setAuthPage('login', false);
     } else if (initialPath === '/register' || initialPath === '/verify-email') {
       setAuthPage(initialPath === '/register' ? 'register' : 'verify', false);
     } else {
