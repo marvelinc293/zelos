@@ -921,6 +921,7 @@ router.post('/:id/register', requireAuth, (req, res, next) => {
       if (!ev) throw new Error('NOT_FOUND');
       if (ev.status !== 'open') throw new Error('NOT_OPEN');
       if (ev.reward_type === 'monetary' && req.body?.no_refund_ack !== 'true' && req.body?.no_refund_ack !== true) throw new Error('NO_REFUND_ACK');
+      if (ev.reward_type === 'monetary') throw new Error('MONETARY_CHECKOUT_REQUIRED');
       if (Number(ev.entry_zp_fee || 0) > 0) {
         await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
         const balanceRes = await client.query(
