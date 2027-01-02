@@ -4565,7 +4565,7 @@ installGameImageFallbacks(document);
     }, 8000);
     init().then(()=>{
       const requestedPanel=new URLSearchParams(window.location.search).get('panel');
-      if(['messagesPanel','notificationsPanel','scheduledGamesPanel','createEventPanel'].includes(requestedPanel))navigateMenuPage(requestedPanel);
+      if(['messagesPanel','notificationsPanel','scheduledGamesPanel','createEventPanel','leaderboardsPanel'].includes(requestedPanel))navigateMenuPage(requestedPanel);
       const requestedGameId=new URLSearchParams(window.location.search).get('game_id');
       if(requestedPanel==='createEventPanel'&&requestedGameId){const gameSelect=document.getElementById('createGameSelect');if(gameSelect)gameSelect.value=requestedGameId;}
       const requestedChat=new URLSearchParams(window.location.search).get('chat');
