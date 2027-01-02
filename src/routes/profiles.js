@@ -79,11 +79,39 @@ router.get('/:username', async (req, res) => {
     overall.matches=Number(overall.wins||0)+Number(overall.losses||0)+Number(overall.draws||0);
     overall.average_points_per_game=overall.matches?Number(overall.points||0)/overall.matches:0;
     overall.win_rate=overall.matches?Math.round(Number(overall.wins||0)/overall.matches*100):0;
+    const [overallPositionRes, gamePositionsRes, recentMatchesRes] = await Promise.all([
+      query(`WITH scores AS (
+        SELECT u.id,u.username,COALESCE(SUM(ps.wins),0)::int wins,COALESCE(SUM(ps.losses),0)::int losses,COALESCE(SUM(ps.draws),0)::int draws,
+          (COALESCE(SUM(ps.wins),0)*3+COALESCE(SUM(ps.draws),0))::int points,
+          (COALESCE(SUM(ps.wins),0)+COALESCE(SUM(ps.losses),0)+COALESCE(SUM(ps.draws),0))::int matches,
+          GREATEST(100,100+COALESCE(SUM(ps.wins),0)*10+COALESCE(SUM(ps.draws),0)*5)::int rating
+        FROM users u LEFT JOIN player_stats ps ON ps.user_id=u.id
+        WHERE u.username NOT LIKE 'closed\\_%' GROUP BY u.id,u.username
+      ), ranked AS (SELECT id,ROW_NUMBER() OVER(ORDER BY points DESC,rating DESC,wins DESC,matches DESC,lower(username) ASC)::int position FROM scores)
+      SELECT position FROM ranked WHERE id=$1`,[user.id]),
+      query(`WITH ranked AS (
+        SELECT ps.game_id,ps.user_id,ROW_NUMBER() OVER(PARTITION BY ps.game_id ORDER BY (ps.wins*3+ps.draws) DESC,ps.elo_rating DESC,ps.wins DESC,(ps.wins+ps.losses+ps.draws) DESC,lower(u.username) ASC)::int position
+        FROM player_stats ps JOIN users u ON u.id=ps.user_id WHERE u.username NOT LIKE 'closed\\_%'
+      ) SELECT game_id,position FROM ranked WHERE user_id=$1`,[user.id]),
+      query(`SELECT m.id,m.event_id,e.title AS event_title,g.id AS game_id,g.name AS game_name,
+          m.status,m.score_a,m.score_b,m.winner_id,m.player_a_id,m.player_b_id,m.resolved_at,
+          opponent.username AS opponent_username,opponent.display_name AS opponent_display_name,
+          CASE WHEN m.winner_id=$1 THEN 'win' WHEN m.status='draw' THEN 'draw' ELSE 'loss' END AS outcome,
+          CASE WHEN m.player_a_id=$1 THEN m.score_a ELSE m.score_b END AS own_score,
+          CASE WHEN m.player_a_id=$1 THEN m.score_b ELSE m.score_a END AS opponent_score
+        FROM matches m JOIN events e ON e.id=m.event_id JOIN games g ON g.id=e.game_id
+        LEFT JOIN users opponent ON opponent.id=CASE WHEN m.player_a_id=$1 THEN m.player_b_id ELSE m.player_a_id END
+        WHERE (m.player_a_id=$1 OR m.player_b_id=$1) AND m.status IN ('completed','draw') AND m.resolved_at IS NOT NULL
+        ORDER BY m.resolved_at DESC LIMIT 30`,[user.id])
+    ]);
+    const overallPosition=Number(overallPositionRes.rows[0]?.position||0);
+    const gamePositionMap=new Map(gamePositionsRes.rows.map(row=>[Number(row.game_id),Number(row.position)]));
+    for(const row of rankings) row.position=gamePositionMap.get(Number(row.game_id))||null;
     const [favoritesRes, equippedRes] = await Promise.all([
       query('SELECT g.id,g.name FROM user_favorite_games ufg JOIN games g ON g.id=ufg.game_id WHERE ufg.user_id=$1 ORDER BY g.name',[user.id]),
       query('SELECT cosmetic_kind,cosmetic_key FROM user_equipped_cosmetics WHERE user_id=$1',[user.id]),
     ]);
-    return res.json({profile:user,rankings,overall,favorite_games:favoritesRes.rows,equipped_cosmetics:Object.fromEntries(equippedRes.rows.map(row=>[row.cosmetic_kind,row.cosmetic_key]))});
+    return res.json({profile:user,rankings,overall:{...overall,position:overallPosition},recent_matches:recentMatchesRes.rows,favorite_games:favoritesRes.rows,equipped_cosmetics:Object.fromEntries(equippedRes.rows.map(row=>[row.cosmetic_kind,row.cosmetic_key]))});
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load profile.' });
   }
