@@ -4,6 +4,7 @@ import { query, withTransaction } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { paymentGateway } from '../adapters/paymentGateway.js';
 import { createNotification, deliverPush } from '../lib/notifications.js';
+import { settleEventEntryPayment } from './events.js';
 
 const router = express.Router();
 const ZP_PRICE_NGN = 55;
@@ -21,6 +22,8 @@ async function settleFlutterwavePayment(reference, verified) {
   if (!verified || verified.status !== 'successful' || verified.currency !== 'NGN' || verified.tx_ref !== reference) {
     throw new Error('PAYMENT_NOT_SUCCESSFUL');
   }
+  const pendingType=await query('SELECT reference_type FROM ledger_transactions WHERE gateway_tx_id=$1',[reference]);
+  if(pendingType.rows[0]?.reference_type==='event_entry') return settleEventEntryPayment(reference,verified);
   return withTransaction(async client => {
     const found = await client.query(
       'SELECT * FROM ledger_transactions WHERE gateway_tx_id = $1 FOR UPDATE',
